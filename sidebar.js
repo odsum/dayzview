@@ -48,6 +48,29 @@
 
     // ---- YouTube ----
     const yt = ctx.buildYoutube();
+    const operatorRoles = new Set(['operator', 'mod', 'super', 'owner']);
+    const nativeRoleOf = (handle) => {
+      const member = N.member(handle);
+      if (!member) return null;
+      const level = Number(member.mod);
+      const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+      if (Number.isInteger(level) && levels[level]) return levels[level];
+      for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
+        const value = typeof member[key] === 'string' ? member[key].toLowerCase().trim() : '';
+        if (operatorRoles.has(value.replace(/[_\s-]+/g, ''))) return value.replace(/[_\s-]+/g, '');
+        if (value === 'moderator') return 'mod';
+      }
+      return null;
+    };
+    const syncYoutubeAccess = () => {
+      const selfHandle = N.selfHandle();
+      const role = ctx.selfRole || ctx.roleOf(String(selfHandle));
+      const allowed = selfHandle != null && operatorRoles.has(role || nativeRoleOf(String(selfHandle)));
+      yt.addForm.hidden = !allowed;
+    };
+    syncYoutubeAccess();
+    ctx.subscribe('roster', syncYoutubeAccess);
+    ctx.subscribe('people', syncYoutubeAccess);
 
     // ---- Members ----
     const membersHead = el('div', 'members-head');
@@ -74,6 +97,22 @@
     const masters = field('setting', 'Game masters',
       ctx.store.get('dayzview.gameMasters', null) ?? (filters().gameMasters || ['cocaine_model']).join(', '), 'nick1, nick2');
     const prefix = field('setting narrow', 'Prefix', String(filters().gamePrefix || '?'), '?');
+    const notifications = el('label', 'setting nss-notifications');
+    notifications.append(el('span', '', 'Notifications'));
+    const notificationsToggle = el('input', 'nss-notifications-toggle');
+    notificationsToggle.type = 'checkbox';
+    notificationsToggle.checked = ctx.store.get('dayzview.gameNotifications', 'true') !== 'false';
+    notificationsToggle.setAttribute('role', 'switch');
+    notificationsToggle.setAttribute('aria-label', 'Game notifications');
+    const notificationsTrack = el('span', 'nss-notifications-track');
+    notifications.append(notificationsToggle, notificationsTrack);
+    ctx.gameNotifications = notificationsToggle.checked;
+    notificationsToggle.addEventListener('change', () => {
+      ctx.gameNotifications = notificationsToggle.checked;
+      ctx.store.set('dayzview.gameNotifications', notificationsToggle.checked ? 'true' : 'false');
+      ctx.emit('gameNotifications', notificationsToggle.checked);
+      notificationButton.classList.toggle('on', notificationsToggle.checked);
+    });
     masters.input.addEventListener('input', () => {
       filters().gameMasters = [...new Set(masters.input.value.split(/[,\n]/).map((n) => n.trim()).filter(Boolean))];
       ctx.store.set('dayzview.gameMasters', masters.input.value);
@@ -88,7 +127,7 @@
     prefix.input.addEventListener('blur', () => { if (!prefix.input.value.trim()) prefix.input.value = String(filters().gamePrefix || '?'); });
     const settingsRow = el('div', 'settings-row');
     settingsRow.append(masters.label, prefix.label);
-    settings.append(settingsRow);
+    settings.append(settingsRow, notifications);
 
     // ---- Private messages ----
     const privateWrap = el('section', 'private-wrap sidebar-section');
@@ -100,13 +139,34 @@
     // ---- Sidebar section accordion ----
     const sectionNav = el('nav', 'sidebar-section-nav');
     const sectionButtons = new Map();
-    for (const [name, label] of [['room', 'In the room'], ['settings', 'Game settings'], ['private', 'Private messages']]) {
+    for (const [name, label] of [['room', 'In the room'], ['settings', 'NSS Game'], ['private', 'Private messages']]) {
       const button = el('button', 'sidebar-section-button', label);
       button.type = 'button';
       button.dataset.section = name;
       sectionButtons.set(name, button);
       sectionNav.append(button);
     }
+
+    // Collapsed NSS Game rail: keep the tab's most-used actions available without opening the panel.
+    const nssRail = el('div', 'nss-rail');
+    const notificationButton = ctx.iconButton('bell', 'Toggle NSS Game notifications', 'nss-rail-button');
+    notificationButton.classList.toggle('on', notificationsToggle.checked);
+    notificationButton.onclick = () => {
+      notificationsToggle.checked = !notificationsToggle.checked;
+      notificationsToggle.dispatchEvent(new Event('change', { bubbles: true }));
+      notificationButton.classList.toggle('on', notificationsToggle.checked);
+    };
+    const gameAction = (icon, label, command) => {
+      const button = ctx.iconButton(icon, label, 'nss-rail-button');
+      button.onclick = () => ctx.SUI.send({ stumble: 'msg', text: `${String(filters().gamePrefix || '?')}${command}` });
+      return button;
+    };
+    nssRail.append(
+      notificationButton,
+      gameAction('hunt', 'Hunt', 'hunt'),
+      gameAction('rob', 'Rob', 'rob'),
+      gameAction('coin', 'Bank', 'vault'),
+    );
 
     const sections = { room: membersWrap, settings, private: privateWrap };
     const selectSection = (name) => {
@@ -117,6 +177,7 @@
         sectionButtons.get(key).classList.toggle('active', active);
         sectionButtons.get(key).setAttribute('aria-expanded', active ? 'true' : 'false');
       }
+      nssRail.classList.toggle('nss-active', name === 'settings');
     };
     sectionButtons.forEach((button, name) => button.addEventListener('click', () => selectSection(name)));
     selectSection('room');
@@ -158,7 +219,7 @@
     const side = el('aside', 'side');
     side.style.setProperty('--room-accent', accentOf());
     side.style.setProperty('--room-accent-secondary', accent2Of());
-    side.append(heading, yt.rail, yt.section, sectionNav, membersWrap, settings, privateWrap);
+    side.append(heading, yt.rail, yt.section, nssRail, sectionNav, membersWrap, settings, privateWrap);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false;

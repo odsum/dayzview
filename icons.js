@@ -38,6 +38,9 @@
     zap: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
     music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z"/><path d="M10 21h4"/>',
+    hunt: '<path d="M14 4l6 2-2 6-4-2-4 4-3-3 4-4z"/><path d="M7 14l-3 3 3 3 3-3"/>',
+    rob: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/><path d="M9 9h6v6H9z"/>',
   };
 
   const cache = new Map();

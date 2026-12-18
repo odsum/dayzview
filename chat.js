@@ -259,12 +259,14 @@
   }
 
   function addCommandCard({ command, arg }, userId, name) {
+    if (!ctx.gameNotifications) return;
     pushCard({ id: ++rpgSeq, command, arg, userId, name, parsed: null, raw: null, refs: null });
   }
 
   // The bot answers in the order commands were sent, so the oldest card that expects this kind of reply gets it.
   // A reply nobody is waiting for (a late answer, a level-up announcement) becomes a card of its own.
   function onBotReply(text, handle, author) {
+    if (!ctx.gameNotifications) return;
     const parsed = ctx.game.classify(text);
     ctx.game.learn(parsed);
     const waiting = rpgCards.find((a) => !a.parsed && ctx.game.accepts(a.command, parsed.kind));
@@ -401,6 +403,10 @@
     for (const action of rpgCards.splice(0)) if (action.refs) drop(action.refs.card);
     recentRoom.clear();
     lastRoom = null;
+  });
+  ctx.subscribe('gameNotifications', (enabled) => {
+    if (enabled) return;
+    for (const action of rpgCards.splice(0)) if (action.refs) drop(action.refs.card);
   });
 
   // Called once the UI exists: show anything that arrived early.

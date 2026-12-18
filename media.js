@@ -31,7 +31,7 @@
     settings.onclick = () => { N.press('media-settings'); ctx.showNative(true); };
 
     // ---- Microphone ----
-    let micOpen = false;
+    let micOpen = false, mutedForBroadcast = false;
     const micControl = () => document.querySelector('#media-openmic input[type="checkbox"]');
     const showMic = (open) => {
       micOpen = open;
@@ -63,6 +63,7 @@
       const control = micControl();
       if (control) showMic(!!control.checked);
     });
+    showMic(false);
 
     // ---- Hiding my own camera ----
     const setSelfVideo = (enabled) => {
@@ -127,9 +128,14 @@
       selfRow.hidden = !broadcasting;
       if (broadcasting && ctx.hideSelf) setSelfVideo(false);
       if (broadcasting) {
+        if (!mutedForBroadcast) {
+          mutedForBroadcast = true;
+          setMic(false);
+        }
         const control = micControl();
         if (control && !!control.checked !== micOpen) showMic(!!control.checked);
-      }
+        if (!control) showMic(false);
+      } else mutedForBroadcast = false;
       screen.disabled = !N.shown('media-screen');
       settings.disabled = !N.control('media-settings');
     };

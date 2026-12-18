@@ -18,7 +18,8 @@
     usersVersion: 0,      // bumped whenever the roster changes; invalidates cached camera owners
     hideSelf: false,
     seen: {}, outSeen: {},// message type -> field names (shape only, for diagnostics)
-    socket: null, ui: null, roomTopic: '', roomAccent: '', roomAccentSecondary: '', destroyed: false, timers,
+    socket: null, ui: null, roomTopic: '', roomAccent: '', roomAccentSecondary: '',
+    selfHandle: null, selfRole: null, destroyed: false, timers,
     F: () => window.__SUI_FILTERS || {},
   };
 

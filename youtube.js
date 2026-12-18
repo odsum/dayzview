@@ -258,7 +258,7 @@
     // Do not request the queue during initial injection. If the native room is already connected,
     // joined/live frames provide state; an enable-time request can race socket readiness and may
     // be interpreted as a YouTube action when the native player is already active.
-    return { rail, section };
+    return { rail, section, addForm: form };
   };
 
   ctx.onCleanup(() => { state.current = null; state.queue = []; delete ctx.tickYoutube; });

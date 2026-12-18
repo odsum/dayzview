@@ -17,7 +17,7 @@
   const N = ctx.native = {
     member: (handle) => mapGet(site()?.Userlist?.User, handle) || null,
     broadcast: (handle) => mapGet(site()?.Userlist?.Broadcast, handle) || null,
-    selfHandle: () => site()?.Self?.handle ?? null,
+    selfHandle: () => site()?.Self?.handle ?? ctx.selfHandle ?? null,
     isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
     color(member, field) {
       const value = member?.[field];
@@ -118,5 +118,37 @@
   ctx.toggleUserIgnored = (handle) => toggle(ignored, handle, 'ignore', 'unignore', true);
   ctx.privateMessage = (handle) => N.userAction(String(handle), 'pvtmsg');
 
+  // Refresh-time native modals must escape the custom UI's hidden body state. When #modal becomes
+  // visible, reveal the native page (and therefore the modal) through the same native-page bridge.
+  let modalSyncTimer = 0;
+  const modalVisible = () => {
+    const modal = document.getElementById('modal');
+    if (!modal || modal.hidden || modal.closest('[hidden]')) return false;
+    const style = getComputedStyle(modal);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    const rect = modal.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  };
+  let nativeModalOpen = false;
+  const syncNativeModal = () => {
+    if (modalVisible()) {
+      nativeModalOpen = true;
+      ctx.showNative?.(true);
+    } else if (nativeModalOpen) {
+      nativeModalOpen = false;
+      ctx.showNative?.(false);
+    }
+  };
+  modalSyncTimer = window.setInterval(syncNativeModal, 250);
+  const modalObserver = new MutationObserver(syncNativeModal);
+  modalObserver.observe(document.documentElement || document, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'],
+  });
+  syncNativeModal();
+
+  ctx.onCleanup(() => {
+    window.clearInterval(modalSyncTimer);
+    modalObserver.disconnect();
+  });
   ctx.onCleanup(() => { hidden.clear(); ignored.clear(); mutedLevels.clear(); });
 })();

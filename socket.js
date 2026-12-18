@@ -8,6 +8,18 @@
   const nativeSend = NativeWebSocket.prototype.send;
 
   const ROLE_LEVELS = { operator: 1, moderator: 2, super: 3, owner: 4, revoke: 0 };
+  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+  const roleOfUser = (u) => {
+    if (!u) return null;
+    const level = Number(u.mod);
+    if (Number.isInteger(level) && ROLE_BY_LEVEL[level]) return ROLE_BY_LEVEL[level];
+    for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
+      const value = typeof u[key] === 'string' ? u[key].toLowerCase().trim().replace(/[_\s-]+/g, '') : '';
+      if (value === 'moderator') return 'mod';
+      if (['operator', 'mod', 'super', 'owner'].includes(value)) return value;
+    }
+    return null;
+  };
 
   function addUser(u) {
     if (!u || u.handle == null) return;
@@ -23,6 +35,8 @@
         ctx.activity.clear();
         ctx.emit('reset');
         addUser(m.self);
+        ctx.selfHandle = m.self?.handle != null ? String(m.self.handle) : null;
+        ctx.selfRole = roleOfUser(m.self);
         (m.userlist || []).forEach(addUser);
         users.forEach((_, h) => ctx.statsOf(h, true));
         ctx.roomTopic = typeof m.room?.topic === 'string' ? m.room.topic : '';
@@ -55,6 +69,10 @@
         if (m.handle == null) return;
         const type = typeof m.type === 'string' ? m.type.toLowerCase() : '';
         addUser({ handle: m.handle, role: type === 'revoke' ? null : type, mod: ROLE_LEVELS[type] ?? 0 });
+        if (ctx.selfHandle != null && String(m.handle) === ctx.selfHandle) {
+          ctx.selfRole = type === 'moderator' ? 'mod'
+            : ['operator', 'mod', 'super', 'owner'].includes(type) ? type : null;
+        }
         break;
       }
       case 'quit':
@@ -93,6 +111,20 @@
   }
 
   let rosterSyncTimer = 0;
+  const nativeMapGet = (map, key) => typeof map?.get === 'function'
+    ? (map.get(key) ?? map.get(String(key)))
+    : (map?.[key] ?? map?.[String(key)]);
+  const nativeRoleOf = (u) => {
+    if (!u) return null;
+    const level = Number(u.mod);
+    if (Number.isInteger(level) && ROLE_BY_LEVEL[level]) return ROLE_BY_LEVEL[level];
+    for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
+      const value = typeof u[key] === 'string' ? u[key].toLowerCase().trim().replace(/[_\s-]+/g, '') : '';
+      if (value === 'moderator') return 'mod';
+      if (['operator', 'mod', 'super', 'owner'].includes(value)) return value;
+    }
+    return null;
+  };
   function syncNativeRoster() {
     let changed = false;
     const site = window.StumbleChat;
@@ -115,10 +147,16 @@
     }
     if (site?.Self?.handle != null) {
       const h = String(site.Self.handle);
+      const nativeSelf = nativeMapGet(site?.Userlist?.User, h);
+      const selfRole = nativeRoleOf({ ...(nativeSelf || {}), ...site.Self });
+      if (ctx.selfHandle !== h) { ctx.selfHandle = h; changed = true; }
+      if (ctx.selfRole !== selfRole) { ctx.selfRole = selfRole; changed = true; }
       const before = users.get(h);
       const next = { ...(before || {}), ...site.Self, handle: h };
       if (objectsDiffer(before, next)) changed = true;
       users.set(h, next);
+    } else if (ctx.selfHandle == null) {
+      ctx.selfRole = null;
     }
 
     document.querySelectorAll('#userlist li.bar[user-id], .bar[user-id]').forEach((bar) => {

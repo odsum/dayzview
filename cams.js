@@ -99,7 +99,7 @@
       const speaking = now - cam.lastLoud < SPEAK_HOLD_MS;
       if (speaking !== cam.speaking) {
         cam.speaking = speaking;
-        cam.node.classList.toggle('speaking', speaking);
+        cam.node.classList.toggle('voice-speaking', speaking);
       }
       if (loud && cam.owner != null) {
         const stats = ctx.statsOf(cam.owner);
@@ -255,8 +255,7 @@
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
     cam.voteButton.hidden = owner == null;
-    cam.hoverActions.hidden = owner == null;
-    cam.volume.hidden = owner == null;
+    cam.hoverControls.hidden = owner == null;
     cam.muted.hidden = owner == null;
     updateVoteButton(cam);
     syncActions(cam);
@@ -300,11 +299,13 @@
         volumeRange.step = '1';
         volumeRange.setAttribute('aria-label', 'User volume');
         volume.append(volumeRange);
-        box.append(volume);
+        const hoverControls = el('div', 'cam-hover-controls');
+        hoverControls.append(volume, hoverActions);
+        hoverControls.hidden = true;
         const voteButton = ctx.iconButton('arrow-up', 'Upvote camera', 'ibtn glass cam-vote');
-        box.append(video, label, hoverActions, volume, voteButton);
+        box.append(video, label, hoverControls, voteButton);
         ui.cams.append(box);
-        cam = { node: box, video, label, name, muted, hoverActions, volume, volumeRange, muteButton, hideButton, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, label, name, muted, hoverControls, hoverActions, volume, volumeRange, muteButton, hideButton, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();
@@ -362,7 +363,9 @@
     const volume = ctx.userVolume(cam.owner);
     const hidden = ctx.hiddenUsers.has(String(cam.owner));
     cam.muted.hidden = volume !== 0;
-    cam.hoverActions.hidden = cam.volume.hidden = false;
+    cam.hoverControls.hidden = false;
+    cam.hoverActions.hidden = false;
+    cam.volume.hidden = false;
     cam.volumeRange.value = String(volume);
     cam.muteButton.classList.toggle('on', volume === 0);
     ctx.setIcon(cam.muteButton, volume === 0 ? 'volume-x' : 'volume-2');

@@ -1,13 +1,18 @@
 # DAYZVIEW
 
-0.8.7
+0.8.8
+- Added permissions for youtube on the sidebar for operators only.
+- Fixed nick pills on cams to fit. 
+- Added in a native pull of initial modal from the original site, load right into extension.
 
+- Moved Mute, Ghost next to volume nob on cams
+- Made the vote up/down cam a little more transparent 
 
 TO-DO:
-- Private messages
+- monster design with NSSGame, get Ricky to review.
+- Private messages (sidemenu)
+- Mod commands (on cam, sidemenu)
 - Expand just one cam, others should resize based on math
-- Move Mute, Ghost next to volume nob on cams
-- Make the vote up/down cam a little more transparent 
 - Game setting tab to rename to Game and in collapsed view have game shortcuts icons 
 - Publish to Chrome Store
 
@@ -40,7 +45,9 @@ There is no in-page toggle. **Media settings** (side panel) temporarily shows th
 ## Layout
 
 - The collapsed side panel is a slim rail: room image, a YouTube mark, the top ranked avatars (`+N` for the rest) and the media buttons.
-- Hovering or keyboard-focusing the rail opens it. Top to bottom: room title, topic and room volume; **YouTube** (now playing with progress, add box, queue); **In the room** (scrolling member list; hover a row for volume, hide, ignore and message); Game settings; media buttons with labels.
+- Hovering or keyboard-focusing the rail opens it. Top to bottom: room title, topic and room volume; **YouTube** (now playing with progress, add box for operators, moderators, supers or owners, queue); **In the room** (scrolling member list; hover a row for volume, hide, ignore and message); **NSS Game** settings, including a game-notifications toggle; media buttons with labels.
+- When the sidebar is collapsed in the NSS Game tab, notification, Hunt, Rob and Bank icons remain available on the rail.
+- NSS Game settings collapse away when the sidebar collapses; in the collapsed NSS Game tab, the four action icons are shown vertically on the rail.
 - Camera tiles fill the remaining page. Chat is an overlay on the right. Typing anywhere opens the message box next to the pointer.
 - Motion is short (about 140 to 420 ms) and is reduced to simple state changes when the system asks for reduced motion. All icons are one SVG set in `icons.js`.
 
@@ -96,6 +103,8 @@ Hide, ignore and private-message controls are delegated to the native page's use
 
 ## YouTube
 
+When the extension is enabled after the room is already connected, the YouTube controls derive the current user's role from the live `StumbleChat` roster/self objects rather than requiring a newly received join or role frame.
+
 The extension observes native `youtube` frames:
 
 - `play` displays a YouTube card and sets *now playing* (title, thumbnail, progress from `duration` and `time`).
@@ -118,8 +127,11 @@ WebSocket formats may change on the live site.
 ## Media and cameras
 
 The original page remains mounted and is visually hidden, so it continues to own the WebRTC session. Custom media buttons dispatch the native media control events rather than recreating the site's mediasoup transports.
+On refresh, `native.js` watches `#modal` and reveals the native page when that modal becomes visible.
+When the modal closes, native modal mode automatically returns to the DAYZVIEW UI.
 
 Camera tiles mirror native `<video>` elements, use a local analyser for speaking state, and never reroute or replace native audio. Camera/user matching is best effort.
+The extension mirrors the microphone in a muted state by default when broadcast controls initialize.
 
 ## Console API
 
