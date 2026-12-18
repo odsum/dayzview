@@ -1,0 +1,113 @@
+// dock.js — the message box. It appears next to the pointer when you start typing anywhere on the page
+// (or click a shortcut), and sends chat lines, ?game commands and ?youtube requests.
+(() => {
+  'use strict';
+  const ctx = window.__SUI_CTX;
+  const { users, el } = ctx;
+
+  const DOCK_WIDTH = 420, DOCK_HEIGHT = 102;
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prefix = () => String(ctx.F().gamePrefix || '?');
+
+  ctx.buildDock = (host) => {
+    const input = el('input', 'chat-input');
+    input.placeholder = 'Message, then Enter';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', 'Message');
+    const form = el('form');
+    form.append(input);
+
+    const shortcuts = el('div', 'shortcut-pills');
+    const mentions = el('div', 'mention-pills');
+    mentions.hidden = true;
+    const dock = el('div', 'dock');
+    dock.append(shortcuts, mentions, form);
+
+    const accent = () => {
+      dock.style.setProperty('--room-accent', ctx.roomAccent || '#60a5fa');
+      dock.style.setProperty('--room-accent-secondary', ctx.roomAccentSecondary || ctx.roomAccent || '#8b5cf6');
+    };
+    ctx.subscribe('topic', accent);
+    accent();
+
+    const caretToEnd = () => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
+
+    for (const { label, command, space } of [
+      { label: 'Hunt', command: 'hunt' }, { label: 'Rob', command: 'rob' }, { label: 'YouTube', command: 'youtube', space: true },
+    ]) {
+      const pill = el('button', 'pill', label);
+      pill.type = 'button';
+      pill.onclick = () => { input.value = `${prefix()}${command}${space ? ' ' : ''}`; caretToEnd(); };
+      shortcuts.append(pill);
+    }
+
+    // ---- @mentions ----
+    const showMentions = (query) => {
+      const needle = query.toLowerCase();
+      const matches = [...users.values()]
+        .map((u) => ({ name: u.nick || u.username || String(u.handle || ''), mention: u.username || u.nick || String(u.handle || '') }))
+        .filter((u) => u.name && u.name.toLowerCase().includes(needle))
+        .slice(0, 12);
+      mentions.replaceChildren(...matches.map((u) => {
+        const pill = el('button', 'pill mention', `@${u.name}`);
+        pill.type = 'button';
+        pill.onclick = () => {
+          const value = input.value;
+          const at = value.search(/(^|\s)@[^\s]*$/);
+          const from = at < 0 ? value.length : at + (value[at] === ' ' ? 1 : 0);
+          input.value = `${value.slice(0, from)}@${u.mention} `;
+          mentions.hidden = true;
+          caretToEnd();
+        };
+        return pill;
+      }));
+      mentions.hidden = matches.length === 0;
+    };
+    input.addEventListener('input', () => {
+      const match = input.value.slice(0, input.selectionStart).match(/(^|\s)@([^\s]*)$/);
+      if (match) { dock.classList.add('active'); showMentions(match[2]); } else mentions.hidden = true;
+    });
+
+    // ---- Opening and closing ----
+    let pointer = null;
+    ctx.listen(window, 'pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+    const position = () => {
+      const x = pointer ? pointer.x : (innerWidth - DOCK_WIDTH) / 2;
+      const y = pointer ? pointer.y : (innerHeight - DOCK_HEIGHT) / 2;
+      dock.style.left = `${Math.max(8, Math.min(innerWidth - DOCK_WIDTH - 8, x))}px`;
+      dock.style.top = `${Math.max(8, Math.min(innerHeight - DOCK_HEIGHT - 8, y - DOCK_HEIGHT - 12))}px`;
+    };
+    const openDock = (initial = '') => {
+      if (!dock.classList.contains('active')) position();
+      dock.classList.add('active');
+      if (initial) input.value += initial;
+      requestAnimationFrame(caretToEnd);
+    };
+    const closeDock = () => { dock.classList.remove('active'); mentions.hidden = true; };
+
+    // Typing anywhere (outside the side panel and other fields) starts a message.
+    ctx.listen(window, 'keydown', (e) => {
+      const target = e.composedPath()[0];                      // the real target, even inside the shadow root
+      if (target === input) { if (e.key === 'Escape') { closeDock(); input.blur(); } return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape') { closeDock(); return; }
+      if (e.key.length === 1 && !e.composedPath().includes(ctx.ui?.side)) { e.preventDefault(); openDock(e.key); }
+    }, true);
+    ctx.listen(window, 'pointerdown', (e) => {                 // click away to dismiss an empty dock
+      if (dock.classList.contains('active') && !input.value && !e.composedPath().includes(dock)) closeDock();
+    }, true);
+
+    // ---- Sending ----
+    const send = (raw) => {
+      const text = raw.trim();
+      if (!text) return;
+      const youtube = text.match(new RegExp(`^${escapeRe(prefix())}youtube(?:\\s+(.+))?$`, 'i'));
+      if (youtube) { ctx.youtubeAdd(youtube[1]); return; }
+      ctx.SUI.send({ stumble: 'msg', text });
+    };
+    form.onsubmit = (e) => { e.preventDefault(); send(input.value); input.value = ''; };
+
+    return { dock };
+  };
+})();

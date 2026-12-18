@@ -1,0 +1,122 @@
+// native.js — the only file that reaches into the site's own page (window.StumbleChat and the hidden native DOM).
+// Everything else asks for things here, so a change on the site means a change in one place.
+(() => {
+  'use strict';
+  const ctx = window.__SUI_CTX;
+  const { users, clamp, store } = ctx;
+
+  const site = () => window.StumbleChat;
+  const mapGet = (map, key) => (typeof map?.get === 'function'
+    ? (map.get(key) ?? map.get(String(key)))
+    : (map?.[key] ?? map?.[String(key)]));
+  const setIn = (map, key, value) => {
+    if (!map) return;
+    if (typeof map.set === 'function') map.set(key, value); else map[key] = value;
+  };
+
+  const N = ctx.native = {
+    member: (handle) => mapGet(site()?.Userlist?.User, handle) || null,
+    broadcast: (handle) => mapGet(site()?.Userlist?.Broadcast, handle) || null,
+    selfHandle: () => site()?.Self?.handle ?? null,
+    isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
+    color(member, field) {
+      const value = member?.[field];
+      return typeof value === 'string' ? value.trim() : '';
+    },
+
+    // ---- Controls in the hidden native page ----
+    control: (id) => document.getElementById(id),
+    shown(id) {
+      const c = document.getElementById(id);
+      return !!c && !c.classList.contains('hidden');
+    },
+    press(id) {
+      const c = document.getElementById(id);
+      if (!c || c.classList.contains('hidden') || c.disabled) return false;
+      c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      return true;
+    },
+    // Hide / ignore / private message go through the native user menu, so the site applies its own rules.
+    userAction(handle, action) {
+      const menu = document.querySelector('#user-menu');
+      const item = menu?.querySelector(`[data-action="${action}"]`);
+      if (!item) return false;
+      menu.setAttribute('user-id', handle);
+      item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+      return true;
+    },
+  };
+
+  // ---- Per-user playback volume (the site keys it by upper-case username) ----
+  const volumeKey = (handle) => String(users.get(String(handle))?.username || handle).toUpperCase();
+  const isGuest = (handle) => !!(N.member(handle) || users.get(String(handle)))?.guest;
+
+  ctx.userVolume = (handle) => {
+    const settings = site()?.Chat?.Settings;
+    const key = volumeKey(handle);
+    const guest = isGuest(handle);
+    const live = mapGet(guest ? settings?.TempBroadcastVolume : settings?.BroadcastVolume, key);
+    if (live != null) return clamp(live);
+    if (!guest) {
+      const saved = store.json('BroadcastVolume')[key];
+      if (saved != null) return clamp(saved);
+    }
+    return 100;
+  };
+
+  ctx.setUserVolume = (handle, level) => {
+    const value = clamp(level);
+    if (!Number.isFinite(value)) return;
+    const s = site();
+    const key = volumeKey(handle);
+    if (!isGuest(handle)) {
+      setIn(s?.Chat?.Settings?.BroadcastVolume, key, value);
+      const saved = store.json('BroadcastVolume');
+      saved[key] = value;
+      store.set('BroadcastVolume', JSON.stringify(saved));
+    } else {
+      setIn(s?.Chat?.Settings?.TempBroadcastVolume, key, value);
+    }
+    let broadcast = N.broadcast(handle);
+    if (!broadcast) {
+      const wrapper = [...document.querySelectorAll('[video-id]')]
+        .find((n) => String(n.getAttribute('video-id')) === String(handle))?.closest('.video-wrapper');
+      const element = wrapper?.querySelector('audio,video');
+      if (element) broadcast = { element };
+    }
+    if (broadcast) {
+      broadcast.volume = value;
+      const room = Number(s?.Chat?.Settings?.RoomVolume);
+      const roomLevel = Number.isFinite(room) ? room : Number(store.get('RoomVolume', 100));
+      if (broadcast.element) broadcast.element.volume = (value / 100) * (roomLevel / 100);
+    }
+    s?.Videos?.Menu?.Item?.volume?.(handle, String(value));
+    ctx.emit('people');
+  };
+
+  // ---- Per-user toggles (state is ours; the native menu does the real work) ----
+  const hidden = ctx.hiddenUsers = new Set();
+  const ignored = ctx.ignoredUsers = new Set();
+  const mutedLevels = new Map();
+
+  ctx.toggleUserMuted = (handle) => {
+    const key = String(handle);
+    const level = ctx.userVolume(handle);
+    if (level > 0) { mutedLevels.set(key, level); ctx.setUserVolume(handle, 0); }
+    else ctx.setUserVolume(handle, mutedLevels.get(key) || 100);
+  };
+  // Hiding also removes the camera from our own layout, so it always applies; ignoring only counts once the site accepted it.
+  const toggle = (set, handle, on, off, needsNative) => {
+    const key = String(handle);
+    const turnOff = set.has(key);
+    const accepted = N.userAction(key, turnOff ? off : on);
+    if (needsNative && !accepted) return;
+    if (turnOff) set.delete(key); else set.add(key);
+    ctx.emit('people');
+  };
+  ctx.toggleUserHidden = (handle) => toggle(hidden, handle, 'hide', 'unhide', false);
+  ctx.toggleUserIgnored = (handle) => toggle(ignored, handle, 'ignore', 'unignore', true);
+  ctx.privateMessage = (handle) => N.userAction(String(handle), 'pvtmsg');
+
+  ctx.onCleanup(() => { hidden.clear(); ignored.clear(); mutedLevels.clear(); });
+})();

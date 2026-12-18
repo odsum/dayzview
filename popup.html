@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYZVIEW</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-48.png" alt="" width="36" height="36">
+    <div>
+      <h1>NSS Presents <em>DAYZVIEW</em></h1>
+      <p>New UX/UI for StumbleChat room view + NSSGame Enhanced</p>
+    </div>
+  </header>
+
+  <main>
+    <label class="row" for="enabled">
+      <span class="text">
+        <b><em>DAYZVIEW</em></b>
+        <small id="hint">Enable enchanced layout.</small>
+      </span>
+      <input id="enabled" type="checkbox" role="switch" aria-describedby="status">
+      <span class="switch" aria-hidden="true"></span>
+    </label>
+    <p id="status" class="status" role="status" aria-live="polite"><i></i><span>Checking…</span></p>
+  </main>
+
+  <footer>
+    <span id="version">NSS<em>DAYZVIEW</em> v.%ver%</span>
+     <span class="text">s/o newsercetsociety<br />vibed by Dayz</span>
+    <a href="https://github.com/odsum/dayzview" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

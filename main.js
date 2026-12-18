@@ -1,0 +1,97 @@
+// main.js — assembles the page and runs the one scheduler. Loaded last; every other file only defines things.
+(() => {
+  'use strict';
+  const ctx = window.__SUI_CTX;
+  const { el } = ctx;
+
+  let rosterDirty = false;
+  ctx.subscribe('roster', () => { rosterDirty = true; });
+
+  function mount() {
+    if (ctx.destroyed || ctx.ui) return;
+
+    // The original page is hidden, not deleted, so its code keeps running the WebRTC session.
+    const hide = new CSSStyleSheet();
+    hide.replaceSync('body { opacity: 0 !important; pointer-events: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+
+    const host = el('div');
+    host.id = 'sui-host';
+    const root = host.attachShadow({ mode: 'open' });
+    const theme = new CSSStyleSheet();
+    theme.replaceSync(window.__SUI_THEME);
+    root.adoptedStyleSheets = [theme];
+
+    const sidebar = ctx.buildSidebar();
+    const media = ctx.buildMedia();
+    sidebar.side.append(media.box);
+    const { dock } = ctx.buildDock(host);
+
+    const cams = el('div', 'cams');
+    const log = el('div', 'log');
+    const chat = el('div', 'chat');
+    chat.append(log);
+    const app = el('div', 'app');
+    app.append(sidebar.side, sidebar.speakerOverlay, cams, chat, dock);
+
+    // Media settings live in the native page. Show it on request, with one clear way back.
+    const back = el('button', 'native-back');
+    back.type = 'button';
+    back.hidden = true;
+    back.append(ctx.icon('arrow-left'), el('span', '', 'Back to DAYZVIEW'));
+    const showNative = (show) => {
+      hide.disabled = show;
+      app.classList.toggle('off', show);
+      back.hidden = !show;
+    };
+    back.onclick = () => showNative(false);
+    ctx.showNative = showNative;
+
+    root.append(app, back);
+    document.documentElement.append(host);
+    ctx.ui = { cams, log, side: sidebar.side, dock };
+
+    // Resizing: snap instead of animating while the window is being dragged.
+    let resizeTimer = 0;
+    const observer = new ResizeObserver(() => {
+      cams.classList.add('resizing');
+      ctx.clear(resizeTimer);
+      resizeTimer = ctx.timeout(() => cams.classList.remove('resizing'), 180);
+      ctx.layoutCams();
+    });
+    observer.observe(cams);
+
+    ctx.onCleanup(() => {
+      observer.disconnect();
+      host.remove();
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== hide);
+      delete ctx.showNative;
+    });
+
+    ctx.flushChat();
+    ctx.updateOrder();
+    sidebar.renderMembers();
+    ctx.layoutCams();
+
+    // One scheduler for everything periodic (fewer timers, easier to stop).
+    let n = 0;
+    ctx.interval(() => {
+      const now = Date.now();
+      n++;
+      ctx.sampleVoice(now);
+      ctx.sweepExpiry(now);
+      ctx.tickYoutube?.(now);
+      sidebar.renderSpeakers();
+      if (n % 2 === 0) { ctx.syncCams(now); media.sync(); }
+      if (rosterDirty || n % 16 === 0) {            // roster changes are batched; otherwise every ~4 s
+        rosterDirty = false;
+        ctx.updateOrder(now);
+        sidebar.renderMembers();
+        ctx.layoutCams();
+      }
+    }, 250);
+  }
+
+  if (document.readyState === 'loading') ctx.listen(document, 'DOMContentLoaded', mount, { once: true });
+  else mount();
+})();
