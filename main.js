@@ -22,6 +22,19 @@
     theme.replaceSync(window.__SUI_THEME);
     root.adoptedStyleSheets = [theme];
 
+    let app;
+    let camsWidthPercent = 100;
+    const appInnerWidth = () => {
+      if (!app) return 0;
+      const style = getComputedStyle(app);
+      return Math.max(0, app.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
+    };
+    ctx.applyCamsWidth = (width) => {
+      if (!app) return;
+      camsWidthPercent = Math.max(0, Math.min(100, Number(width)));
+      app.style.setProperty('--cams-width', `${Math.round(appInnerWidth() * camsWidthPercent / 100)}px`);
+      ctx.timeout(() => ctx.layoutCams?.(), 0);
+    };
     const sidebar = ctx.buildSidebar();
     const media = ctx.buildMedia();
     sidebar.side.append(media.box);
@@ -31,8 +44,12 @@
     const log = el('div', 'log');
     const chat = el('div', 'chat');
     chat.append(log);
-    const app = el('div', 'app');
+    app = el('div', 'app');
     app.append(sidebar.side, sidebar.speakerOverlay, cams, chat, dock);
+    const savedCamWidth = Number(ctx.store.get('dayzview.camWidth', 100));
+    ctx.applyCamsWidth(Number.isFinite(savedCamWidth) ? Math.max(0, Math.min(100, savedCamWidth)) : 100);
+    const appResizeObserver = new ResizeObserver(() => ctx.applyCamsWidth(camsWidthPercent));
+    appResizeObserver.observe(app);
 
     // Media settings live in the native page. Show it on request, with one clear way back.
     const back = el('button', 'native-back');
@@ -49,7 +66,7 @@
 
     root.append(app, back);
     document.documentElement.append(host);
-    ctx.ui = { cams, log, side: sidebar.side, dock };
+    ctx.ui = { cams, log, side: sidebar.side, dock, app };
 
     // Resizing: snap instead of animating while the window is being dragged.
     let resizeTimer = 0;
@@ -62,6 +79,7 @@
     observer.observe(cams);
 
     ctx.onCleanup(() => {
+      appResizeObserver.disconnect();
       observer.disconnect();
       host.remove();
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== hide);

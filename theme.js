@@ -236,6 +236,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .private-message-entry:hover { background: #ffffff1d; }
 .private-empty { padding: 10px 4px; color: var(--ink-dim); font-size: 12px; }
 .setting { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink-dim); font-size: 11px; }
+.cam-width-setting { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.cam-width-setting > span { grid-column: 1 / -1; }
+.cam-width-setting output { min-width: 38px; text-align: right; color: var(--ink); }
 
 /* Media buttons: icon only on the rail, icon + label when the panel is open */
 .media { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid #ffffff1f; }
@@ -269,7 +272,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { grid-area: cams; position: relative; z-index: 1; min-width: 0; min-height: 0; padding: 8px; overflow: hidden; }
+.cams { grid-area: cams; position: relative; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; justify-self: start; align-self: stretch; min-width: 0; min-height: 0; padding: 8px 8px 8px 16px; overflow: hidden; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 4px; overflow: auto;
@@ -423,17 +426,20 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .youtube-link:hover { background: #ffffff22; }
 
 /* ===== Cameras ===== */
-.cam { position: absolute; z-index: 2; box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 2px; overflow: hidden; border: 1px solid #0007; border-radius: var(--cam-radius); background: #000;
+.cam { position: absolute; z-index: 2; box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 2px; overflow: visible; border: 1px solid #0007; border-radius: var(--cam-radius); background: #000;
   animation: pop var(--slow) var(--ease) backwards;
   transition: left var(--slow) var(--ease), top var(--slow) var(--ease), width var(--slow) var(--ease), height var(--slow) var(--ease), box-shadow var(--med) ease; }
 .cams.resizing .cam { transition: box-shadow var(--med) ease; }
 .cams.relayout .cam { transition: none; }
 .cam video { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--cam-radius) - 3px); }
 .cam.voice-speaking { z-index: 2; box-shadow: inset 0 0 0 3px #fff, inset 0 0 22px 6px #4ade8099; }
-.cam .nick { --role-color: transparent; position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); width: max-content; padding: 4px 12px;
+.cam-bottom-controls { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; align-items: center; max-width: calc(100% - 16px); }
+.cam-bottom-controls .nick { min-width: 12px; }
+.cam .nick { --role-color: transparent; position: relative; width: max-content; max-width: 100%; padding: 4px 12px;
   display: flex; align-items: center; gap: 6px; overflow: visible; border: 1px solid var(--role-color); border-radius: 999px; background: #0006; color: #fff; font-size: 11px; font-weight: 500;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: border-color var(--med); }
-.cam-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 1; transition: opacity var(--med), border-color var(--med); }
+.cam:hover .nick, .cam:focus-within .nick { opacity: .1; }
+.cam-name { width: 100%; min-width: 12px; overflow-wrap: anywhere; white-space: normal; }
 .cam-muted { display: inline-grid; flex: none; place-items: center; color: #ef4444; }
 .cam-muted[hidden] { display: none; }
 .cam-muted .icon { width: 16px; height: 16px; stroke-width: 2.5; }
@@ -446,7 +452,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam-vote .icon { opacity: .65; transition: opacity var(--fast), transform var(--med) var(--ease); }
 .cam-vote.downvote { color: #fca5a5; }
 .cam-vote.downvote .icon { transform: rotate(180deg); }
-.cam-hover-controls { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 5px; opacity: 0; pointer-events: none;
+.cam-hover-controls { position: absolute; z-index: 4; right: 8px; bottom: 8px; display: flex; flex: none; align-items: center; gap: 5px; opacity: 0; pointer-events: none;
   transform: translateY(4px); transition: opacity var(--fast), transform var(--med) var(--ease); }
 .cam-hover-controls[hidden] { display: none; }
 .cam-hover-actions { display: flex; gap: 4px; }
@@ -459,7 +465,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 /* ===== Narrow windows ===== */
 @media (max-width: 900px) {
   .chat { top: 50px; right: 8px; bottom: 8px; width: min(340px, 75vw); }
-  .cams { padding: 8px; }
+  .cams { padding: 8px 8px 8px 16px; }
   :host { --panel: 280px; }
 }
 @media (hover: none) {

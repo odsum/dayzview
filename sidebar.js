@@ -83,7 +83,7 @@
     membersWrap.dataset.section = 'room';
     membersWrap.append(membersHead, members, more);
 
-    // ---- Game settings ----
+    // ---- Settings ----
     const settings = el('section', 'settings sidebar-section');
     settings.dataset.section = 'settings';
     const field = (cls, caption, value, placeholder) => {
@@ -97,6 +97,24 @@
     const masters = field('setting', 'Game masters',
       ctx.store.get('dayzview.gameMasters', null) ?? (filters().gameMasters || ['cocaine_model']).join(', '), 'nick1, nick2');
     const prefix = field('setting narrow', 'Prefix', String(filters().gamePrefix || '?'), '?');
+    const camWidth = el('label', 'setting cam-width-setting');
+    camWidth.append(el('span', '', 'Camera container width'));
+    const camWidthRange = el('input', 'range cam-width');
+    camWidthRange.type = 'range';
+    camWidthRange.min = '0';
+    camWidthRange.max = '100';
+    camWidthRange.step = '1';
+    const savedCamWidth = Number(ctx.store.get('dayzview.camWidth', 100));
+    camWidthRange.value = String(Number.isFinite(savedCamWidth) ? Math.max(0, Math.min(100, savedCamWidth)) : 100);
+    const camWidthValue = el('output', '', `${camWidthRange.value}%`);
+    camWidthRange.setAttribute('aria-label', 'Camera container width');
+    camWidth.append(camWidthRange, camWidthValue);
+    camWidthRange.addEventListener('input', () => {
+      const width = Math.max(0, Math.min(100, Number(camWidthRange.value)));
+      camWidthValue.value = `${width}%`;
+      ctx.store.set('dayzview.camWidth', width);
+      ctx.applyCamsWidth?.(width);
+    });
     const notifications = el('label', 'setting nss-notifications');
     notifications.append(el('span', '', 'Notifications'));
     const notificationsToggle = el('input', 'nss-notifications-toggle');
@@ -127,7 +145,7 @@
     prefix.input.addEventListener('blur', () => { if (!prefix.input.value.trim()) prefix.input.value = String(filters().gamePrefix || '?'); });
     const settingsRow = el('div', 'settings-row');
     settingsRow.append(masters.label, prefix.label);
-    settings.append(settingsRow, notifications);
+    settings.append(settingsRow, camWidth, notifications);
 
     // ---- Private messages ----
     const privateWrap = el('section', 'private-wrap sidebar-section');
@@ -139,7 +157,7 @@
     // ---- Sidebar section accordion ----
     const sectionNav = el('nav', 'sidebar-section-nav');
     const sectionButtons = new Map();
-    for (const [name, label] of [['room', 'In the room'], ['settings', 'NSS Game'], ['private', 'Private messages']]) {
+    for (const [name, label] of [['room', 'In the room'], ['settings', 'Settings'], ['private', 'Private messages']]) {
       const button = el('button', 'sidebar-section-button', label);
       button.type = 'button';
       button.dataset.section = name;
@@ -147,7 +165,7 @@
       sectionNav.append(button);
     }
 
-    // Collapsed NSS Game rail: keep the tab's most-used actions available without opening the panel.
+    // Collapsed Settings rail: keep the tab's most-used actions available without opening the panel.
     const nssRail = el('div', 'nss-rail');
     const notificationButton = ctx.iconButton('bell', 'Toggle NSS Game notifications', 'nss-rail-button');
     notificationButton.classList.toggle('on', notificationsToggle.checked);

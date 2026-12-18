@@ -1,5 +1,13 @@
 # DAYZVIEW
 
+0.8.9
+- Mod commands (on cam, sidemenu)
+- Expand just one cam, others should resize based on math
+- Fix bug of user settings being close on enable/disable.
+- moved nick to right side on cam, added controls on mouseover same spot.
+- added in width for cam container in settings.s
+
+
 0.8.8
 - Added permissions for youtube on the sidebar for operators only.
 - Fixed nick pills on cams to fit. 
@@ -11,12 +19,11 @@
 TO-DO:
 - monster design with NSSGame, get Ricky to review.
 - Private messages (sidemenu)
-- Mod commands (on cam, sidemenu)
-- Expand just one cam, others should resize based on math
 - Game setting tab to rename to Game and in collapsed view have game shortcuts icons 
 - Publish to Chrome Store
 
 Bugs:
+- 
 - youtube doesn't pickup existing song playing in the room before enabing
 - cameras freeze
 
@@ -45,9 +52,9 @@ There is no in-page toggle. **Media settings** (side panel) temporarily shows th
 ## Layout
 
 - The collapsed side panel is a slim rail: room image, a YouTube mark, the top ranked avatars (`+N` for the rest) and the media buttons.
-- Hovering or keyboard-focusing the rail opens it. Top to bottom: room title, topic and room volume; **YouTube** (now playing with progress, add box for operators, moderators, supers or owners, queue); **In the room** (scrolling member list; hover a row for volume, hide, ignore and message); **NSS Game** settings, including a game-notifications toggle; media buttons with labels.
-- When the sidebar is collapsed in the NSS Game tab, notification, Hunt, Rob and Bank icons remain available on the rail.
-- NSS Game settings collapse away when the sidebar collapses; in the collapsed NSS Game tab, the four action icons are shown vertically on the rail.
+- Hovering or keyboard-focusing the rail opens it. Top to bottom: room title, topic and room volume; **YouTube** (now playing with progress, add box for operators, moderators, supers or owners, queue); **In the room** (scrolling member list; hover a row for volume, hide, ignore and message); **Settings**, including game masters/prefix, camera container width and a game-notifications toggle; media buttons with labels.
+- When the sidebar is collapsed in the Settings tab, notification, Hunt, Rob and Bank icons remain available on the rail.
+- Settings collapse away when the sidebar collapses; in the collapsed Settings tab, the four action icons are shown vertically on the rail.
 - Camera tiles fill the remaining page. Chat is an overlay on the right. Typing anywhere opens the message box next to the pointer.
 - Motion is short (about 140 to 420 ms) and is reduced to simple state changes when the system asks for reduced motion. All icons are one SVG set in `icons.js`.
 

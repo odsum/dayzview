@@ -222,8 +222,8 @@
     layoutKey = key;
 
     const cellHeight = best.cellWidth / RATIO;
-    const left = x + (w - best.columns * best.cellWidth) / 2;
-    const top = y + (h - best.rows * cellHeight) / 2;
+    const left = x;
+    const top = y + h - best.rows * cellHeight;
     const px = (v) => `${Math.round(v * 100) / 100}px`;
     ui.cams.classList.add('relayout');
     tiles.forEach((tile, i) => {
@@ -302,10 +302,12 @@
         const hoverControls = el('div', 'cam-hover-controls');
         hoverControls.append(volume, hoverActions);
         hoverControls.hidden = true;
+        const bottomControls = el('div', 'cam-bottom-controls');
+        bottomControls.append(label);
         const voteButton = ctx.iconButton('arrow-up', 'Upvote camera', 'ibtn glass cam-vote');
-        box.append(video, label, hoverControls, voteButton);
+        box.append(video, bottomControls, hoverControls, voteButton);
         ui.cams.append(box);
-        cam = { node: box, video, label, name, muted, hoverControls, hoverActions, volume, volumeRange, muteButton, hideButton, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, label, name, muted, hoverControls, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();

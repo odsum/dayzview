@@ -8,10 +8,14 @@
   const timers = new Set();
   const cleanups = [];
   const listeners = new Set();
+  const preserved = window.__SUI_PRESERVED;
+  const preservedUsers = Array.isArray(preserved?.users)
+    ? preserved.users.filter((entry) => Array.isArray(entry) && entry[0] != null)
+    : [];
 
   const ctx = window.__SUI_CTX = {
-    users: new Map(),     // handle -> {handle, username, nick, mod, avatar, ...}
-    activity: new Map(),  // handle -> {msgs, speakSec, camSec, joinedAt}
+    users: new Map(preservedUsers),     // handle -> {handle, username, nick, mod, avatar, ...}
+    activity: new Map(Array.isArray(preserved?.activity) ? preserved.activity : []),  // handle -> {msgs, speakSec, camSec, joinedAt}
     cams: new Map(),      // source <video> -> camera record (see cams.js)
     cameraVotes: new Map(), // handle -> session-local vote points
     order: [],            // handles, best first. Changes slowly on purpose (see updateOrder)
@@ -19,7 +23,9 @@
     hideSelf: false,
     seen: {}, outSeen: {},// message type -> field names (shape only, for diagnostics)
     socket: null, ui: null, roomTopic: '', roomAccent: '', roomAccentSecondary: '',
-    selfHandle: null, selfRole: null, destroyed: false, timers,
+    selfHandle: preserved?.selfHandle ?? null,
+    selfRole: preserved?.selfRole ?? null,
+    destroyed: false, timers,
     F: () => window.__SUI_FILTERS || {},
   };
 
@@ -173,6 +179,12 @@
     destroy() {
       if (ctx.destroyed) return;
       ctx.destroyed = true;
+      window.__SUI_PRESERVED = {
+        users: [...ctx.users.entries()],
+        activity: [...ctx.activity.entries()],
+        selfHandle: ctx.selfHandle,
+        selfRole: ctx.selfRole,
+      };
       for (const fn of cleanups.splice(0).reverse()) { try { fn(); } catch {} }
       timers.forEach((id) => { clearTimeout(id); clearInterval(id); });
       timers.clear();
