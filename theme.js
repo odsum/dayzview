@@ -71,15 +71,11 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   position: absolute; z-index: 40; left: 0; top: 0; bottom: 10px; width: var(--rail);
   display: flex; flex-direction: column; gap: 10px; padding: 8px; overflow: hidden; isolation: isolate;
   border: 1px solid #000e; border-radius: 0 20px 20px 0;
-  background:
-    radial-gradient(120% 55% at 50% -12%, #ffffff55, #ffffff14 34%, transparent 62%),
-    linear-gradient(145deg, #ffffff29, #ffffff0b 27%, #08090c7a 58%, #000000c7);
+  background: rgba(0, 0, 0, .8);
   box-shadow: inset 0 1px 1px #ffffff70, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff24, 0 10px 28px #0008;
   transition: width var(--med) var(--ease), box-shadow var(--med) ease, background var(--slow) ease; }
 .side.expanded { width: var(--panel);
-  background:
-    radial-gradient(120% 55% at 50% -12%, color-mix(in srgb, var(--room-accent) 32%, #ffffff30), color-mix(in srgb, var(--room-accent-secondary) 18%, #00000020) 38%, transparent 62%),
-    linear-gradient(145deg, color-mix(in srgb, var(--room-accent) 16%, #090a0ecc), color-mix(in srgb, var(--room-accent-secondary) 12%, #050609cc) 58%, #020204dd);
+  background: rgba(0, 0, 0, .8);
   box-shadow: inset 0 1px 1px #ffffff55, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff18, 0 12px 32px #000c; }
 /* Sections keep one fixed width and the panel simply clips them, so nothing re-wraps while it opens. */
 .side > * { width: calc(var(--panel) - 18px); flex: none; }
@@ -260,7 +256,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .speaking { position: fixed; z-index: 35; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
   max-width: min(320px, calc(100vw - 20px)); pointer-events: none; }
 .speaking-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 5px 12px 5px 9px; border: 1px solid #000; border-radius: 999px;
-  background: #ffffff14; color: #dce5f7; font-size: 11px; font-weight: 600; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: #0006; color: #dce5f7; font-size: 11px; font-weight: 600; backdrop-filter: none; -webkit-backdrop-filter: none;
   animation: slide-in var(--med) var(--ease) backwards; transition: opacity 180ms ease, transform 180ms ease; }
 .speaking-pill .icon { color: #4ade80; font-size: 13px; }
 .speaking-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -303,12 +299,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .dock { --room-accent: #60a5fa; --room-accent-secondary: #8b5cf6;
   position: fixed; z-index: 100; display: flex; flex-direction: column; gap: 8px; width: 420px; max-width: calc(100vw - 16px); padding: 12px; overflow: hidden;
   border: 1px solid #ffffff52; border-radius: 20px; visibility: hidden; opacity: 0; transform: translateY(10px) scale(.97); pointer-events: none;
-  background:
-    radial-gradient(120% 90% at 15% 0%, color-mix(in srgb, var(--room-accent) 42%, #ffffff55), transparent 48%),
-    radial-gradient(90% 80% at 92% 100%, color-mix(in srgb, var(--room-accent-secondary) 34%, transparent), transparent 55%),
-    linear-gradient(145deg, color-mix(in srgb, var(--room-accent) 18%, #ffffff24), color-mix(in srgb, var(--room-accent-secondary) 10%, #ffffff0d) 38%, #0b1020cc 78%);
+  background: rgba(0, 0, 0, .8);
   box-shadow: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff18, 0 18px 45px #000b;
-  backdrop-filter: blur(26px) saturate(180%) contrast(108%); -webkit-backdrop-filter: blur(26px) saturate(180%) contrast(108%);
   transition: opacity var(--fast) ease, transform var(--med) var(--ease), visibility 0s linear var(--med); }
 .dock.active { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition-delay: 0s; }
 .dock-drag-handle { width: 44px; height: 6px; flex: 0 0 6px; margin: -4px auto -2px; border-radius: 999px;
@@ -440,7 +432,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam-bottom-controls { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; align-items: center; max-width: calc(100% - 16px); }
 .cam-bottom-controls .nick { min-width: 12px; }
 .cam .nick { --role-color: transparent; position: relative; width: max-content; max-width: 100%; padding: 4px 12px;
-  display: flex; align-items: center; gap: 6px; overflow: visible; border: 1px solid var(--role-color); border-radius: 999px; background: #0009; color: #fff; font-size: 11px; font-weight: 500;
+  display: flex; align-items: center; gap: 6px; overflow: visible; border: 1px solid var(--role-color); border-radius: 999px; background: #0006; color: #fff; font-size: 11px; font-weight: 500;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
   opacity: 1; transition: opacity var(--med), border-color var(--med); }
 .cam:hover .nick, .cam:focus-within .nick { opacity: .1; }
 .cam-name { width: 100%; min-width: 12px; overflow-wrap: anywhere; white-space: normal; }

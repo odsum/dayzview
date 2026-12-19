@@ -149,6 +149,9 @@ Reload the extension and room after changes, then check the browser console for 
 
 # LOG
 ## Updates
+0.9.2 
+ - Removed blur effects from voice notications and message popup (5-10% GPU Decreased) (I miss the blur effect but performance!)
+ 
 0.9.1
  - fixed some youtube stuff.
  - Removed blur background from side panel.
