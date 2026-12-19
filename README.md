@@ -1,8 +1,18 @@
 # DAYZVIEW
 
+0.9.0
+- Removed hide icon from the sidebar, works on your self camera box to hide your video.
+- Performance Cleanup:
+    1. Optimized camera ownership detection and DOM traversal.
+    2. Removed unnecessary array allocations in camera discovery.
+    3. Made speaker rendering event-driven instead of rendering every 250 ms.
+    4. Improved private-message synchronization with keyed lookups.
+    5. Coalesced private-message DOM updates using animation frames.
+    6. Avoided redundant text and title updates.
+
+
 0.8.9
 - Mod commands (on cam, sidemenu)
-- Expand just one cam, others should resize based on math
 - Fix bug of user settings being close on enable/disable.
 - moved nick to right side on cam, added controls on mouseover same spot.
 - added in width for cam container in settings.s
@@ -19,8 +29,11 @@
 TO-DO:
 - monster design with NSSGame, get Ricky to review.
 - Private messages (sidemenu)
-- Game setting tab to rename to Game and in collapsed view have game shortcuts icons 
+- Game setting tab to rename to Settings and in collapsed view have game shortcuts icons 
 - Publish to Chrome Store
+- kick/ban/close haven't been tested
+- youtube video into a cam spot
+- other music players, soundcloud, etc
 
 Bugs:
 - 

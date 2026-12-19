@@ -70,7 +70,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .side { --room-accent: #60a5fa; --room-accent-secondary: #8b5cf6;
   position: absolute; z-index: 40; left: 0; top: 0; bottom: 10px; width: var(--rail);
   display: flex; flex-direction: column; gap: 10px; padding: 8px; overflow: hidden; isolation: isolate;
-  border: 1px solid #000e; border-radius: 20px;
+  border: 1px solid #000e; border-radius: 0 20px 20px 0;
   background:
     radial-gradient(120% 55% at 50% -12%, #ffffff55, #ffffff14 34%, transparent 62%),
     linear-gradient(145deg, #ffffff29, #ffffff0b 27%, #08090c7a 58%, #000000c7);
@@ -244,7 +244,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .media { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid #ffffff1f; }
 .media-self { display: flex; flex-direction: column; gap: 4px; animation: pop var(--med) var(--ease) backwards; }
 .media-btn { display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 34px; height: 34px; overflow: hidden;
-  border: 1px solid var(--line); border-radius: 999px; background: #ffffff12; color: #fff;
+  border: 1px solid var(--line); border-radius: 999px; background: #ffffff12; color: #fff; text-decoration: none; cursor: pointer;
   transition: width var(--med) var(--ease), background var(--fast), border-color var(--fast), transform var(--fast) var(--ease), opacity var(--fast); }
 .media-btn:hover { background: #ffffff26; }
 .media-btn:active { transform: scale(.96); }
@@ -310,6 +310,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   backdrop-filter: blur(26px) saturate(180%) contrast(108%); -webkit-backdrop-filter: blur(26px) saturate(180%) contrast(108%);
   transition: opacity var(--fast) ease, transform var(--med) var(--ease), visibility 0s linear var(--med); }
 .dock.active { visibility: visible; opacity: 1; transform: none; pointer-events: auto; transition-delay: 0s; }
+.dock-drag-handle { width: 44px; height: 6px; flex: 0 0 6px; margin: -4px auto -2px; border-radius: 999px;
+  background: #ffffff55; box-shadow: 0 1px 3px #0008; cursor: grab; touch-action: none; }
+.dock-drag-handle.dragging { cursor: grabbing; background: #ffffff88; }
 .shortcut-pills, .mention-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .mention-pills { max-height: 96px; overflow: auto; }
 .dock form { width: 100%; }
@@ -457,6 +460,11 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam-hover-controls[hidden] { display: none; }
 .cam-hover-actions { display: flex; gap: 4px; }
 .cam-hover-actions .ibtn.glass { width: 28px; height: 28px; font-size: 14px; border-width: 1px; }
+.cam-moderation-actions { position: absolute; z-index: 5; right: 8px; bottom: 47px; display: flex; gap: 4px;
+  opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity var(--fast), transform var(--med) var(--ease); }
+.cam-moderation-actions[hidden] { display: none; }
+.cam-moderation-actions .cam-moderation { width: 28px; height: 28px; font-size: 14px; border-width: 1px; }
+.cam:hover .cam-moderation-actions, .cam:focus-within .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
 .cam-hover-volume { display: flex; align-items: center; width: 72px; height: 28px; padding: 0 7px; border: 1px solid #ffffff99; border-radius: 999px;
   background: #101522cc; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .cam:hover .cam-vote, .cam:focus-within .cam-vote { opacity: 1; pointer-events: auto; transform: none; }
@@ -469,7 +477,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   :host { --panel: 280px; }
 }
 @media (hover: none) {
-  .cam-vote, .cam-hover-controls { opacity: 1; pointer-events: auto; transform: none; }
+  .cam-vote, .cam-hover-controls, .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
   .member-actions { width: 74px; opacity: 1; }
 }
 /* Short motion only: people who ask for less motion get state changes without the travel. */

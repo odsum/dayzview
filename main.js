@@ -89,6 +89,8 @@
     ctx.flushChat();
     ctx.updateOrder();
     sidebar.renderMembers();
+    sidebar.renderSpeakers();
+    ctx.speakersDirty = false;
     ctx.layoutCams();
 
     // One scheduler for everything periodic (fewer timers, easier to stop).
@@ -99,7 +101,10 @@
       ctx.sampleVoice(now);
       ctx.sweepExpiry(now);
       ctx.tickYoutube?.(now);
-      sidebar.renderSpeakers();
+      if (ctx.speakersDirty) {
+        ctx.speakersDirty = false;
+        sidebar.renderSpeakers();
+      }
       if (n % 2 === 0) { ctx.syncCams(now); media.sync(); }
       if (rosterDirty || n % 16 === 0) {            // roster changes are batched; otherwise every ~4 s
         rosterDirty = false;

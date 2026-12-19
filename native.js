@@ -13,12 +13,34 @@
     if (!map) return;
     if (typeof map.set === 'function') map.set(key, value); else map[key] = value;
   };
+  const ROLE_WORDS = {
+    owner: 'owner', roomowner: 'owner', creator: 'owner',
+    super: 'super', superuser: 'super', superadmin: 'super',
+    mod: 'mod', moderator: 'mod',
+    operator: 'operator', op: 'operator',
+  };
+  const nativeRoleWord = (value) => typeof value === 'string'
+    ? ROLE_WORDS[value.toLowerCase().trim().replace(/[_\s-]+/g, '')] ?? null
+    : null;
+  const nativeRoleOf = (handle) => {
+    const member = mapGet(site()?.Userlist?.User, handle);
+    if (!member) return null;
+    const level = Number(member.mod);
+    const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+    if (Number.isInteger(level) && levels[level]) return levels[level];
+    for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
+      const role = nativeRoleWord(member[key]);
+      if (role) return role;
+    }
+    return null;
+  };
 
   const N = ctx.native = {
     member: (handle) => mapGet(site()?.Userlist?.User, handle) || null,
     broadcast: (handle) => mapGet(site()?.Userlist?.Broadcast, handle) || null,
     selfHandle: () => site()?.Self?.handle ?? ctx.selfHandle ?? null,
     isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
+    roleOf: nativeRoleOf,
     color(member, field) {
       const value = member?.[field];
       return typeof value === 'string' ? value.trim() : '';
@@ -42,6 +64,30 @@
       const item = menu?.querySelector(`[data-action="${action}"]`);
       if (!item) return false;
       menu.setAttribute('user-id', handle);
+      item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+      return true;
+    },
+    moderationAction(handle, action) {
+      const selfHandle = N.selfHandle();
+      if (selfHandle != null && String(handle) === String(selfHandle)) return false;
+      const actorRole = ctx.selfRole || ctx.roleOf?.(String(selfHandle)) || nativeRoleOf(String(selfHandle));
+      const targetRole = ctx.roleOf?.(handle) || nativeRoleOf(handle);
+      if (!ctx.canModerateRoles?.(actorRole, targetRole)) return false;
+      const menu = document.querySelector('#user-menu');
+      if (!menu) return false;
+      const candidates = {
+        close: ['close', 'closecam', 'close-camera', 'disconnect', 'remove'],
+        kick: ['kick', 'kickuser', 'kick-user'],
+        ban: ['ban', 'banuser', 'ban-user'],
+      }[action] || [action];
+      const items = [...menu.querySelectorAll('[data-action], [id], [class]')];
+      const normalized = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+      const normalizedCandidates = candidates.map(normalized);
+      const item = items.find((node) => normalizedCandidates.includes(normalized(node.getAttribute('data-action')
+        || node.id || node.getAttribute('name'))))
+        || items.find((node) => normalizedCandidates.some((candidate) => normalized(node.textContent).includes(candidate)));
+      if (!item) return false;
+      menu.setAttribute('user-id', String(handle));
       item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
       return true;
     },

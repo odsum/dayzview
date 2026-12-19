@@ -33,13 +33,44 @@
 
   // ---- Matching a <video> to a user (best-effort, from the markup around it) ----
   function ownerOf(source) {
-    for (let p = source.parentElement; p && p !== document.body; p = p.parentElement) {
-      if (p.querySelectorAll('video').length > 1) break;
-      const attrs = [p, ...p.querySelectorAll('*')].flatMap((x) =>
-        [...x.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'id').map((a) => a.value));
-      const texts = [...p.querySelectorAll('*')].map((x) => x.textContent.trim());
-      for (const [h] of users) {
-        if (texts.includes(ctx.nameOf(h)) || attrs.includes(h)) return h;
+    // Build the lookup once, then walk nodes without allocating arrays for every ancestor.
+    const handlesByName = new Map();
+    for (const handle of users.keys()) {
+      const name = ctx.nameOf(handle);
+      if (name && !handlesByName.has(name)) handlesByName.set(name, handle);
+    }
+
+    for (let parent = source.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (parent.querySelectorAll('video').length > 1) break;
+
+      // Check the ancestor itself, then inspect descendants once. Attribute values are
+      // compared directly; only leaf text nodes are considered for display-name matches.
+      const inspectElement = (element) => {
+        for (const attr of element.attributes) {
+          if (attr.name === 'id' || attr.name.startsWith('data-')) {
+            const handle = attr.value;
+            if (users.has(handle)) return handle;
+          }
+        }
+        return null;
+      };
+
+      const ownMatch = inspectElement(parent);
+      if (ownMatch != null) return ownMatch;
+
+      const walker = document.createTreeWalker(
+        parent,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      );
+      let current;
+      while ((current = walker.nextNode())) {
+        if (current.nodeType === Node.ELEMENT_NODE) {
+          const handle = inspectElement(current);
+          if (handle != null) return handle;
+        } else if (current.parentElement?.children.length === 0) {
+          const handle = handlesByName.get(current.nodeValue.trim());
+          if (handle != null) return handle;
+        }
       }
     }
     return null;
@@ -100,6 +131,7 @@
       if (speaking !== cam.speaking) {
         cam.speaking = speaking;
         cam.node.classList.toggle('voice-speaking', speaking);
+        ctx.speakersDirty = true;
       }
       if (loud && cam.owner != null) {
         const stats = ctx.statsOf(cam.owner);
@@ -109,8 +141,13 @@
   };
 
   // Handles of everyone currently speaking, in a stable order.
-  ctx.speakers = () => [...new Set([...cams.values()]
-    .filter((c) => c.speaking && c.owner != null).map((c) => String(c.owner)))].sort();
+  ctx.speakers = () => {
+    const handles = new Set();
+    for (const cam of cams.values()) {
+      if (cam.speaking && cam.owner != null) handles.add(String(cam.owner));
+    }
+    return [...handles].sort();
+  };
 
   // ---- Ranking with hysteresis: someone only overtakes when they are clearly ahead ----
   ctx.updateOrder = (now = Date.now(), force = false) => {
@@ -267,10 +304,18 @@
     const dt = Math.min((now - lastSync) / 1000, 2);
     lastSync = now;
 
-    const live = new Set([...document.querySelectorAll('video')].filter((v) => v.srcObject));
+    const live = new Set();
+    for (const video of document.querySelectorAll('video')) {
+      if (video.srcObject) live.add(video);
+    }
     let changed = false;
     for (const [source, cam] of cams) {
-      if (!live.has(source)) { disposeCam(cam); cams.delete(source); changed = true; }
+      if (!live.has(source)) {
+        disposeCam(cam);
+        cams.delete(source);
+        changed = true;
+        ctx.speakersDirty = true;
+      }
     }
     for (const source of live) {
       let cam = cams.get(source);
@@ -302,12 +347,18 @@
         const hoverControls = el('div', 'cam-hover-controls');
         hoverControls.append(volume, hoverActions);
         hoverControls.hidden = true;
+        const moderationActions = el('div', 'cam-moderation-actions');
+        const closeCamera = ctx.iconButton('video-off', 'Close camera', 'ibtn glass cam-moderation');
+        const kickUser = ctx.iconButton('log-out', 'Kick user', 'ibtn glass cam-moderation');
+        const banUser = ctx.iconButton('ban', 'Ban user', 'ibtn glass cam-moderation');
+        moderationActions.append(closeCamera, kickUser, banUser);
+        moderationActions.hidden = true;
         const bottomControls = el('div', 'cam-bottom-controls');
         bottomControls.append(label);
         const voteButton = ctx.iconButton('arrow-up', 'Upvote camera', 'ibtn glass cam-vote');
-        box.append(video, bottomControls, hoverControls, voteButton);
+        box.append(video, bottomControls, moderationActions, hoverControls, voteButton);
         ui.cams.append(box);
-        cam = { node: box, video, label, name, muted, hoverControls, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, label, name, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();
@@ -324,6 +375,13 @@
         });
         volumeRange.addEventListener('pointerdown', (event) => event.stopPropagation());
         volumeRange.addEventListener('click', (event) => event.stopPropagation());
+        for (const [button, action] of [[closeCamera, 'close'], [kickUser, 'kick'], [banUser, 'ban']]) {
+          button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (cam.owner != null) ctx.native.moderationAction(cam.owner, action);
+          });
+        }
         voteButton.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -352,7 +410,10 @@
         applyOwner(cam, source);
         cam.ownerAt = now;
         cam.ownerVersion = ctx.usersVersion;
-        if (before !== cam.owner) changed = true;
+        if (before !== cam.owner) {
+          changed = true;
+          ctx.speakersDirty = true;
+        }
       }
       if (cam.owner != null) { const s = ctx.statsOf(cam.owner); if (s) s.camSec += dt; }
     }
@@ -361,7 +422,7 @@
 
   // Mute / hide / volume controls follow the same state the member list shows.
   function syncActions(cam) {
-    if (cam.owner == null) { cam.muted.hidden = true; return; }
+    if (cam.owner == null) { cam.muted.hidden = true; cam.moderationActions.hidden = true; return; }
     const volume = ctx.userVolume(cam.owner);
     const hidden = ctx.hiddenUsers.has(String(cam.owner));
     cam.muted.hidden = volume !== 0;
@@ -373,6 +434,8 @@
     ctx.setIcon(cam.muteButton, volume === 0 ? 'volume-x' : 'volume-2');
     ctx.setLabel(cam.muteButton, volume === 0 ? 'Unmute user' : 'Mute user');
     cam.hideButton.classList.toggle('on', hidden);
+    const selfHandle = ctx.native.selfHandle();
+    cam.moderationActions.hidden = !ctx.canModerateUser(cam.owner) || String(cam.owner) === String(selfHandle);
   }
   ctx.subscribe('people', () => { for (const cam of cams.values()) syncActions(cam); });
 

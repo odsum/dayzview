@@ -147,6 +147,23 @@
     }
     return null;
   };
+  ctx.roleRank = (role) => {
+    const normalized = typeof role === 'string'
+      ? ROLE_WORDS[role.toLowerCase().trim().replace(/[_\s-]+/g, '')] ?? null
+      : null;
+    return { operator: 1, mod: 2, super: 3, owner: 4 }[normalized] ?? 0;
+  };
+  ctx.canModerateRoles = (actorRole, targetRole) =>
+    ctx.roleRank(actorRole) > 0 && ctx.roleRank(targetRole) > 0 &&
+    ctx.roleRank(actorRole) > ctx.roleRank(targetRole);
+  ctx.canModerateUser = (handle) => {
+    if (handle == null) return false;
+    const selfHandle = ctx.native?.selfHandle?.() ?? ctx.selfHandle;
+    if (selfHandle != null && String(handle) === String(selfHandle)) return false;
+    const actorRole = ctx.selfRole || ctx.roleOf(String(selfHandle)) || ctx.native?.roleOf?.(String(selfHandle));
+    const targetRole = ctx.roleOf(handle) || ctx.native?.roleOf?.(handle);
+    return ctx.canModerateRoles(actorRole, targetRole);
+  };
 
   // ---- Public API (console / other scripts) ----
   const SUI = window.SUI = {

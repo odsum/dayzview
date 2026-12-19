@@ -202,36 +202,57 @@
 
     const privateEntries = new Map();
     const syncPrivateMessages = () => {
-      const nativeEntries = [...document.querySelectorAll('.privateMessages [user-id]')];
-      const handles = new Set();
-      for (const native of nativeEntries) {
+      const nativeByHandle = new Map();
+      for (const native of document.querySelectorAll('.privateMessages [user-id]')) {
         const handle = native.getAttribute('user-id');
-        if (handle == null) continue;
-        handles.add(String(handle));
-        if (privateEntries.has(String(handle))) continue;
-        const button = el('button', 'private-message-entry');
-        button.type = 'button';
-        button.dataset.handle = String(handle);
-        button.addEventListener('click', () => ctx.privateMessage(String(handle)));
-        privateList.append(button);
-        privateEntries.set(String(handle), button);
+        if (handle != null && !nativeByHandle.has(String(handle))) nativeByHandle.set(String(handle), native);
       }
-      for (const [handle, button] of privateEntries) {
-        if (!handles.has(handle)) { button.remove(); privateEntries.delete(handle); continue; }
-        const native = nativeEntries.find((entry) => String(entry.getAttribute('user-id')) === handle);
-        const name = native?.querySelector('.nickname')?.textContent?.trim()
+
+      for (const [handle, native] of nativeByHandle) {
+        if (!privateEntries.has(handle)) {
+          const button = el('button', 'private-message-entry');
+          button.type = 'button';
+          button.dataset.handle = handle;
+          button.addEventListener('click', () => ctx.privateMessage(handle));
+          privateList.append(button);
+          privateEntries.set(handle, button);
+        }
+
+        const button = privateEntries.get(handle);
+        const name = native.querySelector('.nickname')?.textContent?.trim()
           || users.get(handle)?.nick
           || users.get(handle)?.username
           || handle;
-        button.textContent = name;
-        button.title = `Open private messages with ${name}`;
+        if (button.textContent !== name) button.textContent = name;
+        const title = `Open private messages with ${name}`;
+        if (button.title !== title) button.title = title;
       }
-      privateEmpty.hidden = handles.size !== 0;
+
+      for (const [handle, button] of privateEntries) {
+        if (nativeByHandle.has(handle)) continue;
+        button.remove();
+        privateEntries.delete(handle);
+      }
+      const isEmpty = nativeByHandle.size === 0;
+      if (privateEmpty.hidden !== isEmpty) privateEmpty.hidden = isEmpty;
     };
     syncPrivateMessages();
-    const privateObserver = new MutationObserver(syncPrivateMessages);
+
+    // Coalesce bursts of native DOM mutations into at most one scan per animation frame.
+    let privateSyncFrame = 0;
+    const schedulePrivateSync = () => {
+      if (privateSyncFrame) return;
+      privateSyncFrame = requestAnimationFrame(() => {
+        privateSyncFrame = 0;
+        syncPrivateMessages();
+      });
+    };
+    const privateObserver = new MutationObserver(schedulePrivateSync);
     privateObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-    ctx.onCleanup(() => privateObserver.disconnect());
+    ctx.onCleanup(() => {
+      privateObserver.disconnect();
+      if (privateSyncFrame) cancelAnimationFrame(privateSyncFrame);
+    });
 
     // ---- Panel ----
     const side = el('aside', 'side');

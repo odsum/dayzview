@@ -18,6 +18,7 @@
     video: '<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>',
     'video-off': '<path d="M15.5 14.5V9a3 3 0 0 0-3-3H8M4.2 6.2A3 3 0 0 0 2.5 9v6a3 3 0 0 0 3 3h7a3 3 0 0 0 2.7-1.7"/><path d="M15.5 10.5l6-3.5v10l-3.6-2.1M3 3l18 18"/>',
     screen: '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16.5V20"/>',
+    folder: '<path d="M3 6.5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     'arrow-up': '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>',
     'arrow-left': '<path d="M19 12H5M11.5 5.5L5 12l6.5 6.5"/>',

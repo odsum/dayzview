@@ -5,7 +5,7 @@
   const ctx = window.__SUI_CTX;
   const { users, el } = ctx;
 
-  const DOCK_WIDTH = 420, DOCK_HEIGHT = 102;
+  const DOCK_WIDTH = 420, DOCK_HEIGHT = 102, POSITION_KEY = 'dayzview:dock-position';
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const prefix = () => String(ctx.F().gamePrefix || '?');
 
@@ -21,7 +21,9 @@
     const mentions = el('div', 'mention-pills');
     mentions.hidden = true;
     const dock = el('div', 'dock');
-    dock.append(shortcuts, mentions, form);
+    const dragHandle = el('div', 'dock-drag-handle');
+    dragHandle.setAttribute('aria-label', 'Drag message box');
+    dock.append(dragHandle, shortcuts, mentions, form);
 
     const accent = () => {
       dock.style.setProperty('--room-accent', ctx.roomAccent || '#60a5fa');
@@ -71,19 +73,77 @@
     // ---- Opening and closing ----
     let pointer = null;
     ctx.listen(window, 'pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
-    const position = () => {
-      const x = pointer ? pointer.x : (innerWidth - DOCK_WIDTH) / 2;
-      const y = pointer ? pointer.y : (innerHeight - DOCK_HEIGHT) / 2;
-      dock.style.left = `${Math.max(8, Math.min(innerWidth - DOCK_WIDTH - 8, x))}px`;
-      dock.style.top = `${Math.max(8, Math.min(innerHeight - DOCK_HEIGHT - 8, y - DOCK_HEIGHT - 12))}px`;
+    const dockSize = () => ({
+      width: dock.offsetWidth || DOCK_WIDTH,
+      height: dock.offsetHeight || DOCK_HEIGHT,
+    });
+    const clampPosition = (left, top) => {
+      const size = dockSize();
+      return {
+        left: Math.max(8, Math.min(innerWidth - size.width - 8, left)),
+        top: Math.max(8, Math.min(innerHeight - size.height - 8, top)),
+      };
     };
+    const applyPosition = (left, top) => {
+      const position = clampPosition(left, top);
+      dock.style.left = `${position.left}px`;
+      dock.style.top = `${position.top}px`;
+    };
+    const savedPosition = () => {
+      const saved = ctx.store.json(POSITION_KEY, null);
+      return saved && Number.isFinite(saved.left) && Number.isFinite(saved.top) ? saved : null;
+    };
+    const savePosition = () => {
+      ctx.store.set(POSITION_KEY, JSON.stringify({
+        left: parseFloat(dock.style.left) || 0,
+        top: parseFloat(dock.style.top) || 0,
+      }));
+    };
+    const position = () => {
+      const size = dockSize();
+      const saved = savedPosition();
+      if (saved) { applyPosition(saved.left, saved.top); return; }
+      const x = pointer ? pointer.x : (innerWidth - size.width) / 2;
+      const y = pointer ? pointer.y : (innerHeight - size.height) / 2;
+      applyPosition(x, y - size.height - 12);
+    };
+    let drag = null;
+    ctx.listen(dragHandle, 'pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragHandle.setPointerCapture(e.pointerId);
+      drag = {
+        pointerId: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        left: parseFloat(dock.style.left) || dock.offsetLeft,
+        top: parseFloat(dock.style.top) || dock.offsetTop,
+      };
+      dragHandle.classList.add('dragging');
+    });
+    ctx.listen(dragHandle, 'pointermove', (e) => {
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      applyPosition(drag.left + e.clientX - drag.x, drag.top + e.clientY - drag.y);
+    });
+    const endDrag = (e) => {
+      if (!drag || (e.pointerId !== undefined && drag.pointerId !== e.pointerId)) return;
+      drag = null;
+      dragHandle.classList.remove('dragging');
+      savePosition();
+    };
+    ctx.listen(dragHandle, 'pointerup', endDrag);
+    ctx.listen(dragHandle, 'pointercancel', endDrag);
     const openDock = (initial = '') => {
       if (!dock.classList.contains('active')) position();
       dock.classList.add('active');
       if (initial) input.value += initial;
       requestAnimationFrame(caretToEnd);
     };
-    const closeDock = () => { dock.classList.remove('active'); mentions.hidden = true; };
+    const closeDock = () => {
+      if (dock.classList.contains('active')) savePosition();
+      dock.classList.remove('active');
+      mentions.hidden = true;
+    };
 
     // Typing anywhere (outside the side panel and other fields) starts a message.
     ctx.listen(window, 'keydown', (e) => {
