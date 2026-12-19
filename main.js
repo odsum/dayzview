@@ -12,7 +12,10 @@
 
     // The original page is hidden, not deleted, so its code keeps running the WebRTC session.
     const hide = new CSSStyleSheet();
-    hide.replaceSync('body { opacity: 0 !important; pointer-events: none !important; }');
+    hide.replaceSync(`
+      body { visibility: hidden !important; pointer-events: none !important; }
+      body video { display: none !important; }
+    `);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
 
     const host = el('div');
@@ -45,6 +48,7 @@
     const chat = el('div', 'chat');
     chat.append(log);
     app = el('div', 'app');
+    ctx.applyPageBackground?.(ctx.store.get('dayzview.backgroundColor', '#0b0d12'), app);
     app.append(sidebar.side, sidebar.speakerOverlay, cams, chat, dock);
     const savedCamWidth = Number(ctx.store.get('dayzview.camWidth', 100));
     ctx.applyCamsWidth(Number.isFinite(savedCamWidth) ? Math.max(0, Math.min(100, savedCamWidth)) : 100);

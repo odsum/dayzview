@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DAYZVIEW",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "NSSDAYZVIEW. Updated UX/UI for StumbleChat Room Views + NSSGame Notifications.",
   "permissions": ["storage", "scripting"],
   "host_permissions": ["https://stumblechat.com/*"],

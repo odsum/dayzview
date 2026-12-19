@@ -11,6 +11,44 @@
   const COLLAPSE_DELAY_MS = 140; // small grace so a pointer crossing the edge doesn't flicker the panel
   const accentOf = () => ctx.roomAccent || '#60a5fa';
   const accent2Of = () => ctx.roomAccentSecondary || ctx.roomAccent || '#8b5cf6';
+  const BACKGROUND_KEY = 'dayzview.backgroundColor';
+  const DEFAULT_BACKGROUND = '#0b0d12';
+  const backgroundTargets = [document.documentElement, document.body].filter(Boolean);
+  const pageOriginalStyles = new Map(backgroundTargets.map((target) => [target, {
+    color: [target.style.getPropertyValue('background-color'), target.style.getPropertyPriority('background-color')],
+  }]));
+  let appOriginalStyles = null;
+
+  const restoreStyle = (target, property, saved) => {
+    if (!saved) return;
+    const [value, priority] = saved;
+    if (value) target.style.setProperty(property, value, priority);
+    else target.style.removeProperty(property);
+  };
+  const validBackgroundColor = (value) => /^#[0-9a-f]{6}$/i.test(String(value || '').trim());
+  ctx.applyPageBackground = (value, app = null) => {
+    value = String(value || '').trim();
+    if (!validBackgroundColor(value)) return false;
+    if (app && !appOriginalStyles) {
+      appOriginalStyles = {
+        color: [app.style.getPropertyValue('background-color'), app.style.getPropertyPriority('background-color')],
+      };
+    }
+    for (const target of app ? [...backgroundTargets, app] : backgroundTargets) {
+      const originals = target === app ? appOriginalStyles : pageOriginalStyles.get(target);
+      if (originals) target.style.setProperty('background-color', value, 'important');
+    }
+    return true;
+  };
+  ctx.onCleanup(() => {
+    for (const [target, styles] of pageOriginalStyles) {
+      restoreStyle(target, 'background-color', styles.color);
+    }
+    if (ctx.ui?.app && appOriginalStyles) {
+      restoreStyle(ctx.ui.app, 'background-color', appOriginalStyles.color);
+    }
+  });
+  ctx.applyPageBackground(ctx.store.get(BACKGROUND_KEY, DEFAULT_BACKGROUND));
 
   function roomDetails() {
     const meta = (selector) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
@@ -97,6 +135,21 @@
     const masters = field('setting', 'Game masters',
       ctx.store.get('dayzview.gameMasters', null) ?? (filters().gameMasters || ['cocaine_model']).join(', '), 'nick1, nick2');
     const prefix = field('setting narrow', 'Prefix', String(filters().gamePrefix || '?'), '?');
+    const background = el('label', 'setting background-setting');
+    background.append(el('span', '', 'Background color'));
+    const backgroundInput = el('input', 'background-color');
+    backgroundInput.type = 'color';
+    const savedBackground = ctx.store.get(BACKGROUND_KEY, DEFAULT_BACKGROUND);
+    backgroundInput.value = validBackgroundColor(savedBackground) ? savedBackground : DEFAULT_BACKGROUND;
+    backgroundInput.setAttribute('aria-label', 'Background color');
+    background.append(backgroundInput);
+    const applyBackgroundInput = () => {
+      const value = backgroundInput.value;
+      ctx.applyPageBackground(value, ctx.ui?.app);
+      ctx.store.set(BACKGROUND_KEY, value);
+    };
+    backgroundInput.addEventListener('input', applyBackgroundInput);
+    backgroundInput.addEventListener('change', applyBackgroundInput);
     const camWidth = el('label', 'setting cam-width-setting');
     camWidth.append(el('span', '', 'Camera container width'));
     const camWidthRange = el('input', 'range cam-width');
@@ -145,7 +198,7 @@
     prefix.input.addEventListener('blur', () => { if (!prefix.input.value.trim()) prefix.input.value = String(filters().gamePrefix || '?'); });
     const settingsRow = el('div', 'settings-row');
     settingsRow.append(masters.label, prefix.label);
-    settings.append(settingsRow, camWidth, notifications);
+    settings.append(settingsRow, background, camWidth, notifications);
 
     // ---- Private messages ----
     const privateWrap = el('section', 'private-wrap sidebar-section');

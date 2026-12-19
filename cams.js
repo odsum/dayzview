@@ -182,12 +182,17 @@
     const minDim = big ? 3 : 1;
     const maxColumns = Math.max(minDim, Math.ceil(Math.sqrt(cells * w / h / RATIO)) + 4);
     const maxRows = Math.max(minDim, Math.ceil(Math.sqrt(cells * h / w * RATIO)) + 4);
+    // Keep the largest custom tile from growing beyond 1920px wide. Remote stream
+    // resolution cannot be changed safely here, but display/scaling/compositing cost
+    // can be bounded, especially on 4K/full-screen windows.
+    const maxLargestSpan = Math.max(1, ...spans);
+    const maxCellWidth = 1920 / maxLargestSpan;
     let best = null;
 
     for (let rows = minDim; rows <= maxRows; rows++) {
       for (let columns = minDim; columns <= maxColumns; columns++) {
         if (rows * columns < cells) continue;
-        const cellWidth = Math.min(w / columns, h * RATIO / rows);
+        const cellWidth = Math.min(w / columns, h * RATIO / rows, maxCellWidth);
         if (cellWidth <= 0) continue;
         const taken = Array.from({ length: rows }, () => Array(columns).fill(false));
         const positions = [];

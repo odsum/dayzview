@@ -1,48 +1,6 @@
 # DAYZVIEW
 
-0.9.0
-- Removed hide icon from the sidebar, works on your self camera box to hide your video.
-- Performance Cleanup:
-    1. Optimized camera ownership detection and DOM traversal.
-    2. Removed unnecessary array allocations in camera discovery.
-    3. Made speaker rendering event-driven instead of rendering every 250 ms.
-    4. Improved private-message synchronization with keyed lookups.
-    5. Coalesced private-message DOM updates using animation frames.
-    6. Avoided redundant text and title updates.
-
-
-0.8.9
-- Mod commands (on cam, sidemenu)
-- Fix bug of user settings being close on enable/disable.
-- moved nick to right side on cam, added controls on mouseover same spot.
-- added in width for cam container in settings.s
-
-
-0.8.8
-- Added permissions for youtube on the sidebar for operators only.
-- Fixed nick pills on cams to fit. 
-- Added in a native pull of initial modal from the original site, load right into extension.
-
-- Moved Mute, Ghost next to volume nob on cams
-- Made the vote up/down cam a little more transparent 
-
-TO-DO:
-- monster design with NSSGame, get Ricky to review.
-- Private messages (sidemenu)
-- Game setting tab to rename to Settings and in collapsed view have game shortcuts icons 
-- Publish to Chrome Store
-- kick/ban/close haven't been tested
-- youtube video into a cam spot
-- other music players, soundcloud, etc
-
-Bugs:
-- 
-- youtube doesn't pickup existing song playing in the room before enabing
-- cameras freeze
-
-
-
-A Manifest V3 main-world extension that replaces the visible StumbleChat room UI while keeping the original room session and WebRTC players running.
+Stumblechat UI/UX Update + NSSGame Notification System.
 
 ## Installation
 
@@ -130,9 +88,14 @@ The extension observes native `youtube` frames:
 - `play` displays a YouTube card and sets *now playing* (title, thumbnail, progress from `duration` and `time`).
 - `stop` displays a stopped card and clears *now playing*.
 - `playlist` (`tracks`, `playlist`, `items`, `queue` or `list`) fills the queue. The extension does not request the queue during initial injection; it waits for native frames. Adding a video may request a refreshed playlist after the add.
-- `add` appends to the queue and `remove` drops an entry. These two shapes are not confirmed against the live site.
+- `add` appends to the queue and `remove` drops an entry. Track payloads may be direct or nested under `track`, `item`, `video`, `entry`, or `queueItem`.
+- Playlist additions are shown as YouTube playlist cards, including matching `has added YouTube track` system lines.
 - Initial playback is read from `joined.room.youtube` (the top-level `joined.youtube` is also accepted).
 - The add box sends `{stumble:"youtube", type:"add", id, time}`, the same payload as `?youtube`.
+
+## Custom page background
+
+The Settings side-menu section has a **Background color** picker. The selected color is saved locally and applied to the DAYZVIEW page.
 
 ## Room/topic WebSocket format
 
@@ -182,3 +145,52 @@ Reload the extension and room after changes, then check the browser console for 
 - Live WebSocket shapes are not part of a published SDK and may require updates.
 - Camera ownership matching is heuristic.
 - Browsers may require a user gesture before Web Audio analysis resumes.
+
+
+# LOG
+## Updates
+0.9.1
+ - fixed some youtube stuff.
+ - Removed blur background from side panel.
+ - commeted out music visualizer from Youtube from side panel.
+ - GPU down 15-25% because of the above.
+
+0.9.0
+- Removed hide icon from the sidebar, works on your self camera box to hide your video.
+- Performance Cleanup:
+    1. Optimized camera ownership detection and DOM traversal.
+    2. Removed unnecessary array allocations in camera discovery.
+    3. Made speaker rendering event-driven instead of rendering every 250 ms.
+    4. Improved private-message synchronization with keyed lookups.
+    5. Coalesced private-message DOM updates using animation frames.
+    6. Avoided redundant text and title updates.
+
+
+0.8.9
+- Mod commands (on cam, sidemenu)
+- Fix bug of user settings being close on enable/disable.
+- moved nick to right side on cam, added controls on mouseover same spot.
+- added in width for cam container in settings.s
+
+
+0.8.8
+- Added permissions for youtube on the sidebar for operators only.
+- Fixed nick pills on cams to fit. 
+- Added in a native pull of initial modal from the original site, load right into extension.
+
+- Moved Mute, Ghost next to volume nob on cams
+- Made the vote up/down cam a little more transparent 
+
+TO-DO:
+- monster design with NSSGame, get Ricky to review.
+- Private messages (sidemenu)
+- Game setting tab to rename to Settings and in collapsed view have game shortcuts icons 
+- Publish to Chrome Store
+- kick/ban/close haven't been tested
+- youtube video into a cam spot
+- other music players, soundcloud, etc
+
+Bugs:
+- GPU high usage.    Stumblechat.com normally uses 10%-50% GPU current extension is using 30%-70% (Window sizes?)
+- youtube doesn't pickup existing song playing in the room before enabing
+- cameras freeze

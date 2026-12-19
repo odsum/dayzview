@@ -24,7 +24,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 @keyframes slide-in { from { opacity: 0; transform: translateX(10px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); max-height: 0; } to { max-height: 360px; } }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-@keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+/* @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } } */
 
 /* ===== Icons and small controls ===== */
 .icon { display: block; width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor;
@@ -44,7 +44,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .ibtn.accent { border-color: transparent; background: var(--accent); color: #04101f; }
 .ibtn.accent:hover { background: color-mix(in srgb, var(--accent) 80%, #fff); }
 .ibtn.glass { width: 44px; height: 44px; font-size: 22px; background: #101522cc;
-  border-color: #ffffff99; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  border-color: #ffffff99; }
 .ibtn.glass:hover { background: #1b2540e6; }
 .ibtn.glass.on { background: #991b1bcc; border-color: #fb7185; }
 .field { width: 100%; min-width: 0; height: 32px; padding: 0 12px; border: 1px solid #ffffff2e; border-radius: 10px;
@@ -75,7 +75,6 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
     radial-gradient(120% 55% at 50% -12%, #ffffff55, #ffffff14 34%, transparent 62%),
     linear-gradient(145deg, #ffffff29, #ffffff0b 27%, #08090c7a 58%, #000000c7);
   box-shadow: inset 0 1px 1px #ffffff70, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff24, 0 10px 28px #0008;
-  backdrop-filter: blur(26px) saturate(170%) contrast(108%); -webkit-backdrop-filter: blur(26px) saturate(170%) contrast(108%);
   transition: width var(--med) var(--ease), box-shadow var(--med) ease, background var(--slow) ease; }
 .side.expanded { width: var(--panel);
   background:
@@ -131,10 +130,10 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   background: #1b2030; }
 .yt-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .yt-thumb.sm { width: 56px; flex: none; border-radius: 6px; }
-.yt-eq { position: absolute; left: 5px; bottom: 5px; display: flex; align-items: flex-end; gap: 2px; width: 14px; height: 12px;
+/* .yt-eq { position: absolute; left: 5px; bottom: 5px; display: flex; align-items: flex-end; gap: 2px; width: 14px; height: 12px;
   padding: 2px 3px; box-sizing: content-box; border-radius: 4px; background: #000a; margin: -2px -3px; }
 .yt-eq i { flex: 1; height: 100%; border-radius: 1px; background: #fff; transform-origin: bottom; animation: eq 900ms ease-in-out infinite; }
-.yt-eq i:nth-child(2) { animation-delay: -300ms; } .yt-eq i:nth-child(3) { animation-delay: -600ms; }
+.yt-eq i:nth-child(2) { animation-delay: -300ms; } .yt-eq i:nth-child(3) { animation-delay: -600ms; } */
 .yt-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .yt-now-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.25; }
 .yt-now-time { color: var(--ink-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -236,6 +235,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .private-message-entry:hover { background: #ffffff1d; }
 .private-empty { padding: 10px 4px; color: var(--ink-dim); font-size: 12px; }
 .setting { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink-dim); font-size: 11px; }
+.background-setting { grid-column: 1 / -1; margin-top: 8px; }
+.background-color { width: 100%; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: #090b12aa; cursor: pointer; }
 .cam-width-setting { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .cam-width-setting > span { grid-column: 1 / -1; }
 .cam-width-setting output { min-width: 38px; text-align: right; color: var(--ink); }
@@ -439,8 +440,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam-bottom-controls { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; align-items: center; max-width: calc(100% - 16px); }
 .cam-bottom-controls .nick { min-width: 12px; }
 .cam .nick { --role-color: transparent; position: relative; width: max-content; max-width: 100%; padding: 4px 12px;
-  display: flex; align-items: center; gap: 6px; overflow: visible; border: 1px solid var(--role-color); border-radius: 999px; background: #0006; color: #fff; font-size: 11px; font-weight: 500;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 1; transition: opacity var(--med), border-color var(--med); }
+  display: flex; align-items: center; gap: 6px; overflow: visible; border: 1px solid var(--role-color); border-radius: 999px; background: #0009; color: #fff; font-size: 11px; font-weight: 500;
+  opacity: 1; transition: opacity var(--med), border-color var(--med); }
 .cam:hover .nick, .cam:focus-within .nick { opacity: .1; }
 .cam-name { width: 100%; min-width: 12px; overflow-wrap: anywhere; white-space: normal; }
 .cam-muted { display: inline-grid; flex: none; place-items: center; color: #ef4444; }
@@ -466,7 +467,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam-moderation-actions .cam-moderation { width: 28px; height: 28px; font-size: 14px; border-width: 1px; }
 .cam:hover .cam-moderation-actions, .cam:focus-within .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
 .cam-hover-volume { display: flex; align-items: center; width: 72px; height: 28px; padding: 0 7px; border: 1px solid #ffffff99; border-radius: 999px;
-  background: #101522cc; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  background: #101522ee; }
 .cam:hover .cam-vote, .cam:focus-within .cam-vote { opacity: 1; pointer-events: auto; transform: none; }
 .cam:hover .cam-hover-controls, .cam:focus-within .cam-hover-controls { opacity: 1; pointer-events: auto; transform: none; }
 

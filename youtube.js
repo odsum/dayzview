@@ -17,14 +17,35 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
   };
-  const toTrack = (t = {}) => ({
-    id: text(t.id || t.videoId),
-    queueid: text(t.queueid ?? t.queueId),
-    title: text(t.title || t.name) || 'YouTube video',
-    duration: Number(t.duration) || 0,
-  });
+  const trackObject = (t = {}) => {
+    if (!t || typeof t !== 'object') return {};
+    return [t.track, t.item, t.video, t.entry, t.queueItem, t.trackInfo]
+      .find((v) => v && typeof v === 'object' && (v.id || v.videoId || v.title || v.name)) || t;
+  };
+  const toTrack = (t = {}) => {
+    const source = trackObject(t);
+    return {
+      id: text(t.id || t.videoId || source.id || source.videoId || source.video_id),
+      queueid: text(t.queueid ?? t.queueId ?? source.queueid ?? source.queueId),
+      title: text(t.title || t.name || source.title || source.name) || 'YouTube video',
+      duration: Number(t.duration ?? source.duration) || 0,
+    };
+  };
   const same = (a, b) => (a.queueid && b.queueid ? a.queueid === b.queueid : !!a.id && a.id === b.id);
-  const tracksOf = (m) => [m.tracks, m.playlist, m.items, m.queue, m.list].find(Array.isArray) || [];
+  const tracksOf = (m) => {
+    const keys = ['tracks', 'playlist', 'items', 'queue', 'list'];
+    for (const key of keys) if (Array.isArray(m[key])) return m[key];
+    for (const container of [m.data, m.payload, m.room, m.youtube]) {
+      if (!container || typeof container !== 'object') continue;
+      for (const key of keys) if (Array.isArray(container[key])) return container[key];
+      if (Array.isArray(container.tracks)) return container.tracks;
+      if (container.playlist && typeof container.playlist === 'object' && Array.isArray(container.playlist.tracks)) return container.playlist.tracks;
+    }
+    if (m.playlist && typeof m.playlist === 'object') {
+      for (const key of keys) if (Array.isArray(m.playlist[key])) return m.playlist[key];
+    }
+    return [];
+  };
 
   // ---- State ----
   ctx.subscribe('youtube', (m) => {
@@ -43,7 +64,7 @@
         state.queue = tracksOf(m).map(toTrack).filter((t) => t.id && !(current && same(t, current))).slice(0, MAX_QUEUE);
         break;
       case 'add': {
-        const t = toTrack(m.track || m);
+        const t = toTrack(trackObject(m.track || m.item || m.video || m.entry || m.queueItem || m));
         if (t.id && !state.queue.some((q) => same(q, t)) && state.queue.length < MAX_QUEUE) state.queue.push(t);
         break;
       }
@@ -124,8 +145,8 @@
     const barFill = el('i');
     barTrack.append(barFill);
     nowMeta.append(nowTitle, nowTime, barTrack);
-    const eq = el('span', 'yt-eq');
-    eq.append(el('i'), el('i'), el('i'));
+    // const eq = el('span', 'yt-eq');
+    // eq.append(el('i'), el('i'), el('i'));
     now.append(el('span', 'yt-thumb'), nowMeta);
 
     // add form
@@ -221,7 +242,7 @@
         if (shownId !== cur.id) {                               // new video: new thumbnail, bar restarts
           shownId = cur.id;
           now.firstChild.replaceWith(thumb(cur.id, 'yt-thumb'));
-          now.firstChild.append(eq);
+          // now.firstChild.append(eq);
         }
       } else shownId = null;
 

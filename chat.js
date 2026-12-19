@@ -21,6 +21,8 @@
   const rpgCards = [];    // open actions, oldest first, awaiting a reply from the game bot
   const expiry = new Map(); // node -> {at, removeAt, onExpire}; one sweeper replaces a timer per item
   let seq = 0, rpgSeq = 0;
+  let lastYoutubeAdd = '';
+  let lastYoutubeAddAt = 0;
   ctx.expiry = expiry;
 
   const EMOJI_START = /^[\p{Emoji_Presentation}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
@@ -283,15 +285,25 @@
   // ---- Join / exit cards ----
   function mountYoutubeCard(m) {
     if (!ctx.ui) { pendingYoutube.push(m); return; }
+    if (m.type === 'add') {
+      const notification = String(m.text || '').trim();
+      const title = String(m.title || notification.split(/\r?\n/).pop() || '').trim();
+      const now = Date.now();
+      if (title && title === lastYoutubeAdd && now - lastYoutubeAddAt < 2000) return;
+      if (title) { lastYoutubeAdd = title; lastYoutubeAddAt = now; }
+    }
     const play = m.type === 'play';
+    const add = m.type === 'add';
     const id = String(m.id || '').trim();
-    const title = play ? String(m.title || 'YouTube video').trim() : String(m.text || 'Playback stopped').trim();
+    const title = play ? String(m.title || 'YouTube video').trim()
+      : add ? String(m.text || m.title || 'YouTube track').trim()
+      : String(m.text || 'Playback stopped').trim();
     const card = node('section', 'youtube-card', `youtube:${++seq}`);
-    card.dataset.type = play ? 'play' : 'stop';
+    card.dataset.type = play ? 'play' : add ? 'add' : 'stop';
     const icon = el('span', 'youtube-icon');
-    icon.append(ctx.icon(play ? 'play' : 'stop'));
+    icon.append(ctx.icon(play ? 'play' : add ? 'plus' : 'stop'));
     const text = el('div', 'youtube-text');
-    text.append(el('b', '', play ? 'YouTube' : 'YouTube stopped'), el('small', '', title));
+    text.append(el('b', '', play ? 'YouTube' : add ? 'YouTube playlist' : 'YouTube stopped'), el('small', '', title));
     card.append(icon, text);
     if (play && id) {
       const link = el('a', 'youtube-link');
@@ -304,6 +316,17 @@
       card.append(link);
     }
     place(card, CARD_LIFETIME);
+  }
+
+  function youtubeAddFromSystem(text) {
+    const match = String(text ?? '').match(/^(.+?)(?:\s*\(([^)]*)\))?\s+has added YouTube track:\s*\n?\s*(.+)$/is);
+    if (!match) return false;
+    const name = match[1].trim();
+    const handle = match[2] ? match[2].trim() : '';
+    const title = match[3].trim();
+    const notification = handle && handle !== name ? `${name} (${handle}) has added YouTube track:\n${title}` : `${name} has added YouTube track:\n${title}`;
+    mountYoutubeCard({ type: 'add', text: notification });
+    return true;
   }
 
   const ROOM_KINDS = {
@@ -385,7 +408,7 @@
     const countsForChatPoints = isMsg && m.handle != null &&
       !text.trimStart().startsWith(gamePrefix) &&
       (!isGameBot(m) || !EMOJI_START.test(text));
-    if (!isMsg && roomFromSystem(text)) return;
+    if (!isMsg && (youtubeAddFromSystem(text) || roomFromSystem(text))) return;
     const command = isMsg ? ctx.game.commandOf(text) : null;
     if (isMsg && isGameBot(m) && EMOJI_START.test(text)) onBotReply(text, m.handle, who);
     const shown = filter(m, who);
@@ -396,8 +419,23 @@
     if (countsForChatPoints) ctx.statsOf(m.handle, true).msgs++;
   });
 
-  // A card for each play/stop. The playlist itself lives in youtube.js. The state replay on joining is not announced.
-  ctx.subscribe('youtube', (m) => { if ((m.type === 'play' && !m.initial) || m.type === 'stop') mountYoutubeCard(m); });
+  // A card for playback, stop, and playlist additions. The playlist itself lives in youtube.js.
+  // The state replay on joining is not announced.
+  ctx.subscribe('youtube', (m) => {
+    if ((m.type === 'play' && !m.initial) || m.type === 'stop') mountYoutubeCard(m);
+    if (m.type === 'add') {
+      const track = m.track || m.item || m.video || m.entry || m.queueItem || m;
+      const title = String(track.title || track.name || m.title || m.name || 'YouTube track').trim();
+      const actorValue = m.actor || m.user || m.person || m.addedBy;
+      const actorObject = actorValue && typeof actorValue === 'object' ? actorValue : {};
+      const actor = String(typeof actorValue === 'string' ? actorValue
+        : m.nick || m.username || actorObject.name || actorObject.nick || actorObject.username || '').trim();
+      const handle = String(m.handle || actorObject.handle || '').trim();
+      const notification = actor ? (handle && handle !== actor ? `${actor} (${handle}) has added YouTube track:\n${title}` : `${actor} has added YouTube track:\n${title}`)
+        : title;
+      mountYoutubeCard({ type: 'add', text: notification, title });
+    }
+  });
   ctx.subscribe('room', roomEvent);
   ctx.subscribe('reset', () => {
     for (const action of rpgCards.splice(0)) if (action.refs) drop(action.refs.card);
