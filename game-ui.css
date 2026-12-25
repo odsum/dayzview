@@ -1,0 +1,25 @@
+/* Common notification style used by the extension side panel and the in-room Shadow DOM. */
+.note-card{--tone:#eeb94b;--note-ink:#eee7d8;display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:9px 10px;width:min(100%,310px);box-sizing:border-box;color:var(--note-ink);padding:11px 12px;border:1px solid #4f4739;border-left:3px solid var(--tone);border-radius:8px;background:linear-gradient(135deg,#23221e,#121416 70%);box-shadow:0 3px 9px #0006;transition:opacity .25s ease;overflow:hidden}
+.note-card.expiring{opacity:0;transform:none}
+.note-card[data-tone=cash]{--tone:#84c9a1}.note-card[data-tone=heat]{--tone:#ea8169}.note-card[data-tone=law]{--tone:#8dbfe3}.note-card[data-tone=crew]{--tone:#bea2ea}.note-card[data-tone=gold]{--tone:#edbd59}.note-card[data-tone=denied]{--tone:#b3a8a2}
+.note-tile{width:48px;height:48px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--tone) 55%,#272727);border-radius:5px;overflow:hidden;background:#131517;color:var(--tone);font-size:24px}
+.note-tile .game-art{width:100%;height:100%;object-fit:cover;display:block}
+.note-card[data-kind=waiting] .note-tile{animation:none}
+.note-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.note-title b{font:800 13px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.10em;color:var(--tone)}
+.note-title small{color:#b4ada0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-body{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;margin:0;min-width:0;line-height:1.42}
+.note-lead{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.note-row{color:#d2cbc0;font-size:12px;overflow-wrap:anywhere}
+.note-money{font:800 25px/1 system-ui,sans-serif;color:var(--tone);font-variant-numeric:tabular-nums}
+.note-chips{display:flex;flex-wrap:wrap;gap:5px}
+.note-chip{padding:3px 6px;border-radius:4px;background:#ffffff0c;color:#d3cbbd;font-size:11px;overflow-wrap:anywhere}
+.note-cmd{color:var(--tone);font:12px ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere}
+.note-wait{color:#b4ada0;font-size:12px}
+.note-bar{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:11px}.note-bar small{font-weight:700;color:#b4ada0}.note-bar b{font-variant-numeric:tabular-nums}
+.note-track{height:5px;background:#ffffff1a;border-radius:3px;overflow:hidden}.note-track i{display:block;height:100%;background:var(--tone)}.note-bar.hp .note-track i{background:#84c9a1}.note-bar.low .note-track i{background:#ea8169}.note-bar.wait{grid-template-columns:1fr}
+.note-track i.drain{width:100%;animation:note-drain linear forwards}@keyframes note-drain{to{width:0}}
+.note-pick{padding:6px 8px;border-radius:4px;border:1px solid color-mix(in srgb,var(--tone) 60%,#2c2c2a);background:#25241e;color:var(--note-ink);font:700 11px/1.3 system-ui,sans-serif;cursor:pointer;pointer-events:auto}
+.note-pick:hover{background:var(--tone);color:#17130e}.note-pick:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.note-entity-row{display:flex;align-items:flex-start;gap:8px;min-width:0}.note-entity-row>.game-art{flex:none;width:38px;height:38px;object-fit:cover;border:1px solid #514a3c;border-radius:4px}.note-entity-row>.note-row,.note-entity-row>.note-chips{flex:1;min-width:0}
+@media(prefers-reduced-motion:reduce){.note-card{transition:none!important}.note-track i.drain{animation:none}}

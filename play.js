@@ -1,0 +1,148 @@
+// play.js — this player's connection to the city game. Commands go straight to the game server and the answers
+// show as cards here; nothing about the game is sent through StumbleChat.
+(() => {
+  'use strict';
+  const ctx = window.__SUI_CTX;
+  const { users } = ctx;
+
+  const A = window.DZVArt;
+  const updateScene = (text, reply) => {
+    if (!reply?.ok) return;
+    const command = text.slice(1).split(/\s/)[0].toLowerCase(), rows = reply.text.split('\n');
+    const next = A?.districtFrom({ command, rows, visual: reply.visual, ok: true });
+    if (next) {if(next.slug!==ctx.gameDistrict?.slug)ctx.gameFocus=null;ctx.gameDistrict=next;}
+    const art = A?.primary({command,rows,visual:reply.visual,label:ctx.wire.labelOf(reply.action)});
+    if (art && art.kind !== 'district') ctx.gameFocus = art;
+    if(next || art) ctx.emit('gameScene');
+  };
+  const clearScene = () => { ctx.gameDistrict = ctx.gameFocus = null; ctx.emit('gameScene'); };
+  const look = async () => {
+    if (!entered) return;
+    const user = entered;
+    const res = await ask('command', {username:user,messageId:crypto.randomUUID(),text:'?look'});
+    if (entered === user) updateScene('?look',res.reply);
+  };
+
+  const waiting = new Map();   // request id -> resolve
+  let seq = 0, busy = false, entered = null, cursor = 0, retryAt = 0;
+  let configured = null, blocked = 'Connecting to the game…', told = '';
+
+  ctx.listen(window, 'message', (e) => {
+    const d = e.data;
+    if (e.source === window && e.origin===location.origin && d?.dayzview === 'game-scene' && entered) {
+      if (d.district && typeof d.district.slug === 'string' && typeof d.district.name === 'string') {if(d.district.slug!==ctx.gameDistrict?.slug)ctx.gameFocus=null;ctx.gameDistrict=d.district;}
+      if (d.art?.kind !== 'district' && A?.entry(d.art)) ctx.gameFocus=A.ref(d.art.kind,d.art.key);
+      ctx.emit('gameScene');
+    }
+    if(e.source===window&&e.origin===location.origin&&d?.dayzview==='game-notice'&&ctx.gameNotifications&&entered&&d.username===entered&&d.reply?.ok&&typeof d.reply.text==='string'){
+      const r=d.reply;
+      ctx.showNotice?.({label:ctx.wire.labelOf(r.action),ok:true,rows:r.text.split('\n'),visual:r.visual});
+    }
+    if (e.source !== window || d?.dayzview !== 'res') return;
+    waiting.get(d.id)?.(d.res);
+  });
+  const ask = (op, payload) => new Promise((resolve) => {
+    const id = `${Date.now()}-${++seq}`;
+    const done = (res) => { waiting.delete(id); ctx.clear(timer); resolve(res ?? { error: 'No answer from the extension' }); };
+    const timer = ctx.timeout(() => done(), 25000);
+    waiting.set(id, done);
+    window.postMessage({ dayzview: 'req', id, op, payload }, location.origin);
+  });
+
+  // The signed-in account is the player. Guests have no lasting name.
+  const self = () => users.get(String(ctx.selfHandle));
+  const username = () => {
+    const name = String(self()?.username ?? '').trim().toLowerCase();
+    // Switched views mid-call: the room's sign-in frame is gone, so use the name it gave.
+    if (!name) return self() ? null : sessionStorage.getItem('dzv.self');
+    if (name === 'guest') { sessionStorage.removeItem('dzv.self'); return null; }
+    sessionStorage.setItem('dzv.self', name);
+    return name;
+  };
+
+  const notice = (label, text, ok = true) => ctx.showNotice?.({ label, ok, rows: text.split('\n') });
+  // Say why the game is off once, not on every retry.
+  function block(reason) {
+    blocked = reason;
+    if (told !== reason) { told = reason; notice('Server', reason, false); }
+  }
+  function failed(res) {
+    if (res.error === 'playing elsewhere') block(`Game is off in this room. You are playing in ${res.room}`);
+    else if (res.status === 409 && res.error === 'not in this room') blocked = 'Connecting to the game…';
+    else block(res.status === 409 ? 'This player name is claimed by another browser' : res.error);
+    entered = null; clearScene();
+    retryAt = Date.now() + 10000;
+  }
+
+  async function send(text, card) {
+    const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text });
+    if (res.reply) {
+      updateScene(text, res.reply);
+      card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.text.split('\n'), visual: res.reply.visual });
+    }
+    else {
+      card?.answer({ label: 'Server', ok: false, rows: [res.error ?? 'No reply'] });
+      if (res.error) failed(res);
+    }
+    return res;
+  }
+
+  const nickOf = () => String(self()?.nick ?? '').replace(/[^A-Za-z0-9 _-]/g, '').replace(/^[^A-Za-z]+/, '').slice(0, 20).trim();
+
+  // A member of the room becomes a player: nick first, account name if the nick is taken.
+  async function join() {
+    for (const name of [nickOf(), entered.replace(/[^a-z0-9_-]/g, '').replace(/^[^a-z]+/, '').slice(0, 20)]) {
+      if (name.length < 2 || !entered) continue;
+      const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text: `?join ${name}` });
+      if (res.reply?.ok) return notice('Join', res.reply.text);
+    }
+    notice('Join', `Pick a player name with ${ctx.F().gamePrefix || '?'}join <name>`, false);
+  }
+
+  async function tick() {
+    if (busy || Date.now() < retryAt) return;
+    const user = username();
+    if (!user) { blocked = 'Log in to a StumbleChat account to play'; if (entered) {entered = null; clearScene();} return; }
+    busy = true;
+    try {
+      if (entered && entered !== user) { entered = null; clearScene(); }
+      if (!entered) {
+        const res = await ask('enter', { username: user });
+        configured = !res.off;
+        if (res.off) { clearScene(); retryAt = Date.now() + 10000; return; }
+        if (res.error) return failed(res);
+        entered = user;
+        window.DZVTitle?.show();
+        cursor = res.cursor;
+        blocked = told = '';
+        notice('City', res.registered ? `${res.city} is now on the map\nThis room is a city` : `You are in ${res.city}`);
+        if (!res.joined) await join();
+        await look();
+        return;
+      }
+      const res = await ask('events', { username: entered, after: cursor });
+      if (res.error) return failed(res);
+      cursor = res.cursor;
+      if (ctx.gameNotifications) for (const e of res.events) notice(ctx.wire.labelOf(e.type), e.text);
+    } finally { busy = false; }
+  }
+
+  // Called for everything typed or clicked. Returns false for lines that are not for the game.
+  ctx.play = (raw) => {
+    const found = ctx.game.commandOf(raw);
+    if (!found || configured === false) return false;
+    const card = ctx.showCommand?.(found);
+    if (!entered) { card?.answer({ label: 'Server', ok: false, rows: [blocked] }); return true; }
+    let text = `?${found.command}${found.arg ? ` ${found.arg}` : ''}`;
+    if (text === '?join' && nickOf()) text = `?join ${nickOf()}`;
+    send(text, card);
+    return true;
+  };
+
+  // Turning DAYZVIEW off frees the player straight away. Closing the tab is handled by background.js.
+  const leave = () => { if (entered && !window.DZV_SWITCH) window.postMessage({ dayzview: 'req', id: 'leave', op: 'leave', payload: { username: entered } }, location.origin); };
+
+  ctx.interval(tick, 3000);
+  ctx.timeout(tick, 800);
+  ctx.onCleanup(() => { window.DZVTitle?.hide(); leave(); waiting.clear(); delete ctx.play; });
+})();

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DAYZVIEW | City game</title><link rel="stylesheet" href="game-ui.css"><link rel="stylesheet" href="sidepanel.css"></head>
+<body hidden data-panel-role="player">
+  <header id="hud">
+    <div class="brandline"><span class="brand"><img class="hud-wordmark" src="assets/ui/hustle-wordmark.webp" alt="HU$TLE"><span class="brand-nss"> / NSS</span></span><span id="city">CITY GAME</span></div>
+    <div class="location">
+      <div><div class="location-label">CURRENT TURF</div><h1 id="where">Unknown turf</h1><p id="status" role="status"></p></div>
+      <div id="security" hidden><small>SECURITY</small><b></b></div>
+    </div>
+    <div id="player-summary" hidden aria-label="Player stats"></div>
+    <div class="atlas"><div class="atlas-label">CITY TRAVEL</div><div id="map" aria-label="Travel to district"></div></div>
+  </header>
+  <div id="focus" hidden><div id="focus-art"></div><div><small>LAST ACTION</small><b id="focus-name"></b></div></div>
+  <div id="reply" aria-live="polite"></div>
+  <main></main>
+  <nav aria-label="Game sections"></nav>
+  <script src="panel-role.js"></script>
+</body>
+</html>

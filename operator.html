@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DAYZVIEW | City operator</title>
+<link rel="stylesheet" href="operator.css">
+</head>
+<body hidden data-panel-role="operator">
+<header class="hero">
+  <div class="topline"><strong>NSS <span>DAYZVIEW</span></strong><span class="role">HOST MODE</span></div>
+  <p id="room" class="room">CITY CONTROL</p>
+  <h1 id="city-name">City dashboard</h1>
+  <div class="connection"><i id="connection-dot"></i><span id="connection-status" role="status">Connecting…</span></div>
+  <div class="host-meta"><span id="operator-name"></span><span id="updated"></span></div>
+</header>
+<nav id="sections" aria-label="City dashboard">
+  <button type="button" data-section="overview" aria-current="true">City</button>
+  <button type="button" data-section="players">Players</button>
+  <button type="button" data-section="npcs">NPCs</button>
+  <button type="button" data-section="news">News</button>
+  <button type="button" data-section="settings">Settings</button>
+</nav>
+<main>
+  <p id="status" class="notice" role="status" hidden></p>
+  <div class="relay-actions">
+    <button id="repair-relay" type="button">Repair relay</button>
+    <p id="repair-status" role="status" class="muted" hidden></p>
+  </div>
+  <section id="overview">
+    <div class="section-heading"><h2>City overview</h2><button id="refresh" class="quiet" type="button">Refresh</button></div>
+    <div class="metrics" id="metrics"></div>
+    <h2>Districts</h2>
+    <div class="districts" id="districts"></div>
+    <p class="muted">Active players have contacted the engine in the last 90 seconds. Room members include non-players; the host is excluded.</p>
+  </section>
+  <section id="players" hidden>
+    <h2>City power rankings</h2>
+    <div id="rank-list" class="list"></div>
+    <h2>Career champions</h2><div id="career-list" class="list"></div>
+    <h2>Civic leadership</h2><p id="mayor" class="muted"></p><div id="candidate-list" class="list"></div>
+    <h2>Player roster</h2>
+    <p class="muted">Public character names and recent game activity only. Only public rankings are shown; wallets, inventory, health and private stats are not shown.</p>
+    <div id="player-list" class="list"></div>
+  </section>
+  <section id="npcs" hidden>
+    <h2>NPC population</h2>
+    <div id="npc-list" class="list"></div>
+  </section>
+  <section id="news" hidden>
+    <h2>Public city news</h2>
+    <p class="muted">Recent events already marked public by the game. No private messages or command history.</p>
+    <div id="news-list" class="list"></div>
+  </section>
+  <section id="settings" hidden>
+    <h2>Relay settings</h2>
+    <p class="muted" id="prefix-label">Command prefix is managed in the toolbar popup.</p>
+    <label class="setting"><span><b>Accept room commands</b><small>Turn off to pause new game requests.</small></span><input type="checkbox" id="accept"></label>
+    <label class="setting"><span><b>Public game invitations</b><small>Introduce the game, then send a randomized reminder every 60–80 minutes while hosting.</small></span><input type="checkbox" id="announce"></label>
+    <label class="setting"><span><b>Public city news</b><small>Send grouped announcements to the room.</small></span><input type="checkbox" id="public-news"></label>
+    <label class="setting"><span><b>Native private replies</b><small>On by default for personal commands. The neutral host can read native PMs.</small></span><input type="checkbox" id="private-replies"></label>
+    <p class="privacy">The dashboard never displays private player data. Native StumbleChat private messages are not hidden from the operator account. Public gameplay continues when PMs are off or unconfirmed. Personal commands are paused rather than exposed in the room.</p>
+    <div class="limits"><h3>Traffic limits</h3><p>180 bytes per message · 12 messages/min · 3s send gap · 4s player cooldown</p></div>
+    <button id="player-mode" type="button" class="gold">Stop hosting &amp; return to player mode</button>
+    <p class="muted" id="settings-status" role="status"></p>
+  </section>
+</main>
+<footer><span>HOST · READ-ONLY CITY DATA</span><span id="world-status"></span></footer>
+<script src="panel-role.js"></script>
+</body>
+</html>

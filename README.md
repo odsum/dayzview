@@ -1,0 +1,415 @@
+# DAYZVIEW — NSS Game Network
+
+StumbleChat custom room interface and Hustle city game client.
+**Current version: 0.17.18.** Use the matching
+[city engine](https://github.com/odsum/engine) with migration
+`006_grower_skills.sql` for career skills and grow plots.
+
+## 1. Install / upgrade the extension
+
+```sh
+git clone https://github.com/odsum/dayzview.git
+```
+
+1. In Chrome or Chromium, open `chrome://extensions` and enable **Developer mode**.
+2. Select **Load unpacked** and select the DAYZVIEW folder containing `manifest.json`.
+   No build step or npm install is needed for the extension.
+3. Pin DAYZVIEW's toolbar icon and sign in to a StumbleChat room.
+4. When upgrading, update the files in your existing unpacked directory, click
+   **Reload** on the existing extension, then reload the room tab.
+   Keeping the same extension ID preserves saved settings. Do not remove the extension
+   unnecessarily.
+
+## 2. Set up the game engine
+
+You need Node.js 22.6+ and PostgreSQL 15+ on the engine machine.
+
+```sh
+git clone https://github.com/odsum/engine.git
+cd engine
+npm ci
+cp .env.example .env
+```
+
+For a new local database only: change the password in the supplied
+`docker-compose.yaml`, then `docker compose up -d postgres`.
+If you already have a database, keep it and use its existing credentials.
+Edit the engine project's `.env`:
+
+```dotenv
+PGHOST=127.0.0.1
+PGPORT=5432
+PGDATABASE=appdb
+PGUSER=appuser
+PGPASSWORD=REPLACE_WITH_MATCHING_DATABASE_PASSWORD
+HOST=127.0.0.1
+PORT=8787
+BOT_ROOM_KEYS={}
+```
+
+```sh
+npm run serve
+# Another terminal:
+curl http://127.0.0.1:8787/v1/health
+```
+
+Expected health: `{"ok":true}`. The engine automatically migrates the
+database during startup; back it up before upgrading, and do not reset it.
+The project `.env` is loaded automatically, but already exported environment
+variables override it. For a remotely hosted engine, use its reachable HTTPS
+URL and ensure the proxy forwards Authorization headers.
+
+Full engine configuration, API, database, and standalone test instructions:
+[engine README](https://github.com/odsum/engine).
+
+## 3. Choose a mode
+
+| Mode | Player identity | Interface |
+| --- | --- | --- |
+| Regular play | Your signed-in StumbleChat account | Personal game cards and player panel |
+| Room bot / operator | Neutral host account (not a player while hosting) | City dashboard, player/NPC rosters, aggregate stats and settings |
+| Observer | No game commands | Other rooms while bot mode is enabled |
+| DAYZVIEW disabled | No extension game | Native site |
+
+The master **DAYZVIEW enabled** switch controls the extension. **Custom room
+view** off leaves the native chat intact but retains game commands/notices.
+Both settings are shared by all rooms. When switching from custom view or an
+older transport to native mode, use **Reload current room** in the popup. A
+clean document is required to remove callbacks the site may have already
+cached; the extension does not silently reload an active camera session. Media settings temporarily shows
+the native media dialog; use **Back to DAYZVIEW** to return.
+
+### Custom room sidebar
+
+- **Settings** keeps only room appearance: a compact background color swatch,
+  an accessible bell button for city-news notifications, and camera width.
+  Change the command prefix, extension mode, game server and bot configuration
+  from the toolbar popup.
+- **In the room** defaults to ranked members. Filter by individual muted users
+  (volume at zero, not room-wide mute), Admin, Owner, Super, Moderator,
+  Operator, Member or Guest. Filtering the member list does not change camera
+  rankings or the actual room roster.
+- **Messages** is the native StumbleChat private-message inbox in the custom
+  view. Click the inbox icon in the header, pick **New message** and search
+  for a recipient, or use the message action next to a member. Read or send a
+  message without opening the native page. Enter sends; Shift+Enter inserts
+  a line break. The collapsed sidebar shows the total unread count, and when
+  the Messages tab is selected, up to six conversation avatars with unread
+  badges and an overflow shortcut. Collapse using the arrow or leave the
+  sidebar. Unread counts clear only when the selected conversation is visible.
+
+Private messages use the existing room socket and the `pvtmsg` envelope;
+they never go to public chat or the game engine, even when they start with a
+game prefix. The actual recipient can be a room bot. In custom host mode
+ordinary PMs remain available, but automated outgoing relay messages are not
+injected into the personal inbox. The custom inbox honors the native PM and
+ignore settings. It keeps up to 80 conversations and 100 recent messages per
+conversation in memory only, with no persisted message history. The composer
+keeps a draft on send failure, accepts up to 500 characters (or the site's
+lower composer limit), and does not automatically retry. A new room session
+clears its history and drafts; the inbox cannot import historical messages
+from StumbleChat's private native state or recover messages sent before the
+custom view attached. A successful socket send is not a delivery/read receipt.
+
+### Regular play (and first test)
+
+1. Open the toolbar popup; enable DAYZVIEW and choose your **Command prefix**.
+2. Under **Game server**, enter the engine URL (local example:
+   `http://127.0.0.1:8787`), click **Connect**, and grant the requested
+   server-origin permission.
+3. Keep **Run as game bot** off. Sign in to a room with a normal player account.
+4. Reload the room and try `look`, `help`, and `hustle`.
+   DAYZVIEW attempts to enter and create your player automatically. If prompted,
+   use `join YourName`.
+5. Use the player sidebar and local command cards to play. The compact header
+   shows your level, XP progress and bank balance from the engine. It refreshes
+   privately, at most once per 10 seconds per room tab, without chat notifications.
+   Your personal responses are never sent as ordinary room chat.
+
+With **Custom room view** off, use the site's original message box. The
+native player adapter routes each public submission through one of two paths:
+recognized commands with the saved prefix go directly to the game engine and
+show local notices; ordinary text, wrong-prefix text and unknown commands
+are sent once to the existing StumbleChat room socket using the same native
+message format as the custom layout. No second socket is opened and no send
+method is overwritten. On a clean native page a passive constructor observer
+reads the room's joined frame immediately, since room.js keeps its identity
+private. Native slash commands and private conversations retain native handling.
+After a matching public self-echo from the room, the adapter checks whether
+the site rendered that message. If it did not, it adds one normal local chat
+row using the site's public chat classes. It never inserts an unconfirmed send,
+a private message, or a duplicate row. This fallback is visual only; it does
+not rewrite the site's private message history. If a native
+socket send throws or is unavailable for a signed-in player, the draft is
+retained and a local notice explains the failure. No message is automatically
+retried.
+Sidebar work-shift completions and other eligible actions also display as
+local notifications, without broadcasting personal results to the room.
+Private queries (such as bank, profile, bags and full help) remain in the
+player interface.
+
+Command names in this guide are shown without punctuation. In chat, prepend the prefix saved in the toolbar popup (for example, `!look` if you saved `!`). A player may occupy one city at a time; another tab may
+need to wait for the previous presence to leave or expire. Guests cannot play.
+You can also test entirely in the engine terminal with `npm run play`.
+
+### Operator / room bot mode (for players without the extension)
+
+The operator account stays neutral: you host the game, not a player
+character. Other signed-in people can play in native chat without installing
+DAYZVIEW.
+
+**On the engine machine**, generate a scoped room key:
+
+```sh
+openssl rand -hex 32
+```
+
+Set it in the engine's project `.env`, using the exact room slug from the URL
+and replacing the placeholder with the generated secret:
+
+```dotenv
+BOT_ROOM_KEYS='{"newsecretsociety":"REPLACE_WITH_GENERATED_ROOM_KEY"}'
+```
+
+Restart the engine. It logs configured room slugs only. Never paste the
+private key in room chat. The engine validates a minimum of 32 characters;
+64 hex characters are recommended.
+
+**In DAYZVIEW**, configure hosting:
+
+1. Connect the popup to the same engine server as above. Enable DAYZVIEW.
+2. Set **Command prefix** in the popup.
+3. Under **Room bot**, enter the exact room slug (e.g. `newsecretsociety`,
+   not a misspelled name) and its private room key. Press **Save bot settings**.
+4. Enable **Run as game bot**, then click **Verify saved room key**.
+5. Sign in to the matching room as the host. Use **Reload current room** if needed.
+6. Open the operator sidebar/dashboard. Use **Repair relay** if it says
+   the key is verified but no relay is active. The dashboard can also be
+   opened in an extension tab.
+7. Check the active host status, city stats, district data, public character
+   and NPC lists. Ensure **Accept room commands** is on in operator Settings.
+   Keep the hosting room tab open. Other rooms remain observers.
+
+A verified key does not prove that the bot is running: the host needs an
+active signed-in room socket and authenticated lease.
+
+**Test from a second signed-in account**, not the host:
+
+- Type `help` for a short public guide and `hustle` to join or see the
+  mission board. Use your configured prefix in both.
+- With **Native private replies** on, the operator dashboard automatically
+  detects the signed-in room transport; no calibration is required. Test
+  private `help full`, `bank`, `me` and `bag` from a second account.
+  Personal results must arrive via PM, never fall back to public chat.
+- Confirm the player appears in the public dashboard roster; the host
+  account must not appear as an active player.
+- Test `grow` and `skills`; verify that no plot IDs or skill stats
+  appear in public chat. Commands requiring private replies are blocked
+  before changes when PM transport is disabled/unconfirmed.
+- To return to regular play, select **Stop hosting & return to player mode**
+  or switch off **Run as game bot**. Your original character/token remain
+  available. If the engine did not receive the stop, wait up to 90 seconds
+  for the lease to expire.
+
+Hosts can still use ordinary room chat and native PMs in either layout.
+In native operator mode, even host-typed prefix text follows the original
+chat path; the relay ignores its own messages and never plays as the host.
+The native operator observer watches the room's existing WebSocket from its
+construction, without replacing the global send prototype or opening a second
+connection. It observes the confirmed room socket's send method and restores
+it on teardown; missing self echoes have a bounded local display repair.
+Recognized public game commands from the operator are blocked locally; turn
+bot mode off to play as your character.
+
+Native PMs are visible to the host account. Use a trusted neutral host;
+the dashboard never loads player wallets, personal bag contents, private
+messages, or private command history. Direct extension play uses each
+player's own token rather than the host's native PM relay.
+
+### Public announcements and message limits
+
+**Public game invitations** introduces the city and posts occasional
+randomized reminders every 60–80 minutes, using the actual city name and
+saved prefix. Reminder timing is preserved per room across reloads.
+Pause announcements or commands in the operator Settings. Public city news
+has its own toggle. Invitations share the normal outbound queue and do not
+displace player replies.
+
+The relay uses native StumbleChat chat and observed PM envelopes, with
+conservative local limits: 180 UTF-8 bytes/message, 3 seconds minimum gap,
+12 sends/minute, bounded queues, 4-second per-user command cooldown,
+and pagination via the configured prefix followed by `more`. These are protective defaults,
+not confirmed StumbleChat limits. Private content never falls back to public.
+
+## 4. Career skills and the grower role (0.17.10)
+
+The dealer/Street Plug job becomes available when your character reaches
+level 2. Complete regular missions to earn character XP. The grower role is
+an abstract, fictional game progression system; all quantities and timers
+are game values.
+
+| Command | In-game action |
+| --- | --- |
+| `apply dealer` | Join the dealer career (quit any existing job first) |
+| `go industrial`, `shop` | Find the dealer shop, The Velvet Room |
+| `buy seeds 1` | Buy virtual Kush Seeds |
+| `plant 1` | Start one virtual plot |
+| `grow` | View plot IDs, location, timer and capacity |
+| `harvest <plot>` | Claim ready game stock in the same district |
+| `deal greenleaf 2` | Sell game stock to the existing market; `weed` alias supported |
+| `skills` | View independent Growing and Street Trade skills |
+| `grow abandon <plot>` | Discard a plot and free the slot |
+
+In the regular player sidebar, **Dealer skills** under Work provides
+Skill levels, Grow plots, Plant seed and Sell Kush shortcuts. The Market
+shows seeds in dealer-shop inventory, with purchase/plant controls.
+Your personal grow response offers a harvest action for ready local plots.
+The You/Profile view also offers Skills and Grow plots controls.
+
+The engine owns the virtual 10-minute default timer, inventory, game money,
+skill XP and market balances. Both skills have five levels. Harvest
+awards 15 Growing XP per plot and successful sales award 5 Street Trade
+XP per unit. Growing unlocks more concurrent plots and larger in-game
+yields; Street Trade increases sale rewards up to 20%. See the
+[engine README](https://github.com/odsum/engine) for exact progression.
+The same commands work through a connected room bot.
+
+Host mode does not provide personal grow controls. Instead, the host sees the
+city dashboard and controls the relay. The game engine can disable fictional
+substances through its world configuration.
+
+## 5. Troubleshooting checklist
+
+| Status or symptom | What to do |
+| --- | --- |
+| Cannot connect | Run the engine; check `/v1/health`, server URL and permission |
+| HTTP 401 / invalid room bot key | Verify exact room slug, key, correct engine URL and the actual server's `.env`/exported variables. Verify key in popup; check proxy Authorization forwarding. |
+| Room key verified · relay not active | Sign in to the exact room as host, reload, use **Repair relay**. Make sure only one host tab/instance holds the lease. |
+| No active host | Key verification and a dashboard read do not start the host. Check socket and signed-in status using the repair diagnostics. |
+| Public replies only | Enable native private replies, click Calibrate private replies, send the consenting native PM within 60 seconds, and confirm private status. |
+| Still hosting after disabling | Stop through operator settings, or wait for the 90-second lease timeout. |
+| Native mode not applied | Click Reload current room in the toolbar to start from a clean document. Switching modes does not forcefully reload your camera session. |
+| Native chat diagnostics | In the toolbar click Native chat diagnostics and copy the report. Player chatSent / chatEchoed distinguish socket sends from confirmed self-echoes; chatPublicReceived / chatSelfReceived show incoming public and self frames; chatNativeRendered / chatRenderedFallback distinguish native rendering from a repaired row. chatPending / chatUnconfirmed track incomplete sends; chatRenderSkipped includes private-view or filtered-message guards. No message contents, keys or tokens are included. |
+| Ordinary native chat fails | Turn off every installed DAYZVIEW copy at `chrome://extensions`, reload the room and test ordinary chat. If it still fails, isolate other extensions or the StumbleChat session before testing the game. |
+| No commands or custom view | Master enabled, correct mode/prefix, current extension version, reload extension and room. Custom view off intentionally preserves native layout. |
+| Prefix mismatch | Save the popup prefix; the operator reads the authoritative extension setting, not stale room-local settings. |
+| Unknown grow command | Update both repositories and restart the engine for migration 006. |
+| Console shows no chrome.storage | The ordinary page's JavaScript is not the extension context. Use popup/dashboard controls, not the room's page console. |
+
+If the direct authentication endpoint responds 200 but the sidebar does not
+activate, distinguish key verification from a missing/inactive relay. The
+operator panel can show a read-only city snapshot even before the relay
+starts, and marks a previously loaded snapshot stale on transient failures.
+Use its repair status rather than repeatedly regenerating the key.
+
+## 6. Room design and development
+
+Custom UI includes a collapsible sidebar, native media controls, ranked
+camera layout, room member controls, YouTube queue, game notifications and
+the player panel. Game artwork uses stable engine identifiers; see
+[ARTWORK.md](ARTWORK.md). The seed item currently reuses the existing Kush art.
+
+| Source | Responsibility |
+| --- | --- |
+| manifest.json, background.js | Extension registration, mode reconciliation, authenticated engine requests and storage |
+| popup*.js, popup.html | Toolbar configuration, server connection, bot verification |
+| operator.html, operator.js, operator.css | Read-only city dashboard, repair and operator settings |
+| mode.js, observer-mode.js, panel-role.js | Host/player/observer boundaries |
+| bot.js, bot-policy.js | Native relay, command parsing, audience, rate limits and invitations |
+| bridge.js, bridge-settings.js, engine.js | Page-to-extension API and authoritative prefix/settings |
+| play.js, game.js, lite.js, native-composer.js, native-chat.js | Direct player commands, local replies, native-layout gameplay |
+| sidepanel.js, sidebar.js, member-filter.js | Player/operator panel routing, room appearance, member filters |
+| private-chat.js, private-inbox.js | Session-only native PM routing, conversations, unread count and private composer |
+| data.js, visuals.js, assets/ | Game catalog, visual identity and artwork |
+| socket.js, native.js, core.js | Native socket discovery, room data, safe DOM helpers |
+| theme.js, cams.js, chat.js, media.js, dock.js, youtube.js | Room interface |
+
+The MAIN-world page scripts use the order defined in `PAGE_SCRIPTS` within
+`background.js`. Never place the room bot key or player token in page JavaScript.
+The extension background owns engine credentials.
+
+Offline tests:
+
+```sh
+node --test tests/*.test.cjs
+```
+
+After any source change, reload the unpacked extension and the room. Run the
+engine's database integration tests separately; browser/native transport
+acceptance requires a live signed-in room and a consenting test account.
+
+
+## 0.17.17 — Living city
+
+Requires the matching engine with `007_living_city.sql`. Upgrade and restart
+the engine first, reload DAYZVIEW at `chrome://extensions`, then refresh the
+room. No engine URL, player token, bot key or prefix reset is required.
+
+- Jobs: find gigs, apply to new creative or public-service careers, work shifts
+  and view career skill levels. Choosing another eligible job switches careers.
+- Hustles: server-issued mission IDs have a **Do gig** shortcut when supported.
+  The engine buys any missing supplies and pays the net reward in one action;
+  older engine replies retain Accept/Deliver controls.
+- People: **Talk** opens NPC contacts and actionable gig offers. The list uses
+  the last server-confirmed roster, including NPCs that have moved districts.
+- Streets: City news shows real events. Police case cards offer Patrol actions.
+  Random NPC encounters and private victim alerts come from the engine.
+- The grow shortcut buys missing game seeds and starts a plot together.
+- Regular layout, custom layout and bot command routing all recognize
+  `gig`, `talk`, `news`, `patrol` and `grow start`. Use your configured
+  prefix. Detailed balances, skill sheets, gig payouts and case replies still
+  use the existing player/private routing rather than public room chat.
+- The new career cards reuse existing bundled artwork; no new images or
+  background media are required. Existing sidebar member filters, PM inbox,
+  native chat transport and operator dashboard are retained.
+
+A simple first session (prepend your saved prefix to each command):
+`jobs` → `apply designer` → `work`, followed by `hustle` → `gig ID`.
+The extension does not decide rewards, criminal outcomes or wages.
+
+## 0.17.18 — City power and civic leadership
+
+All command names below are unprefixed; use the toolbar popup's selected prefix
+when typing in chat. The engine keeps its existing wire protocol for older
+adapters. The console adapter independently accepts `GAME_PREFIX` for local
+testing. No server-side prefix configuration is required for DAYZVIEW.
+
+| Goal | Short gameplay loop |
+| --- | --- |
+| City Boss | `ranks` — top five by total character XP, with equal XP sharing rank |
+| Personal progression | `career` — current city rank, job and strongest skills |
+| Skill champion | `skills`, `work` or `gig ID` — independent career skill progress |
+| Community opportunities | `event` → `challenge` (one per character per 30-minute window, fixed 45 XP, 1 reputation and 12–18 skill XP) |
+| Business/creative | At level 2, `apply entrepreneur` or `apply producer` → `work` |
+| Streetwise | Successful NPC encounters and shop theft earn bounded XP; successful heists train Streetwise |
+| Politics | At level 2, `apply politician` → `work` to train Civic Leadership |
+| Election | As councillor, `campaign`; established level 2 players use `election` → `vote NAME` |
+
+Events rotate by city and are optional; no purchase, streak, randomized payout,
+or penalty for missing a window. Election rounds begin Mondays at 00:00 UTC.
+One candidacy and one vote per character per weekly round across cities, no self-votes, no voting
+rewards. The previous round's unique highest vote-getter becomes honorary
+Mayor; ties and zero ballots leave the title vacant. No moderation, money
+or police powers are granted. NPCs do not rank or vote; active host accounts are excluded from current rankings and candidacy lists. Street-crime XP shares a 120-second reward cooldown; PvP fights and muggings do not award progression, preventing direct PvP XP farming. The public board lists
+in-game names, XP, level, job and skill champions; ballots, personal career
+details, finances and inventory remain private. Native bot PMs can be read by
+the host; players with no PM transport cannot cast a private ballot.
+
+DAYZVIEW's player side panel now has a Power section, with action buttons
+for events and elections. The operator dashboard displays public rankings and
+election candidates; the prefix is edited only in the popup. Ordinary chat
+still uses the native transport in both layouts. The floating message dock
+no longer contains game shortcut buttons; game actions are in the side menus.
+
+
+## 0.17.19 — HU$TLE
+
+NSS Presents: Mo’ Money Mo’ Problems. A two-second title splash appears once
+after successful player admission in either layout, never in operator mode.
+It has no pointer interaction, no sound, and honors reduced-motion preferences.
+The compact sidebar HUD and Chrome player panel include district travel,
+local jobs and gig cards, player stats and city rankings. Gigs list at most
+three current offers per district; travel to the contact using the map or
+configured prefix plus `go downtown`, then choose the gig. Existing art is
+reused for other jobs; three new gig illustrations and a city map are included.
+The engine's carried-cash risk is capped; savings in the bank are unaffected.

@@ -1,0 +1,62 @@
+// Minimal DOM + Chrome-API contract test for the actual sidepanel.js event wiring.
+// Not a browser rendering test; no live server or extension installation needed.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+class Node{
+  constructor(tag,id){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.disabled=false;this.style={setProperty:(k,v)=>this.style[k]=v,removeProperty:k=>delete this.style[k]};this.classList={toggle:()=>{}};}
+  append(...kids){this.children.push(...kids);}
+  replaceChildren(...kids){this.children=kids;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  querySelector(tag){return this.children.find(n=>n?.tag===tag);}
+  get text(){return (this.textContent??'')+this.children.map(n=>typeof n==='string'?n:n?.text??'').join('');}
+  closest(tag){return this.tag===tag?this:null;}
+}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+test('side panel reads server district, renders live market art and preserves district after item purchase',async()=>{
+  const head=new Node('header','hud'),where=new Node('h1','where'),city=new Node('span','city'),status=new Node('p','status'),security=new Node('div','security'),map=new Node('div','map');
+  security.append(new Node('b'));const playerSummary=new Node('div','player-summary');head.append(where,city,status,security,playerSummary,map);
+  const focus=new Node('div','focus'),focusArt=new Node('div','focus-art'),focusName=new Node('b','focus-name');focus.append(focusArt,focusName);
+  const main=new Node('main'),nav=new Node('nav'),reply=new Node('div','reply'),body=new Node('body');body.append(head,focus,main,nav,reply);
+  const descendants=n=>[n,...(n.children??[]).filter(x=>typeof x==='object').flatMap(descendants)];
+  const listeners={};
+  const document={createElement:tag=>new Node(tag),getElementById:id=>descendants(body).find(n=>n.id===id),
+    querySelector:sel=>descendants(body).find(n=>n.tag===sel),
+    querySelectorAll:sel=>sel==='nav button'?nav.children:descendants(body).filter(n=>n.dataset.cmd),
+    addEventListener:(k,f)=>listeners[k]=f};
+  const at=Date.now(),seat={username:'player',room:'alpha',city:'Port Vale',url:'https://engine.example/v1/rooms/alpha',enteredAt:at-100,district:{slug:'market',name:'Little Italy'}};
+  let logs=[{text:'?look',reply:'📍 Little Italy\n🏪 Sal’s Bodega\n👥 Mama Rosalia, Officer Kline, Sal the Clerk',ok:true,action:'city.look',visual:{district:seat.district},at}];
+  let storageHook,botEnabled=false;const commands=[];
+  const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
+    tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
+    runtime:{sendMessage:async({op,payload})=>{if(op==='events')return{events:[],cursor:0};
+      if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now()};
+      const text=payload.text;commands.push(text);let visual,action,reply;
+      if(text==='?shop'){action='shop.list';visual={goods:[{key:'coffee',name:'Server Espresso',shop:'Sal’s Bodega',shopKey:'grocery',price:19,stock:3}]};reply='🛒 For sale here\n☕ Server Espresso (coffee) · 💵 19 · 3 left · Sal’s Bodega';}
+      else if(text==='?buy coffee'){action='shop.buy';visual={primary:{kind:'item',key:'coffee'}};reply='🛍️ Bought 1× Server Espresso for 19';}
+      else if(text==='?go docks'){action='city.travel';seat.district={slug:'docks',name:'The Docks'};visual={district:seat.district};reply='🚶 You arrived at The Docks';}
+      else{action='city.look';visual={district:seat.district};reply='📍 '+seat.district.name;}
+      logs.unshift({text,action,visual,reply,ok:true,at:Date.now()});storageHook({},'session');return{reply:{text:reply,action,visual,ok:true}};
+    }}};
+  const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
+  for(const file of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox);
+  win.__SUI_CTX.icon=()=>new Node('svg');
+  vm.runInContext(fs.readFileSync(path.join(root,'sidepanel.js'),'utf8'),sandbox);
+  await pause(180);
+  assert.equal(where.textContent,'Little Italy');
+  assert.match(head.style['--district-art'],/districts\/market.webp/);
+  assert.equal(status.hidden,true);assert.equal(playerSummary.hidden,false);
+  assert.match(playerSummary.text,/Level4Experience360\/800Bank\$1,234/);
+  assert.doesNotMatch(playerSummary.text,/wallet|health|job|crew/i);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
+  const button=cmd=>descendants(body).find(n=>n.dataset.cmd===cmd);
+  await listeners.click({target:button('shop')});await pause(160);
+  assert.ok(main.text.includes('Server Espresso'));assert.ok(main.text.includes('$19'));assert.ok(main.text.includes('3 in stock'));
+  assert.ok(descendants(main).some(n=>n.src?.endsWith('items/coffee.webp')));
+  await listeners.click({target:button('buy coffee')});await pause(160);
+  assert.ok(reply.text.includes('Server Espresso'));assert.equal(focusName.textContent,'Double Espresso');assert.equal(where.textContent,'Little Italy');
+  await listeners.click({target:button('go docks')});await pause(160);
+  assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
+  assert.deepEqual(commands,['?shop','?buy coffee','?go docks']);
+  botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
+  assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
+});

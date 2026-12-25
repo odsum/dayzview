@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYZVIEW</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="hero" id="hero">
+    <div class="hero-top"><img src="icons/icon-48.png" alt="" width="30" height="30"><span>NSS GAME NETWORK</span></div>
+    <h1>DAYZ<span>VIEW</span></h1>
+    <div class="hero-location"><span class="marker">◆</span><span id="location">CITY GAME</span></div>
+  </header>
+  <main>
+    <p id="status" class="status" role="status" aria-live="polite"><i></i><span>Checking…</span></p>
+    <button id="panel" class="primary" type="button">Enter game panel <span aria-hidden="true">→</span></button>
+    <section class="settings" aria-label="Extension settings">
+      <h2>Extension settings</h2>
+      <label class="row" for="enabled">
+        <span class="text"><b>DAYZVIEW enabled</b><small id="hint">Master switch for room UI and game.</small></span>
+        <input id="enabled" type="checkbox" role="switch" aria-describedby="status">
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+      <label class="row" for="custom"><span class="text"><b>Custom room view</b><small>Off keeps native chat, game and notices. Reload room after switching from custom view.</small></span>
+        <input id="custom" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></label>
+      <label class="field prefix">Command prefix<input id="prefix" maxlength="3" placeholder="Prefix" autocomplete="off" spellcheck="false"></label>
+      <button type="button" id="reload-room">Reload current room</button>
+      <button type="button" id="chat-diagnostics">Native chat diagnostics</button>
+      <textarea id="chat-report" hidden readonly aria-label="Native chat diagnostic report" rows="8"></textarea>
+    </section>
+    <section class="engine">
+      <h2>Game server</h2>
+      <form id="engine-form" novalidate>
+        <label class="field"><span>Server address</span>
+          <input id="server" type="url" placeholder="https://game.example.com" spellcheck="false" autocomplete="off">
+        </label><button type="submit">Connect</button>
+      </form>
+      <p id="engine-status" class="hint" role="status"></p>
+    </section>
+    <section class="engine">
+      <h2>Room bot</h2>
+      <form id="bot-form">
+        <label class="row" for="bot-enabled"><span class="text"><b>Run as game bot</b><small>Host: city dashboard; switch off to play.</small></span><input id="bot-enabled" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></label>
+        <label class="field">Room slug<input id="bot-room" maxlength="128" placeholder="port-vale" spellcheck="false"></label>
+        <label class="field">Room bot key<input id="bot-key" type="password" autocomplete="off" placeholder="Server-issued key"></label>
+        <button type="submit">Save bot settings</button>
+        <button type="button" id="bot-verify">Verify saved room key</button>
+        <button type="button" id="bot-reload">Reload current room</button>
+      </form>
+      <p id="bot-status" class="hint" role="status"></p>
+    </section>
+  </main>
+  <footer><span><span id="version">NSS DAYZVIEW v.%ver%</span><br>Designed by Dayz · NSS</span><a href="https://github.com/odsum/dayzview" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
+  <script src="mode.js"></script><script src="data.js"></script><script src="visuals.js"></script><script src="popup.js"></script><script src="popup-engine.js"></script><script src="popup-bot.js"></script>
+</body>
+</html>
