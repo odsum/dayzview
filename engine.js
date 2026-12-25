@@ -53,7 +53,17 @@ function locationOf(text, reply) {
 // Explicit public-safe queries and action completions requested in the player panel.
 // No balances, profiles, bags, skill sheets or full help are mirrored into room cards.
 const PANEL_NOTICES=new Set(['power.challenge','power.campaign','city.news','npc.talk','city.look','city.map','city.travel','shop.list','shop.buy','shop.sell','job.list','job.apply','job.quit','job.work','street.prices','hustle.list','hustle.accept','hustle.complete','hustle.quick','item.use','grow.start','grow.plant','grow.harvest','grow.abandon','street.deal','gear.equip','gear.unequip','gear.repair','gear.upgrade','crime.fight','crime.mug','crime.steal','heist.plan','heist.join','heist.go','police.arrest','police.patrol','police.bail','crew.create','crew.join','crew.leave']);
-async function engineRequest({ op, payload = {} }, sender) {
+const requestQueues=new Map();
+function engineRequest(message,sender){
+  const id=sender.tab?.id??message.payload?.tabId;
+  if(!Number.isSafeInteger(id))return performEngineRequest(message,sender);
+  const prior=requestQueues.get(id)??Promise.resolve();
+  const task=prior.catch(()=>{}).then(()=>performEngineRequest(message,sender));
+  requestQueues.set(id,task);
+  task.finally(()=>{if(requestQueues.get(id)===task)requestQueues.delete(id);}).catch(()=>{});
+  return task;
+}
+async function performEngineRequest({ op, payload = {} }, sender) {
   const fromPanel=operatorPage(sender,['sidepanel.html']);
   const requestedNotice=fromPanel&&payload.notify===true;
   // The room comes from the tab's address, never from the page's message.
@@ -69,27 +79,33 @@ async function engineRequest({ op, payload = {} }, sender) {
   const username = String(payload.username ?? '').toLowerCase();
   if (!username) return { error: 'no player' };
   try {
-    const { token, ...failed } = await tokenFor(base, username);
-    if (!token) return failed;
     const url = `${base}/v1/rooms/${encodeURIComponent(room)}`;
+    const seatKey='tab:'+sender.tab.id, key='log:'+sender.tab.id;
+    const stored=(await chrome.storage.session.get(seatKey))[seatKey];
+    const matchesSeat=s=>s?.room===room&&s.username===username&&s.url===url&&!!s.token;
+    if(op!=='enter'&&!matchesSeat(stored))return {error:'Player session changed. Reconnect to the game.'};
+    const {token,...failed}=op==='enter'?await tokenFor(base,username):stored;
+    if(!token)return failed;
     if (op === 'enter') {
       const res = await call(`${url}/enter`, { token, body: {} });
       if(!res.error && !DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled']))){
         await call(`${url}/leave`,{token,body:{}}).catch(()=>{});return {off:true};
       }
-      if (!res.error) await chrome.storage.session.set({ [`tab:${sender.tab.id}`]: { room, url, token, username, city: res.city, enteredAt: Date.now() } });
+      if (!res.error) await chrome.storage.session.set({ [seatKey]: { room, url, token, username, city: res.city, enteredAt: Date.now() },[key]:[] });
       return res;
     }
     if (op === 'command') {
       const res = await call(`${url}/commands`, { token, body: { messageId: String(payload.messageId), text: String(payload.text) } });
       if(!DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled'])))return {off:true};
-      const key = `log:${sender.tab.id}`, seatKey = `tab:${sender.tab.id}`;
       const storage = await chrome.storage.session.get([key,seatKey]);
       const log = storage[key] ?? [], current = storage[seatKey];
+      if(!matchesSeat(current)||current.token!==token||current.enteredAt!==stored.enteredAt)return {off:true};
       const district = locationOf(String(payload.text),res.reply);
-      const change = { [key]: [{ text: String(payload.text), reply: res.reply?.text ?? res.error, action: res.reply?.action, visual: res.reply?.visual, ok: !!res.reply?.ok, at: Date.now() }, ...log].slice(0, 20) };
+      const at=Math.max(Date.now(),(log[0]?.at??0)+1);
+      const change = { [key]: [{ silent:fromPanel&&payload.notify===false, text: String(payload.text), reply: res.reply?.text ?? res.error, action: res.reply?.action, visual: res.reply?.visual, ok: !!res.reply?.ok, at }, ...log].slice(0, 20) };
       if (current?.room === room && current.username === username && district) change[seatKey] = {...current,district};
       await chrome.storage.session.set(change);
+      if(res.reply?.ok&&!['profile.get','city.look','city.map','shop.list','hustle.list','help.get','help.full'].includes(res.reply.action))summaryCache.delete(sender.tab.id);
       // The chrome side panel can issue commands independently of the in-room game.
       // Mirror eligible local results, never tokens or private query replies.
       if(requestedNotice&&current?.room===room&&current.url===url&&current.username===username&&res.reply?.ok&&PANEL_NOTICES.has(res.reply.action)){
@@ -123,7 +139,8 @@ function parsePlayerSummary(reply){
   if(!level||!bank)return null;
   const [lvl,experience,nextLevelAt,balance]=[...level.slice(1),bank[1]].map(Number);
   if(![lvl,experience,nextLevelAt,balance].every(Number.isSafeInteger)||lvl<1||nextLevelAt<1)return null;
-  return {level:lvl,experience,nextLevelAt,bank:balance};
+  const jail=reply.text.match(/^🔒 Jail: (\d+)s left · Bail (\d+)( · Repeat offence)?$/mu);
+  return {level:lvl,experience,nextLevelAt,bank:balance,...(jail?{jail:{remainingSeconds:Number(jail[1]),bailCost:Number(jail[2]),repeat:!!jail[3]}}:{})};
 }
 async function playerSummary({payload={}},sender){
   if(!operatorPage(sender,['sidepanel.html']))return {error:'player panel only'};

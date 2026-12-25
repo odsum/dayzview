@@ -32,12 +32,9 @@
     Heist: 'heist', Police: 'search cases investigate arrest patrol', Crew: 'crew',
   })) for (const word of words.split(' ')) WORDS[word] = label;
 
-  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const commandOf = (text) => {
-    const prefix = String(ctx.F().gamePrefix || '?');
-    const m = String(text ?? '').match(new RegExp(`^\\s*${escapeRe(prefix)}([a-z]+)(?:\\s+(\\S.{0,60}?))?\\s*$`, 'i'));
-    const command = m?.[1].toLowerCase();
-    return command && Object.hasOwn(WORDS, command) ? { command, arg: m[2] || '' } : null;
+    const parsed=window.DZVCommandText.parse(text,String(ctx.F().gamePrefix||'?'));
+    return parsed&&Object.hasOwn(WORDS,parsed.command)?{command:parsed.command,arg:parsed.arg}:null;
   };
 
   // ---- Drawing ----
@@ -86,7 +83,7 @@
   function picks(p) {
     const found = new Map(), { ITEMS = [], MISSIONS = [] } = window.DZV ?? {};
     if (p.label === 'Help') return found;
-    if(!p.ok){const go=p.rows.join(' ').match(/\?go (downtown|market|docks|industrial)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
+    if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');const go=p.rows.join(' ').match(/\?go (downtown|market|docks|industrial)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
     for (const part of p.rows.flatMap((r) => r.split(' · '))) {
       const has = (s) => part.toLowerCase().includes(s.toLowerCase());
       const hint = part.match(/\?([a-z]+) ([a-z0-9_]+)/i);

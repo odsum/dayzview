@@ -13,12 +13,12 @@ function harness(operator=false){
   vm.runInNewContext(code,{window:win,document:doc,location:{origin:'https://stumblechat.com'},setTimeout(fn,ms){timers.set(++next,{fn,ms});return next},clearTimeout(id){timers.delete(id)}});
   return {win,nodes,timers};
 }
-test('title plays once after image load, disappears after two seconds, never in operator mode',()=>{
+test('title plays once after image load, disappears after six seconds, never in operator mode',()=>{
   const {win,nodes,timers}=harness();win.DZVTitle.show();win.DZVTitle.show();
   assert.equal(nodes.length,1);const [style,img]=nodes[0].shadow.children;
-  assert.match(style.textContent,/pointer-events:none/);assert.match(style.textContent,/2s ease-in-out/);
+  assert.match(style.textContent,/pointer-events:none/);assert.match(style.textContent,/6s ease-in-out/);
   img.onload();assert.equal(img.className,'run');assert.equal(timers.size,1);
-  const timer=[...timers.values()][0];assert.equal(timer.ms,2000);timer.fn();assert.equal(nodes[0].removed,true);
+  const timer=[...timers.values()][0];assert.equal(timer.ms,6000);timer.fn();assert.equal(nodes[0].removed,true);
   win.DZVTitle.show();assert.equal(nodes.length,1);
   const host=harness(true);host.win.DZVTitle.show();assert.equal(host.nodes.length,0);
 });

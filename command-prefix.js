@@ -10,7 +10,17 @@
     return String(text??'').replace(/(^|[\s([·→:])\?([a-z]+)(?=$|[^a-z0-9_])/gi,(all,boundary,verb)=>words.has(verb.toLowerCase())?boundary+p+verb:all);
   };
   const template=(text,prefix=WIRE)=>String(text).replace(/\[\[([a-z]+)\]\]/gi,(_,verb)=>(valid(prefix)?prefix:WIRE)+verb);
-  const api={WIRE,words,valid,display,template};
+  // Normalize only recognized, correctly prefixed verbs. The engine owns argument validation.
+  const parse=(value,prefix,{relay=false}={})=>{
+    if(typeof value!=='string'||!valid(prefix))return null;
+    const text=value.trim();if(!text.startsWith(prefix))return null;
+    const raw=text.slice(prefix.length).trim();
+    const m=/^([a-z]+)(?:\s+([\s\S]*))?$/i.exec(raw);
+    const verb=m?.[1].toLowerCase();
+    if(!verb||!words.has(verb)||(!relay&&verb==='more')||raw.length>=200)return null;
+    return {command:verb,arg:m[2]??'',wire:WIRE+verb+(m[2]?' '+m[2]:'')};
+  };
+  const api={WIRE,words,valid,display,template,parse};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(typeof window!=='undefined')window.DZVCommandText=api;
 })();

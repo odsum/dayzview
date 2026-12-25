@@ -22,3 +22,15 @@ test('popup alone edits the prefix; operator sidebar only shows it read-only',()
   assert.match(read('sidepanel.js'),/Power:\['star'/);
   assert.doesNotMatch(read('dock.js'),/label: '(Hustle|Work|Look)'/);
 });
+test('shared custom/native/relay parser recognizes every listed verb and supports long arguments and multi-character prefixes',()=>{
+  for(const prefix of ['!','!!','?','$','++'])for(const verb of P.words){
+    const parsed=P.parse('  '+prefix+verb.toUpperCase()+'  Sample Name  ',prefix,{relay:true});
+    assert.equal(parsed?.wire,'?'+verb+' Sample Name');
+    assert.equal(B.command(prefix+verb+' Sample Name',prefix),parsed.wire);
+    if(verb!=='more')assert.equal(P.parse(prefix+verb+' Sample Name',prefix).wire,parsed.wire);
+  }
+  const value='!upgrade grip '+ 'a'.repeat(60);
+  assert.equal(P.parse(value,'!').arg,'grip '+'a'.repeat(60));
+  for(const value of ['hello !help','!helpful','?help','!','!help'+ 'x'.repeat(200)])assert.equal(P.parse(value,'!'),null);
+  assert.equal(P.parse('!more','!'),null);
+});

@@ -35,7 +35,7 @@ test('side panel reads server district, renders live market art and preserves di
       else if(text==='?buy coffee'){action='shop.buy';visual={primary:{kind:'item',key:'coffee'}};reply='🛍️ Bought 1× Server Espresso for 19';}
       else if(text==='?go docks'){action='city.travel';seat.district={slug:'docks',name:'The Docks'};visual={district:seat.district};reply='🚶 You arrived at The Docks';}
       else{action='city.look';visual={district:seat.district};reply='📍 '+seat.district.name;}
-      logs.unshift({text,action,visual,reply,ok:true,at:Date.now()});storageHook({},'session');return{reply:{text:reply,action,visual,ok:true}};
+      logs.unshift({text,action,visual,reply,ok:true,silent:payload.notify===false,at:Math.max(Date.now(),logs[0].at+1)});storageHook({},'session');return{reply:{text:reply,action,visual,ok:true}};
     }}};
   const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
   for(const file of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox);
@@ -56,7 +56,7 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(reply.text.includes('Server Espresso'));assert.equal(focusName.textContent,'Double Espresso');assert.equal(where.textContent,'Little Italy');
   await listeners.click({target:button('go docks')});await pause(160);
   assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
-  assert.deepEqual(commands,['?shop','?buy coffee','?go docks']);
+  assert.deepEqual(commands,['?shop','?buy coffee','?shop','?go docks','?shop']);
   botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
   assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
 });

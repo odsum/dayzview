@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DAYZVIEW",
-  version": "0.17.19",
-  "description": "NSSDAYZVIEW. Updated UX/UI for StumbleChat Room Views + a city game played in your room.",
+  "version": "0.17.20",
+  "description": "NSSDAYZVIEW. Updated UX/UI for StumbleChat Room Views + a HU$TLE city game played in your room.",
   "permissions": [
     "storage",
     "scripting",

@@ -556,7 +556,7 @@ window.__SUI_THEME += `
 .game-scene {flex-direction:column;align-items:stretch;gap:5px;border:1px solid #68818a;border-left:2px solid #e9b95c;background:linear-gradient(120deg,#101e2bed,#101b24b8),var(--district-art,none) center/cover;border-radius:3px;padding:5px}
 .game-scene-top{display:flex;align-items:center;gap:6px;min-width:0}
 .game-scene-top .game-scene-location{flex:1;min-width:0}
-.game-wordmark img{width:65px;height:auto;display:block;border-radius:2px;mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent)}
+.game-wordmark img{width:86px;height:auto;display:block;border-radius:2px;mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent)}
 .game-wordmark{flex:none;color:#efc477;text-shadow:0 1px 2px #000;font:900 13px/1 system-ui,sans-serif;letter-spacing:-.035em}
 .game-scene-art{width:31px;height:31px;border:1px solid #7b8d93;border-radius:2px}
 .game-scene-location b{color:#f2ca7e;letter-spacing:.08em;font-size:12px;font-weight:850}

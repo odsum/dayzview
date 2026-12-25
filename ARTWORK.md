@@ -52,3 +52,11 @@ HU$TLE (`assets/ui/title-screen.png`). The sidebar uses its actual cropped gold
 wordmark (`assets/ui/hustle-wordmark.webp`), not a substituted font. The city
 atlas and three original mission illustrations are local assets, while existing
 NPC portraits remain in use. No external image requests during gameplay.
+
+### 0.17.20
+The updated generated HU$TLE City title screen overlaps the handwritten City wordmark with the original gold title. The HUD uses a crop of the actual artwork. Both repositories include the same PNG. Six-second splash, entirely local.
+
+The 0.17.20 acceptance test uses a real Chromium renderer with local art and
+the actual panel at 280, 360 and 520 pixels. Native StumbleChat is simulated
+with its documented room markup/wire behavior; production-room verification
+and GPU benchmarking still require a manual test.

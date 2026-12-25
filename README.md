@@ -1,9 +1,11 @@
 # DAYZVIEW — NSS Game Network
 
-StumbleChat custom room interface and Hustle city game client.
-**Current version: 0.17.18.** Use the matching
-[city engine](https://github.com/odsum/engine) with migration
-`006_grower_skills.sql` for career skills and grow plots.
+StumbleChat custom room interface and HU$TLE City game client.
+**Current version: 0.17.20.** Use the matching
+[city engine](https://github.com/odsum/engine) with migrations through
+`010_repeat_sentences.sql`.
+
+![HU$TLE City — NSS Presents: Mo’ Money Mo’ Problems](assets/ui/title-screen.png)
 
 ## 1. Install / upgrade the extension
 
@@ -413,3 +415,31 @@ three current offers per district; travel to the contact using the map or
 configured prefix plus `go downtown`, then choose the gig. Existing art is
 reused for other jobs; three new gig illustrations and a city map are included.
 The engine's carried-cash risk is capped; savings in the bank are unaffected.
+
+
+## 0.17.20 — HU$TLE City
+
+The updated title and sidebar wordmark share the same art. The title splash
+lasts six seconds after loading, fades in/out, appears only once per successful
+player room session, and never blocks chat or appears in Operator mode.
+Reduced-motion users get the same duration without animation.
+
+The player panel refreshes local gigs and live market stock after successful
+actions and travel. The people tab follows the actual local roster. Duplicate
+in-flight commands are disabled; background refreshes do not overwrite the
+latest visible action result. Jail status shows time remaining and the
+server-confirmed bail price. Repeat arrests within seven days progressively
+increase jail time (up to three surcharges, capped at 20 minutes by default).
+Player and Operator roles, the custom prefix, and native room chat remain separate.
+
+### Verification
+
+```sh
+node --test tests/*.test.cjs
+DAYZVIEW_TEST_CHROMIUM=/path/to/chromium node --test tests/*.test.cjs
+```
+
+Install Playwright in the test environment to run the browser-backed native
+chat fixtures. The matching engine README documents the optional browser +
+database acceptance test for the real player panel. The release includes
+test reports and incremental patches.

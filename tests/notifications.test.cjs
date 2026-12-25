@@ -27,5 +27,5 @@ test('sidebar work and eligible public actions mirror local notification once; p
 test('host mode and mismatched player seat never receive mirrored responses',async()=>{
   const h=setup();h.session['tab:7'].username='bob';await h.run('?work');
   assert.equal(h.sent.length,0);
-  h.local.botEnabled=true;assert.equal((await h.run('?work')).off,true);assert.equal(h.calls.length,1);
+  h.local.botEnabled=true;assert.equal((await h.run('?work')).off,true);assert.equal(h.calls.length,0);
 });

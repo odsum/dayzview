@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   if (window.DZV_LITE) return;
-  const {words:WORDS,valid:validPrefix,display:displayText,template}=window.DZVCommandText;
+  const {parse:parsePrefixed,valid:validPrefix,display:displayText,template}=window.DZVCommandText;
   const read = (store,key) => {try{return window[store]?.getItem(key)??null;}catch{return null;}};
   const write = (key,value) => {try{if(value)window.sessionStorage.setItem(key,value);else window.sessionStorage.removeItem(key);}catch{}};
   const account = value => {const n=String(value??'').trim().toLowerCase();return /^[a-z0-9_.-]{2,32}$/.test(n)&&n!=='guest'?n:null;};
@@ -208,10 +208,7 @@
 
   function parseCommand(value){
     if(!settingsReady||!playerMode||typeof value!=='string')return null;
-    const text=value.trim();
-    if(!text.startsWith(prefix))return null;
-    const m=/^([a-z]+)(?:\s+(.*))?$/is.exec(text.slice(prefix.length).trim());
-    return m&&WORDS.has(m[1].toLowerCase())?'?'+m[1].toLowerCase()+(m[2]?' '+m[2]:''):null;
+    return parsePrefixed(value,prefix)?.wire??null;
   }
   // Same native message envelope as the working custom layout (core.js SUI.send).
   // The room socket is already authenticated with StumbleChat, not the engine.

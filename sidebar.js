@@ -254,7 +254,7 @@
     const gameTitle = el('b','');
     const gameSub = el('small','');
     gameLoc.append(gameTitle,gameSub);
-    const gameTop=el('div','game-scene-top');const gameBrand=el('span','game-wordmark','Hu$tle');gameTop.append(gameFocus,gameLoc,gameBrand);
+    const gameTop=el('div','game-scene-top');const gameBrand=el('span','game-wordmark','HU$TLE City');gameTop.append(gameFocus,gameLoc,gameBrand);
     const gameDeck=el('div','game-deck');
     for(const [ic,label,command] of [['city','Map','map'],['zap','Gigs','hustle'],['briefcase','Work','work'],['star','Ranks','ranks']]){
       const b=ctx.iconButton(ic,label,'game-deck-action');b.append(el('span','',label));
@@ -267,7 +267,7 @@
       if (!A) return;
       A.scene(side,ctx.gameDistrict);
       const brandUrl=A.wordmarkUrl?.();
-      if(brandUrl&&!gameBrand.querySelector('img')){const brand=el('img');brand.src=brandUrl;brand.alt='Hu$tle';brand.draggable=false;brand.onerror=()=>{gameBrand.textContent='Hu$tle';};gameBrand.replaceChildren(brand);}
+      if(brandUrl&&!gameBrand.querySelector('img')){const brand=el('img');brand.src=brandUrl;brand.alt='HU$TLE City';brand.draggable=false;brand.onerror=()=>{gameBrand.textContent='HU$TLE City';};gameBrand.replaceChildren(brand);}
       gameScene.hidden = !!window.DZV_HOST_VIEW || !ctx.gameDistrict;
       gameTitle.textContent = ctx.gameDistrict?.name ?? '';
       const art = ctx.gameFocus ?? A.ref('district',ctx.gameDistrict?.slug);

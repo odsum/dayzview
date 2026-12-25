@@ -6,10 +6,7 @@
   const commands=typeof module!=='undefined'&&module.exports?require('./command-prefix.js'):window.DZVCommandText;
   const {words,valid:validPrefix,display,template}=commands;
   function command(text, prefix) {
-    if (typeof text !== 'string' || !prefix || !text.startsWith(prefix)) return null;
-    const raw = text.slice(prefix.length).trim();
-    const verb = /^([a-z]+)(?:\s|$)/i.exec(raw)?.[1].toLowerCase();
-    return words.has(verb) && raw.length < 200 ? '?' + raw : null;
+    return commands.parse(text,prefix,{relay:true})?.wire??null;
   }
   const clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
   function pages(s, prefix='?', max=LIMIT) {

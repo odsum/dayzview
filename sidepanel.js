@@ -7,6 +7,7 @@ const ctx = window.__SUI_CTX;
 let district = null, locationState = null, stock = null, missions = [], nearbyGigs = [], boardLoaded = false, present = null;
 let tabId = null, seat = null, seatKey = '', looked = '', shown = 0, events = [], cursor = 0;
 let activeTab = 'Streets', refreshing = false, rerun = false;
+const inflight=new Set();
 let playerSummary=null,lastReply=null;
 const display=s=>window.DZVCommandText.display(s,configuredPrefix);
 const dollar = n => '$' + Number(n).toLocaleString('en-US');
@@ -28,7 +29,7 @@ function card({ gem, level = 1, art, title, note, fallback = 'bag', actions = []
   return c;
 }
 const local = (title, cards) => cards.length ? section(title,...cards) : [el('h2','',title), text('Nothing listed for this district.')];
-const peopleHere = () => NPCS.filter(n => present ? present.has(n.name.toLowerCase()) : n.district===district);
+const peopleHere = () => present??[];
 const whereAreYou = () => [el('h2','','Find your district'),text('Your location updates once the game server confirms it.'),row(act('Look around','look'),act('Map','map'))];
 const businessCard = b => card({ art:A.ref('business',b.key),title:b.name,note:districtName(b.district),fallback:'city',actions:[] });
 function storeHeading(name, key, live) {
@@ -62,9 +63,9 @@ function market() {
 }
 function jobs() {
   const missionCards=missions.map(m=>{
-    const travel=m.travel;
+    const travel=m.accepted?(m.dropSlug&&m.dropSlug!==district?m.dropSlug:null):m.travel;
     return card({gem:'#'+m.code,art:A.find('mission',m.title)??A.find('npc',m.boss),title:m.title,note:display(m.line.replace(/^#\d+\s+.+?\):\s*/u,'')),
-      actions:[travel?act('Travel · '+districtName(travel),'go '+travel):act(m.quick?'Do gig':m.accepted?'Deliver':'Accept',(m.quick?'gig ':m.accepted?'deliver ':'accept ')+m.code)]});
+      actions:[travel?act('Travel · '+districtName(travel),'go '+travel):m.accepted?act('Deliver','deliver '+m.code):act(m.quick?'Do gig':'Accept',(m.quick?'gig ':'accept ')+m.code)]});
   });
   return [el('h2','','Gig board'),el('div','board-head',el('div','',el('small','','CONTACTS NEAR YOU'),el('b','',district?districtName(district):'Find your district')),act('Refresh','hustle')),
     ...(boardLoaded?(missionCards.length?[el('div','grid mission-grid',...missionCards)]:[el('p','empty-board','No eligible gigs here. Travel to another contact or check back after the board refreshes.')]):[el('p','empty-board','Fetch the live board for this district.'),row(act('Find gigs','hustle'))]),
@@ -84,8 +85,8 @@ const TABS = {
   Power:['star',()=>[el('h2','','City power'),text('Earn XP in any career. The top player is City Boss; each skill has its own champion.'),row(act('City rankings','ranks'),act('My career','career'),act('Skills','skills')),el('h2','','City opportunities'),text('A rotating community activity every 30 minutes. Completing one earns fixed XP and career skill progress.'),row(act('View event','event'),act('Participate','challenge')),el('h2','','Civic leadership'),text('Work as a City Councillor from level 2 to build Civic Leadership.'),row(act('Apply for council','apply politician'),act('Work shift','work')),el('h2','','Elections'),text('Run for mayor as a councillor. Level 2 players can cast one ballot per weekly round.'),row(act('Election board','election'),act('Run for mayor','campaign'))]],
   Market:['bag',market],
   People:['users',()=>!district?whereAreYou():[row(act('Look around','look')),...local('People in '+districtName(district),peopleHere().map(n=>card({
-    gem:'L'+n.level,level:n.level,art:A.find('npc',n.name),title:n.name,note:n.role.toUpperCase()+' · '+districtName(district),fallback:'user',
-    actions:[act('Talk','talk '+n.name.replaceAll('"','')),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
+    gem:n.level?'L'+n.level:'Player',level:n.level,art:A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
+    actions:[...(n.role?[act('Talk','talk '+n.name.replaceAll('"',''))]:[]),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
   }))) ]],
   You:['user',()=>[el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Bail out','bail'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
     el('h2','','Street business'),row(act('Prices','prices'),act('Stash','stash'),act('Skills','skills'),act('Grow plots','grow')),el('h2','','First Vale Bank'),row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]],
@@ -130,6 +131,7 @@ function renderPlayerSummary(){
   const experience=metric('Experience',profile.experience.toLocaleString('en-US')+'/'+profile.nextLevelAt.toLocaleString('en-US'),'xp');
   experience.append(xp);
   panel.replaceChildren(metric('Level',String(profile.level)),experience,metric('Bank',dollar(profile.bank),'bank'));
+  if(profile.jail){const elapsed=playerSummary.stale?0:Math.max(0,Math.floor((Date.now()-playerSummary.updatedAt)/1000));const left=Math.max(0,profile.jail.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','🔒 '+(left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' left':'Release pending')+(profile.jail.repeat?' · Repeat offence':'')),act('Bail $'+profile.jail.bailCost,'bail')));}
   if(playerSummary.stale)panel.append(el('small','player-stale','Last known stats · reconnecting'));
 }
 function focus(art) {
@@ -142,7 +144,7 @@ function setDistrict(next){
   if (next?.slug===district && next?.name===locationState?.name) return;
   district=next?.slug??null;locationState=next;stock=null;present=null;missions=[];nearbyGigs=[];boardLoaded=false;focus(null);hud();show(activeTab);
 }
-const lock=()=>{for(const b of document.querySelectorAll('[data-cmd]'))b.disabled=!seat || b.dataset.stockEmpty==='true'||b.dataset.here==='true';};
+const lock=()=>{for(const b of document.querySelectorAll('[data-cmd]'))b.disabled=!seat || inflight.has('?'+b.dataset.cmd) || b.dataset.stockEmpty==='true'||b.dataset.here==='true';};
 const verbOf=x=>String(x.text??'').slice(1).split(/\s/)[0].toLowerCase();
 const rowsOf=x=>String(x.reply??'No reply').split('\n');
 function parseGoods(x){
@@ -151,6 +153,7 @@ function parseGoods(x){
     return m?[{name:item(m[2])?.name??m[1],key:m[2],price:Number(m[3]),stock:Number(m[4]),shop:m[5],shopKey:A.match(m[5],['business'])[0]?.key}]:[];});
 }
 function parseMissions(x){
+  if(Array.isArray(x.visual?.missions))return x.visual.missions.filter(m=>Number.isSafeInteger(m.code)&&typeof m.title==='string'&&typeof m.boss==='string').map(m=>({...m,accepted:m.status!=='available',quick:m.here===true,travel:m.here?null:m.bossSlug??m.dropSlug,line:m.title+' · '+m.boss+' · $'+m.reward+' · '+m.xp+' XP'+(m.item?' · '+m.quantity+'× '+m.item:'')}));
   return rowsOf(x).slice(1).flatMap(line=>{const m=line.match(/^#(\d+)\s+(.+?)\s+\((.+?)\):/u);if(!m)return[];
     const template=A.match(m[2],['mission'])[0];return[{code:Number(m[1]),title:A.entry(template)?.title??m[2],boss:m[3],line,accepted:/⌛|⏳ yours/.test(line),quick:/\?gig \d+/.test(line),travel:/\?go (downtown|market|docks|industrial)\b/.exec(line)?.[1]}];});
 }
@@ -163,15 +166,15 @@ function say(x){
   note.dataset.tone=v.tone; $('reply').replaceChildren(note);
   if(x.ok && v.art?.kind!=='district')focus(v.art);
 }
-function applyLog(x, display){
+function applyLog(x, display, latest){
   const command=verbOf(x), rows=rowsOf(x);
   if(x.ok) {
-    const next=A.districtFrom({command,rows,ok:true,visual:x.visual}); if(next){const changed=next.slug!==district;setDistrict(next);if(changed&&activeTab==='Jobs'&&['travel','go'].includes(command))void run('?hustle',false);}
-    if(command==='look' && rows[2]?.includes('👥')) {const matched=A.match(rows[2],['npc']).map(A.entry).filter(Boolean);present=new Set(matched.map(n=>n.name.toLowerCase())); if(activeTab==='People')show(activeTab);}
+    const next=A.districtFrom({command,rows,ok:true,visual:x.visual}); if(next){const changed=next.slug!==district;setDistrict(next);if(latest&&changed&&['travel','go'].includes(command)){const query=({Jobs:'?hustle',Market:'?shop',People:'?look'})[activeTab];if(query)void run(query,false);}}
+    if(command==='look' && (Array.isArray(x.visual?.people)||rows[2]?.includes('👥'))) {const matched=Array.isArray(x.visual?.people)?x.visual.people.filter(p=>typeof p.name==='string').map(p=>p.npc?NPCS.find(n=>n.name===p.name)??{...p,role:'npc'}:p):A.match(rows[2],['npc']).map(A.entry).filter(Boolean);present=matched; if(activeTab==='People')show(activeTab);}
     if(x.action==='shop.list' || command==='shop'){stock={district,goods:parseGoods(x)};if(activeTab==='Market')show(activeTab);}
-    if(x.action==='hustle.list' || (command==='hustle'&&!x.action)){missions=parseMissions(x);nearbyGigs=rows.flatMap(line=>{const m=line.match(/^📍 (.+?) · (\d+) gigs? · \?go (downtown|market|docks|industrial)$/u);return m?[{name:m[1],count:Number(m[2]),slug:m[3]}]:[];});boardLoaded=true;if(activeTab==='Jobs')show(activeTab);}
-    if(['buy','sell'].includes(command)) {stock=null;if(activeTab==='Market')show(activeTab);}
-    if(['hustle.accept','hustle.complete','hustle.quick'].includes(x.action)||['accept','deliver','gig'].includes(command)){missions=[];nearbyGigs=[];boardLoaded=false;if(activeTab==='Jobs')show(activeTab);}
+    if(x.action==='hustle.list' || (command==='hustle'&&!x.action)){missions=parseMissions(x);nearbyGigs=Array.isArray(x.visual?.nearbyGigs)?x.visual.nearbyGigs.filter(g=>DISTRICTS.some(d=>d.slug===g.slug)&&Number.isFinite(g.count)):rows.flatMap(line=>{const m=line.match(/^📍 (.+?) · (\d+) gigs? · \?go (downtown|market|docks|industrial)$/u);return m?[{name:m[1],count:Number(m[2]),slug:m[3]}]:[];});boardLoaded=true;if(activeTab==='Jobs')show(activeTab);}
+    if(['buy','sell'].includes(command)) {stock=null;if(activeTab==='Market'){show(activeTab);if(latest)void run('?shop',false);}}
+    if(['hustle.accept','hustle.complete','hustle.quick'].includes(x.action)||['accept','deliver','gig'].includes(command)){missions=[];nearbyGigs=[];boardLoaded=false;if(activeTab==='Jobs'){show(activeTab);if(latest)void run('?hustle',false);}}
   }
   if(display)say(x);
 }
@@ -183,12 +186,14 @@ function renderWire(){
     $(id).replaceChildren(...(list.length?list.map(e=>el('li','',display(e.text))):[el('li','',empty)]));
 }
 async function run(cmd,notify=true){
-  if(!seat||(await chrome.storage.local.get('botEnabled')).botEnabled===true)return;
-  const user=seat.username,t=tabId;
+  if(!seat||inflight.has(cmd))return;
+  const user=seat.username,t=tabId,k=seatKey;inflight.add(cmd);lock();
   try{
+    if((await chrome.storage.local.get('botEnabled')).botEnabled===true||seatKey!==k)return;
     const res=await chrome.runtime.sendMessage({op:'command',payload:{tabId:t,username:user,messageId:crypto.randomUUID(),text:cmd,notify}});
-    if(tabId===t && seat?.username===user && !res?.reply)say({text:cmd,reply:res?.error??'No answer',ok:false});
-  }catch{say({text:cmd,reply:'Connection unavailable',ok:false});}
+    if(tabId===t && seatKey===k && seat?.username===user && !res?.reply)say({text:cmd,reply:res?.error??'No answer',ok:false});
+  }catch{if(seatKey===k)say({text:cmd,reply:'Connection unavailable',ok:false});}
+  finally{inflight.delete(cmd);lock();}
   requestRefresh();
 }
 let configuredPrefix='?';
@@ -217,7 +222,8 @@ async function refresh(){
     const summary=chrome.runtime.sendMessage({op:'player-summary',payload:{tabId:t}}).catch(()=>({error:'Player data unavailable'}));
     const logs=(s[`log:${t}`]??[]).filter(x=>!seat.enteredAt||x.at>=seat.enteredAt).slice().reverse();
     const fresh=logs.filter(x=>x.at>shown);
-    for (const x of fresh)applyLog(x,x===fresh.at(-1));
+    const latestVisible=fresh.filter(x=>!x.silent).at(-1);
+    for (const x of fresh)applyLog(x,x===latestVisible,x===fresh.at(-1));
     if(fresh.length)shown=fresh.at(-1).at;
     if(seat.district && seat.district.slug!==district)setDistrict(seat.district);
     if(!district && looked!==seatKey){looked=seatKey;run('?look',false);}
@@ -239,7 +245,7 @@ let refreshTimer;
 function requestRefresh(){if(refreshTimer)return;refreshTimer=setTimeout(()=>{refreshTimer=null;refresh();},70);}
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.tab){show(b.dataset.tab,true);if(b.dataset.tab==='Jobs'&&seat&&!boardLoaded)void run('?hustle',false);return;}
+  if(b.dataset.tab){show(b.dataset.tab,true);if(seat){const query=b.dataset.tab==='Jobs'&&!boardLoaded?'?hustle':b.dataset.tab==='People'&&!present?'?look':null;if(query)void run(query,false);}return;}
   if(!b.dataset.cmd||!seat)return;
   b.disabled=true;await run('?'+b.dataset.cmd);if(activeTab==='Jobs'&&b.dataset.cmd.startsWith('go '))requestRefresh();lock();
 });
