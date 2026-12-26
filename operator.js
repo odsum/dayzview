@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);if(cls)n.className=cls;return n;};
   const controls={'accept':'botAcceptCommands','announce':'botAnnounce','public-news':'botPublicNews','private-replies':'botPrivateReplies'};
-  const keys=['enabled','botEnabled','botRoom','prefix',...Object.values(controls)];
+  const keys=['enabled','botEnabled','botRoom','prefix','botIgnoreNicks',...Object.values(controls)];
   let busy=false,last=0,room='',settingsReady=false,lastSnapshot=null, prefix='?';
   const fmt=n=>Number.isFinite(n)?n.toLocaleString():'—';
   const tm=t=>{const d=new Date(t);return t&&!isNaN(d)?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';};
@@ -20,6 +20,12 @@
       ['Active players',s.activePlayers],['Registered players',s.players],['NPCs',s.npcs],['Room members',t?.members],
       ['Open businesses',s.businesses],['Available missions',s.availableMissions],['Active missions',s.activeMissions],['Public events / hr',s.publicEventsLastHour],['Commands / min',data.relay?.commandsLastMinute]
     ].map(([label,n])=>{const card=el('div',null,'metric');card.append(el('strong',fmt(n)),el('span',label));return card;}));
+    const analytics=t?.analytics??{}, chatters=analytics.users??[];
+    const total=chatters.reduce((n,x)=>n+x.messages,0);
+    $('analytics-metrics').replaceChildren(...[['Players online',s.activePlayers],['Registered',s.players],['Chat participants',chatters.length],['Chat messages',total],['Command-like lines excluded',analytics.commands],['Ignored messages',analytics.ignored],['Events / hour',s.publicEventsLastHour],['Commands / min',data.relay?.commandsLastMinute]].map(([label,n])=>{const card=el('div',null,'metric');card.append(el('strong',fmt(n)),el('span',label));return card;}));
+    $('analytics-since').textContent=analytics.since?'Room chat counters since '+tm(analytics.since)+' · reset on reconnect. No messages stored.':'Connect the room relay to observe activity.';
+    list('chat-leaders',chatters,p=>{const line=el('div',null,'list-row');line.append(el('b',p.name),el('small',fmt(p.messages)+' messages'));return line;},'No counted chat yet.');
+    list('district-analytics',data.districts||[],d=>{const line=el('div',null,'list-row');line.append(el('b',d.name),el('small',fmt(d.players)+' players · '+fmt(d.npcs)+' NPCs'));return line;},'No districts yet.');
     list('districts',data.districts||[],d=>{
       const card=el('div',null,'district-card'),info=el('div',null,'district-info');
       const art=['downtown','market','docks','industrial'].includes(d.slug)?d.slug:'downtown';
@@ -39,7 +45,7 @@
     list('npc-list',data.npcs||[],p=>{
       const row=el('div',null,'list-row'),line=el('div',null,'rowline');
       line.append(el('b',p.name),el('span',p.status||'Unknown','pill'));
-      row.append(line,el('small',[p.role||'NPC',p.district].filter(Boolean).join(' · ')));return row;
+      row.append(line,el('small',[p.role||'NPC',p.level?'Lv '+p.level:'',p.district,p.crew,p.goal].filter(Boolean).join(' · ')));return row;
     },'No NPCs to show.');
     list('news-list',data.publicNews||[],e=>{
       const row=el('div',null,'list-row');row.append(el('p',window.DZVCommandText.display(e.text,prefix),'news-text'),el('small',tm(e.at)));return row;
@@ -96,6 +102,7 @@
     for(const [id,key] of Object.entries(controls))$(id).checked=cfg[key]!==false;
     prefix=cfg.prefix||'?';
     $('prefix-label').textContent='Command prefix: '+prefix+' · Change in the toolbar popup.';
+    if($('ignore-nicks'))$('ignore-nicks').value=(cfg.botIgnoreNicks??[]).join(', ');
     settingsReady=true;
   }
   async function save(values){
@@ -103,6 +110,7 @@
     catch{$('settings-status').textContent='Could not save setting.';}
   }
   for(const [id,key] of Object.entries(controls))$(id).addEventListener('change',()=>{if(settingsReady)void save({[key]:$(id).checked});});
+  $('ignore-nicks')?.addEventListener('change',()=>{if(settingsReady)void save({botIgnoreNicks:window.DZVCommandText.ignoreNames($('ignore-nicks').value)});});
   $('player-mode').addEventListener('click',async()=>{
     $('player-mode').disabled=true;
     try{await chrome.storage.local.set({botEnabled:false});await chrome.runtime.sendMessage({op:'sync-mode'});}

@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.20.** Use the matching
+**Current version: 0.17.21.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `010_repeat_sentences.sql`.
 
@@ -197,8 +197,7 @@ active signed-in room socket and authenticated lease.
 
 **Test from a second signed-in account**, not the host:
 
-- Type `help` for a short public guide and `hustle` to join or see the
-  mission board. Use your configured prefix in both.
+- Type any recognized prefixed command to get the naming prompt, then `join <gamename>` to create a character. `hustle` shows local gigs. Use your configured prefix.
 - With **Native private replies** on, the operator dashboard automatically
   detects the signed-in room transport; no calibration is required. Test
   private `help full`, `bank`, `me` and `bag` from a second account.
@@ -240,7 +239,7 @@ displace player replies.
 The relay uses native StumbleChat chat and observed PM envelopes, with
 conservative local limits: 180 UTF-8 bytes/message, 3 seconds minimum gap,
 12 sends/minute, bounded queues, 4-second per-user command cooldown,
-and pagination via the configured prefix followed by `more`. These are protective defaults,
+and automatic list batches of up to three entries per message (fewer if the byte cap requires). These are protective defaults,
 not confirmed StumbleChat limits. Private content never falls back to public.
 
 ## 4. Career skills and the grower role (0.17.10)
@@ -288,7 +287,7 @@ substances through its world configuration.
 | HTTP 401 / invalid room bot key | Verify exact room slug, key, correct engine URL and the actual server's `.env`/exported variables. Verify key in popup; check proxy Authorization forwarding. |
 | Room key verified · relay not active | Sign in to the exact room as host, reload, use **Repair relay**. Make sure only one host tab/instance holds the lease. |
 | No active host | Key verification and a dashboard read do not start the host. Check socket and signed-in status using the repair diagnostics. |
-| Public replies only | Enable native private replies, click Calibrate private replies, send the consenting native PM within 60 seconds, and confirm private status. |
+| Public replies only | Enable native private replies, verify the signed-in room transport is ready, then test a personal command from a second account. |
 | Still hosting after disabling | Stop through operator settings, or wait for the 90-second lease timeout. |
 | Native mode not applied | Click Reload current room in the toolbar to start from a clean document. Switching modes does not forcefully reload your camera session. |
 | Native chat diagnostics | In the toolbar click Native chat diagnostics and copy the report. Player chatSent / chatEchoed distinguish socket sends from confirmed self-echoes; chatPublicReceived / chatSelfReceived show incoming public and self frames; chatNativeRendered / chatRenderedFallback distinguish native rendering from a repaired row. chatPending / chatUnconfirmed track incomplete sends; chatRenderSkipped includes private-view or filtered-message guards. No message contents, keys or tokens are included. |
@@ -443,3 +442,11 @@ Install Playwright in the test environment to run the browser-backed native
 chat fixtures. The matching engine README documents the optional browser +
 database acceptance test for the real player panel. The release includes
 test reports and incremental patches.
+
+### 0.17.21: native relay and city dashboards
+- Public city news controls **unsolicited** city events only. Off advances the feed cursor without sending updates or redirecting them to PM. Explicit news, travel, work, gigs and public crime replies still reach the room.
+- Personal data (profile, help, wallet, gear, bag, skills, private organization/police details and ballots) stays in native PMs; no native PMs are used for extension players. Their personal command results and private events are available in the game sidebar.
+- Native bot onboarding: any recognized command prompts `join <gamename>`; no auto-selected name. The first naming follow-up can bypass the four-second cooldown once.
+- Stable location and item IDs appear in map/market/inventory; e.g. `go 2` and `buy 1 3`. Gigs retain their existing numeric mission IDs.
+- Operator Analytics shows session-only chat counters and city metrics. Ignore names under popup/host settings; exact case-insensitive matching. Other game-like prefixes are heuristically excluded from chat rankings and hidden in custom view.
+- NPCs accumulate savings/XP, found crews and recruit eligible residents. Human invitations require explicit acceptance; no forced membership.

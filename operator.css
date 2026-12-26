@@ -32,3 +32,7 @@ footer{padding:10px 12px;border-top:1px solid var(--line);font-size:9px;font-wei
 .relay-actions{margin:0 0 12px}.relay-actions button{width:100%;border-color:#ab8c48;color:var(--gold)}.relay-actions .muted{overflow-wrap:anywhere;margin:7px 0 0}
 
 .relay-actions button+button{margin-top:6px}
+
+#ignore-nicks{width:100%;resize:vertical;background:#12151b;color:#eee;border:1px solid #4d493e;border-radius:6px;padding:10px;font:inherit;}
+#sections{grid-template-columns:repeat(3,minmax(0,1fr));}
+@media(min-width:550px){#sections{grid-template-columns:repeat(6,minmax(0,1fr));}}

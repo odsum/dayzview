@@ -203,7 +203,7 @@
     repliesSeen++;
     if(res.error||res.off){entered=null;retryAt=0;status=res.error??'Game server is not configured.';}
     const verb=text.slice(1).split(/\s/)[0];
-    toast(res.reply?.text??res.error??status,{visual:res.reply?.visual,command:verb,label:['go','travel','map','look'].includes(verb)?'City':undefined});
+    toast(res.reply?.private?'Personal result — open your game sidebar.':res.reply?.text??res.error??status,{visual:res.reply?.private?undefined:res.reply?.visual,command:verb,label:['go','travel','map','look'].includes(verb)?'City':undefined});
   }
 
   function parseCommand(value){
@@ -266,7 +266,7 @@
       if(!still(current,version))return;
       if(res.error||res.off){entered=null;status=res.error??'Game server is not configured.';retryAt=Date.now()+4000;return;}
       cursor=res.cursor??cursor;
-      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])toast(ev.text);
+      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])if(!ev.private)toast(ev.text);
     }catch{}finally{busy=false;}
   }
   const timer=setInterval(()=>void tick(),4000), startup=setTimeout(()=>void tick(),500);

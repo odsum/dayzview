@@ -15,9 +15,9 @@ function setup(){
   return {ctx,local,session,requests,advance:ms=>now+=ms,fail:()=>fail=true,setGate:p=>gate=p};
 }
 const call=(h,s=sender)=>h.ctx.playerSummary({payload:{tabId:7,username:'someone-else'}},s);
-test('player stats use the active stored player token, only expose level XP and bank, and are cached',async()=>{
+test('player stats use the active stored player token, only expose dashboard fields, and are cached',async()=>{
   const h=setup(),r=await call(h);
-  assert.deepEqual(JSON.parse(JSON.stringify(r.profile)),{level:4,experience:360,nextLevelAt:800,bank:1234});
+  assert.deepEqual(JSON.parse(JSON.stringify(r.profile)),{level:4,experience:360,nextLevelAt:800,bank:1234,wallet:200,name:"Alice",health:93,reputation:12,wanted:0,job:"Courier",crew:"no crew"});
   assert.ok(!JSON.stringify(r).includes('private-token'));assert.ok(!JSON.stringify(r).includes('Wallet'));
   assert.equal(h.requests[0].u,url+'/commands');assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
   assert.equal(JSON.parse(h.requests[0].o.body).text,'?me');

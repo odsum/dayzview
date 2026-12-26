@@ -139,3 +139,10 @@ nav .icon{width:18px;height:18px}
 .brand{display:flex;align-items:center;gap:5px;min-width:0}
 
 .jail-hud{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#351d1e;color:#ffc2ac;border:1px solid #af6355;padding:4px;font-size:11px}.jail-hud button{font-size:10px;padding:4px 6px;flex:none}
+
+.character-dashboard{border:1px solid #9c763d66;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,#272117,#10161c 60%);padding:12px;margin-bottom:14px}
+.character-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #a8894e44;padding-bottom:10px}
+.character-hero h2{margin:4px 0}.character-hero small,.character-metric small{color:#b9a782;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.character-level{font-size:17px;font-weight:800;color:#f3cc7a;border:1px solid #b4864a;padding:8px;border-radius:8px;white-space:nowrap}
+.character-grid,.character-career{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.character-metric{min-width:0;background:#101418;border:1px solid #ffffff16;border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:5px}
+.character-metric b{font-size:14px;overflow-wrap:anywhere;color:#f4e9d4}

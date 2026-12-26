@@ -78,7 +78,7 @@
     const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text });
     if (res.reply) {
       updateScene(text, res.reply);
-      card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.text.split('\n'), visual: res.reply.visual });
+      card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.private?['Personal result — open your game sidebar.']:res.reply.text.split('\n'), visual: res.reply.private?undefined:res.reply.visual });
     }
     else {
       card?.answer({ label: 'Server', ok: false, rows: [res.error ?? 'No reply'] });
@@ -123,7 +123,7 @@
       const res = await ask('events', { username: entered, after: cursor });
       if (res.error) return failed(res);
       cursor = res.cursor;
-      if (ctx.gameNotifications) for (const e of res.events) notice(ctx.wire.labelOf(e.type), e.text);
+      if (ctx.gameNotifications) for (const e of res.events) if(!e.private) notice(ctx.wire.labelOf(e.type), e.text);
     } finally { busy = false; }
   }
 

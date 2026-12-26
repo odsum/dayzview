@@ -33,7 +33,7 @@
     const text = String(m.text ?? '');
     const gamePrefix = String(f.gamePrefix || '?');
     if ((f.hideTypes || []).includes(m.stumble)) return null;
-    if (f.hideQuestionMarkMessages && text.trimStart().startsWith(gamePrefix)) return null;
+    if (f.hideQuestionMarkMessages && window.DZVCommandText.commandLike(text,gamePrefix)) return null;
     const names = [who, m.handle].filter((x) => x != null).map(lc);
     if ((f.blockUsers || []).some((b) => names.includes(lc(b)))) return null;
     if (f.onlyUsers && !f.onlyUsers.some((b) => names.includes(lc(b)))) return null;
@@ -373,7 +373,8 @@
     const text = String(m.text ?? '');
     const who = isMsg ? ctx.nameOf(m.handle) : 'system';
     const gamePrefix = String(ctx.F().gamePrefix || '?');
-    const countsForChatPoints = isMsg && m.handle != null && !text.trimStart().startsWith(gamePrefix);
+    const member=users.get(String(m.handle)), policy=window.DZVCommandText;
+    const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix) && !policy.ignored(ctx.F().ignoredChatNicks??[],who,member?.username);
     if (!isMsg && (youtubeAddFromSystem(text) || roomFromSystem(text))) return;
     const shown = filter(m, who);
     if (shown) addMessage(isMsg ? String(m.handle) : 'system', who, shown.text);

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const WIRE='?';
-  const commands='help join me profile inv inventory bag bags use map look news talk go travel shop buy sell bank deposit withdraw weapons gear equip unequip repair upgrade licence license prices deal stash skills grow plant harvest jobs apply work quit hustle accept deliver gig fight mug steal bail heist search cases investigate arrest patrol crew ranks leaderboard career event challenge election campaign vote more';
+  const commands='help join me profile inv inventory bag bags use map look news talk go travel shop buy sell bank deposit withdraw weapons gear equip unequip repair upgrade licence license prices deal stash skills grow plant harvest jobs apply work quit hustle accept deliver gig fight mug steal bail heist search cases investigate arrest patrol crew ranks leaderboard career event challenge election campaign vote';
   const words=new Set(commands.split(' '));
   const valid=p=>typeof p==='string'&&/^[!?$#%~^.:;@+_-]{1,3}$/.test(p);
   const display=(text,prefix)=>{
@@ -17,10 +17,20 @@
     const raw=text.slice(prefix.length).trim();
     const m=/^([a-z]+)(?:\s+([\s\S]*))?$/i.exec(raw);
     const verb=m?.[1].toLowerCase();
-    if(!verb||!words.has(verb)||(!relay&&verb==='more')||raw.length>=200)return null;
+    if(!verb||!words.has(verb)||raw.length>=200)return null;
     return {command:verb,arg:m[2]??'',wire:WIRE+verb+(m[2]?' '+m[2]:'')};
   };
-  const api={WIRE,words,valid,display,template,parse};
+  // Avoid counting other text games, even when their verb is unfamiliar.
+  // Require punctuation immediately followed by a verb; currency, links,
+  // normal punctuation followed by whitespace, and mentions are not commands.
+  const commandLike=(value,prefix)=>{const text=String(value??'').trim();
+    if(parse(text,prefix))return true;
+    return /^[!?$%~^/:;+_-]{1,3}[a-z][a-z0-9_-]{0,29}(?:\s|$)/i.test(text) ||
+      /^[.#@]{1,3}[a-z]+(?:\s|$)/i.test(text)&&words.has(text.replace(/^[.#@]+/,'').split(/\s/)[0].toLowerCase());
+  };
+  const ignoreNames=value=>[...new Set((Array.isArray(value)?value:String(value??'').split(/[,\n]/)).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100);
+  const ignored=(list,...names)=>names.some(n=>n!=null&&list.includes(String(n).trim().toLowerCase()));
+  const api={WIRE,words,valid,display,template,parse,commandLike,ignoreNames,ignored};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(typeof window!=='undefined')window.DZVCommandText=api;
 })();

@@ -7,24 +7,28 @@ window.DZV = {
   },
   "DISTRICTS": [
     {
+      "shortcut": 1,
       "slug": "downtown",
       "name": "Downtown",
       "emoji": "🏦",
       "security": 80
     },
     {
+      "shortcut": 2,
       "slug": "market",
       "name": "Little Italy",
       "emoji": "🍝",
       "security": 50
     },
     {
+      "shortcut": 3,
       "slug": "docks",
       "name": "The Docks",
       "emoji": "⚓",
       "security": 20
     },
     {
+      "shortcut": 4,
       "slug": "industrial",
       "name": "The Foundry",
       "emoji": "🧪",
@@ -33,6 +37,7 @@ window.DZV = {
   ],
   "ITEMS": [
     {
+      "shortcut": 1,
       "key": "coffee",
       "name": "Double Espresso",
       "emoji": "☕",
@@ -40,6 +45,7 @@ window.DZV = {
       "meta": {}
     },
     {
+      "shortcut": 2,
       "key": "parts",
       "name": "Stolen Car Parts",
       "emoji": "🚗",
@@ -47,6 +53,7 @@ window.DZV = {
       "meta": {}
     },
     {
+      "shortcut": 3,
       "key": "package",
       "name": "Dead Drop Parcel",
       "emoji": "📦",
@@ -54,6 +61,7 @@ window.DZV = {
       "meta": {}
     },
     {
+      "shortcut": 4,
       "key": "medkit",
       "name": "Trauma Kit",
       "emoji": "🩹",
@@ -63,6 +71,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 5,
       "key": "bat",
       "name": "Louisville Slugger",
       "emoji": "🏏",
@@ -73,6 +82,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 6,
       "key": "knife",
       "name": "Switchblade",
       "emoji": "🔪",
@@ -83,6 +93,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 7,
       "key": "baton",
       "name": "Tactical Baton",
       "emoji": "🔦",
@@ -94,6 +105,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 8,
       "key": "pistol",
       "name": "Chrome 9mm",
       "emoji": "🔫",
@@ -107,6 +119,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 9,
       "key": "shotgun",
       "name": "Sawed-Off Shotgun",
       "emoji": "💥",
@@ -120,6 +133,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 10,
       "key": "jacket",
       "name": "Kevlar Trench",
       "emoji": "🧥",
@@ -130,6 +144,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 11,
       "key": "vest",
       "name": "Ballistic Vest",
       "emoji": "🦺",
@@ -142,6 +157,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 12,
       "key": "bluecaps",
       "name": "Xanax",
       "emoji": "💊",
@@ -151,6 +167,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 13,
       "key": "seeds",
       "name": "Kush Seeds",
       "emoji": "🌱",
@@ -162,6 +179,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 14,
       "key": "greenleaf",
       "name": "Kush",
       "emoji": "🌿",
@@ -172,6 +190,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 15,
       "key": "neon",
       "name": "Molly",
       "emoji": "🪩",
@@ -182,6 +201,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 16,
       "key": "halo",
       "name": "Pepsi",
       "emoji": "❄️",
@@ -192,6 +212,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 17,
       "key": "meth",
       "name": "Blue Sky Meth",
       "emoji": "🧪",
@@ -202,6 +223,7 @@ window.DZV = {
       }
     },
     {
+      "shortcut": 18,
       "key": "lockpick",
       "name": "Lockpick Set",
       "emoji": "🗝️",
@@ -209,6 +231,7 @@ window.DZV = {
       "meta": {}
     },
     {
+      "shortcut": 19,
       "key": "burner",
       "name": "Burner Phone",
       "emoji": "📱",

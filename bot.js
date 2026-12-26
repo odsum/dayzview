@@ -11,10 +11,12 @@
   if(!W?.envelope)throw new Error('Private transport did not load');
   const nativeLayout=window.DZV_NATIVE_HOST===true;
   const instance=crypto.randomUUID(),waiting=new Map(),users=new Map(),seen=new Map();
-  const recent=new Map(),continuation=new Map(),outbound=P.queue(),inbox=[],frameIds=new Map();
+  const recent=new Map(),naming=new Map(),outbound=P.queue(),inbox=[],frameIds=new Map();
   let prefix='?',socket=null,self=null,restoreConstructor=()=>{},sendObserver=null;
   let active=false,dead=false,busy=false,cursor=0,lastPoll=-Infinity,commandTimes=[],epoch=0,paused=false;
-  let guideAt=-Infinity, pmNoticeAt=-Infinity,lastHostChatAt=-Infinity;
+  const activity=new Map();let activitySince=Date.now(),commandCount=0,ignoredCount=0;
+  let ignoreNicks=[];
+  let pmNoticeAt=-Infinity,lastHostChatAt=-Infinity;
   // One schedule per canonical room, shared across tabs/reloads in this browser.
   const roomPath=location.pathname||'';
   let roomName='this room';
@@ -38,9 +40,9 @@
   const add=u=>{if(u?.handle!=null)users.set(String(u.handle),{...users.get(String(u.handle)),...u});};
   const handleFor=name=>{for(const [h,u] of users)if(h!==self&&account(u)===name)return h;return null;};
   function reset(){
-    epoch++;active=false;outbound.clear();inbox.length=0;continuation.clear();lastPoll=-Infinity;
+    epoch++;active=false;outbound.clear();inbox.length=0;lastPoll=-Infinity;
   }
-  const clear=()=>{reset();chat?.reset();users.clear();self=null;recent.clear();frameIds.clear();};
+  const clear=()=>{reset();chat?.reset();users.clear();activity.clear();activitySince=Date.now();commandCount=ignoredCount=0;self=null;recent.clear();naming.clear();frameIds.clear();};
   function onMessage(e){
     if(e.source!==window||e.origin!==location.origin)return;
     const d=e.data;
@@ -48,11 +50,13 @@
     // Wait for the extension's authoritative prefix along with the operator settings.
     // Legacy page-local prefix messages are not authoritative for hosting.
     if(d?.dayzview==='bot-settings'&&P.validPrefix(d.value?.prefix)){
+      ignoreNicks=window.DZVCommandText?.ignoreNames(d.value.ignoreNicks)??[];
       const next={acceptCommands:d.value.hostMode!==false&&d.value.acceptCommands===true,announce:d.value.hostMode!==false&&d.value.announce===true,
         publicNews:d.value.hostMode!==false&&d.value.publicNews===true,privateReplies:d.value.hostMode!==false&&d.value.privateReplies===true};
       if(!settingsReady||prefix!==d.value.prefix||Object.keys(next).some(k=>settings[k]!==next[k])){
+        const resetCommands=!settingsReady||prefix!==d.value.prefix||settings.acceptCommands!==next.acceptCommands||settings.privateReplies!==next.privateReplies;
         prefix=d.value.prefix;settings=next;settingsReady=true;
-        outbound.clear();inbox.length=0;continuation.clear();
+        if(resetCommands){outbound.clear();inbox.length=0;}else outbound.remove(item=>item.news&&!settings.publicNews||item.announcement&&!settings.announce);
         tell(state());
       }
     }
@@ -64,23 +68,11 @@
     if(name!==null&&!privateReady())return false; // no private-to-public fallback
     const label=name===null&&owner?'@'+owner+': ':'';
     const chunks=P.pages(name===null?text:W.wireText(text),prefix,P.LIMIT-P.bytes(label)).map(page=>label+page);
-    if(!chunks.length)return false;
-    if(!outbound.push({name,text:chunks[0],priority}))return false;
-    if(owner&&priority){
-      // Each player's continuation remembers its audience. Never convert a PM page to public.
-      if(chunks.length>1)continuation.set(owner,{chunks:chunks.slice(1),name,at:Date.now()});
-      else continuation.delete(owner);
-    }
-    return true;
+    return outbound.pushBatch(chunks.map(text=>({name,text,priority})));
   }
   function pmNotice(){
     const now=Date.now();if(now-pmNoticeAt<45000)return;
     if(enqueue(null,'Private replies are unavailable. Public gameplay is available; ask the host to enable PMs.',false))pmNoticeAt=now;
-  }
-  function publicGuide(){
-    const now=Date.now();if(!settings.acceptCommands||now-guideAt<45000)return;
-    const text=privateReady()?P.guide:P.publicGuide;
-    if(enqueue(null,text,false))guideAt=now;
   }
   const mayAnnounce=()=>active&&settingsReady&&settings.announce&&settings.acceptCommands&&!paused&&!dead;
   function readAnnouncementSchedule(now){
@@ -120,6 +112,16 @@
     try{sessionStorage.setItem('dzv.botIntro:'+roomPath,String(now));}catch{}
     return true;
   }
+  function observeActivity(m){
+    if(!settingsReady||String(m.handle)===self||!users.has(String(m.handle)))return;
+    const u=users.get(String(m.handle)),p=window.DZVCommandText;
+    if(!p)return;
+    const name=String(u.nick||u.username||'Guest').slice(0,60),key=String(u.username||name).toLowerCase();
+    if(p.ignored(ignoreNicks,name,u.username)){ignoredCount++;return;}
+    if(p.commandLike(m.text,prefix)){commandCount++;return;}
+    if(!activity.has(key)&&activity.size>=250)return;
+    const previous=activity.get(key);activity.set(key,{name,username:u.username, messages:(previous?.messages??0)+1});
+  }
   function receive(m){
     if(!active||!settings.acceptCommands||paused||dead||!socket||socket.readyState!==1)return;
     const privateMsg=W.isPrivate(m);
@@ -134,37 +136,30 @@
     commandTimes=commandTimes.filter(t=>now-t<60000);
     const platformId=W.field(m,['messageId','message_id','msgId']),frameId=typeof platformId==='string'||typeof platformId==='number'?name+':'+String(platformId).slice(0,80):null;
     if(frameId&&frameIds.has(frameId))return;
-    if(commandTimes.length>=12||inbox.length>=8||outbound.size>=8||prior!==undefined&&now-prior<4000)return;
+    const namingFollowup=/^\?join\s+[a-z][a-z0-9 _-]{1,19}$/i.test(text)&&now-(naming.get(name)??-Infinity)<120000;
+    if(commandTimes.length>=12||inbox.length>=8||outbound.size>=P.MAX_QUEUE-8||prior!==undefined&&now-prior<4000&&!namingFollowup)return;
+    if(namingFollowup)naming.delete(name);
     if(frameId)frameIds.set(frameId,now);
     recent.set(name,now);commandTimes.push(now);
-    if(!privateMsg&&lower==='?help'){publicGuide();return;}
     // Public-safe commands still work with PMs disabled; the engine enforces the allowlist.
-    inbox.push({name,text:lower==='?help full'?'?help':text,messageId:frameId||crypto.randomUUID(),at:now,privateMsg});
+    inbox.push({name,text,messageId:frameId||crypto.randomUUID(),at:now,privateMsg});
   }
   async function processCommand({name,text,messageId,privateMsg}){
     if(!settings.acceptCommands||!handleFor(name))return;
-    if(text.toLowerCase()==='?more'){
-      const next=continuation.get(name);
-      if(next&&Date.now()-next.at<120000&&next.chunks.length){
-        const recipient=privateMsg||next.name!==null?name:null;
-        if(recipient!==null&&!privateReady()){if(!privateMsg)pmNotice();return;}
-        if(outbound.push({name:recipient,text:next.chunks[0],priority:true}))next.chunks.shift();
-      }else if(privateReady())enqueue(name,P.template('No more results. Try [[help]]'));
-      return;
-    }
     if(privateMsg&&!privateReady())return;
     const generation=epoch;busy=true;
     try{
       const res=await ask('command',{username:name,text,messageId,publicOnly:!privateReady()});
       if(dead||epoch!==generation||!active||!settings.acceptCommands)return;
       if(res.reply){
+        if(res.reply.action==='player.join'&&!res.reply.ok&&/\?join <gamename>/.test(res.reply.text))naming.set(name,Date.now());
         // Only an explicitly public server reply can go to the room. PM requests always stay PM.
         const recipient=privateMsg||res.reply.private!==false?name:null;
         if(recipient===null||privateReady())enqueue(recipient,res.reply.text,true,name);
         else if(!privateMsg)pmNotice();
       }else if(res.status===409&&res.error==='start bot first'){reset();}
-      else if(!res.off&&privateReady())enqueue(name,res.error||'Game unavailable');
-      else if(!res.off&&!privateMsg&&res.error==='private replies unavailable')pmNotice();
+      else if(!res.off&&res.error==='private replies unavailable'){if(!privateMsg)pmNotice();}
+      else if(!res.off)enqueue(privateMsg?name:null,'Game request unavailable. Try again shortly.',true,name);
     }finally{busy=false;}
   }
   function ignored(h){
@@ -221,7 +216,7 @@
         if(m?.stumble==='join'){users.delete(String(m.handle));add(m);}
         if(m?.stumble==='nick')add({handle:m.handle,nick:m.nick});
         if(m?.stumble==='quit')users.delete(String(m.handle));
-        if(m?.stumble==='msg'){chat?.frame(m,ws,self);if(String(m.handle)===self)lastHostChatAt=Date.now();}
+        if(m?.stumble==='msg'){observeActivity(m);chat?.frame(m,ws,self);if(String(m.handle)===self)lastHostChatAt=Date.now();}
         if(m?.stumble==='msg'||W.isPrivate(m))receive(m);
         if(/flood|rate.limit|slow.down|spam/i.test(String(m?.stumble))||
           ['sysmsg','error'].includes(m?.stumble)&&/flood|rate limit|slow down|spam/i.test(String(m.text??m.message))){
@@ -293,31 +288,26 @@
     if(active)tell(state());
     const generation=epoch,now=Date.now();
     for(const [n,t] of recent)if(now-t>120000)recent.delete(n);
+    for(const [n,t] of naming)if(now-t>120000)naming.delete(n);
     for(const [id,t] of frameIds)if(now-t>120000)frameIds.delete(id);
-    for(const [n,p] of continuation)if(now-p.at>120000)continuation.delete(n);
     if(!busy&&now-lastPoll>=10000){
       lastPoll=now;busy=true;
       try{
-        const result=await ask(active?'events':'start',active?{after:cursor,online:privateReady()?[...new Set([...users.values()].map(account).filter(n=>n&&n!==account(users.get(self))))].slice(0,100):[]}:{operator:account(users.get(self))});
+        const result=await ask(active?'events':'start',active?{after:cursor,online:[],news:settings.publicNews}:{operator:account(users.get(self))});
         if(dead||generation!==epoch||paused)return;
         if(result.off||result.error){active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
         cursor=result.cursor;
         if(!active){if(typeof result.city==='string'&&result.city.trim())cityName=result.city;active=true;tell(state());}
-        const groups=new Map();
-        for(const ev of result.events??[]){
-          for(const name of ev.room?[null]:ev.to??[]){
-            if(name===null&&!settings.publicNews || name!==null&&(!privateReady()||!handleFor(name)))continue;
-            const list=groups.get(name)??[];list.push(ev.text);groups.set(name,list);
-          }
-        }
-        for(const [name,list] of groups){
-          const first=P.pages(name===null?list.join(' | '):W.wireText(list.join(' | ')),prefix)[0],suffix=' · '+prefix+'more';
-          if(first)outbound.push({name,text:first.endsWith(suffix)?first.slice(0,-suffix.length)+'…':first,priority:false});
+        // The toggle applies to scheduled news, never command replies. No PM fallback.
+        if(settings.publicNews){
+          const list=(result.events??[]).filter(ev=>ev.room===true&&typeof ev.text==='string').map(ev=>ev.text);
+          const pages=P.pages(list.join('\n'),prefix);
+          for(const text of pages){if(outbound.size>=8)break;outbound.push({name:null,text,priority:false,news:true});}
         }
       }finally{busy=false;}
     }
     if(!active||dead||generation!==epoch||paused)return;
-    if(!busy&&inbox.length&&outbound.size<8){
+    if(!busy&&inbox.length&&outbound.size<P.MAX_QUEUE-8){
       const cmd=inbox.shift();if(now-cmd.at<=30000)void processCommand(cmd);
     }
     if(!busy&&!inbox.length&&outbound.size===0)queueAnnouncement(now);
@@ -329,6 +319,7 @@
     if(item.name!==null&&(!privateReady()||h===null||ignored(h)))return;
     const msg=item.name===null?{stumble:'msg',text:item.text}:W.envelope(h,item.text);
     if(P.bytes(msg.text)>P.LIMIT||socket.bufferedAmount>65536)return;
+    if(item.news&&!settings.publicNews)return;
     if(item.announcement&&!claimAnnouncement(Date.now()))return;
     try{socket.send(JSON.stringify(msg));}catch{reset();tell('Send failed; reconnecting');}
   }
@@ -349,6 +340,8 @@
   window.DZV_BOT={transport:'room-observer-v2',destroy,status:'Waiting for signed-in room connection',snapshot:()=>({
     status:window.DZV_BOT?.status,connected:active,privateReady:privateReady(),
     members:[...users.keys()].filter(h=>h!==self).length,
+    analytics:{since:activitySince,commands:commandCount,ignored:ignoredCount,
+      users:[...activity.values()].filter(u=>!window.DZVCommandText?.ignored(ignoreNicks,u.name,u.username)).map(({name,messages})=>({name,messages})).sort((a,b)=>b.messages-a.messages).slice(0,250)},
     socketState:socket?.readyState??window.wss?.readyState??window.__SUI_CTX?.roomSocket?.readyState??null,
     signedIn:!!account(users.get(self)),settingsReady,paused,...chat?.snapshot()
   })};

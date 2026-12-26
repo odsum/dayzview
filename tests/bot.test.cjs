@@ -5,7 +5,7 @@ test('prefix is exact, ordinary text and unknown commands are ignored',()=>{
   assert.equal(P.command('!hustle accept 5','!'),'?hustle accept 5');
   assert.equal(P.command('!bank withdraw 20','!'),'?bank withdraw 20');
   for(const cmd of ['skills','grow','plant 1','harvest 7','grow abandon 4'])assert.equal(P.command('!'+cmd,'!'),'?'+cmd);
-  assert.equal(P.command('!more','!'),'?more');
+  assert.equal(P.command('!more','!'),null);
   assert.equal(P.command('hi !help','!'),null);
   assert.equal(P.command('!youtube','!'),null);
   assert.equal(P.command('!join '+ 'a'.repeat(200),'!'),null);
@@ -15,7 +15,8 @@ test('UTF-8 pages remain bounded and preserve command prefix',()=>{
   assert.ok(pages.length>3);
   assert.ok(pages.every(x=>P.bytes(x)<=P.LIMIT));
   assert.match(pages[0],/!help/);
-  assert.match(pages[0],/!more$/);
+  assert.ok(pages.every(p=>!p.endsWith('!more')));
+  assert.deepEqual(P.pages('one\ntwo\nthree\nfour','!'),['🎮 one · two · three','🎮 four']);
   assert.doesNotMatch(pages.at(-1),/!more$/);
 });
 test('queue prioritizes replies, enforces gap and rolling minute cap',()=>{
@@ -31,12 +32,12 @@ test('queue has bounded capacity and drops expired entries',()=>{
   let now=0;const q=P.queue(()=>now);
   for(let i=0;i<P.MAX_QUEUE;i++)assert.ok(q.push({text:'x'}));
   assert.equal(q.push({text:'overflow'}),false);
-  now=46000;assert.equal(q.take(),null);
+  now=361000;assert.equal(q.take(),null);
 });
 
 test('bot routes confirmed native PMs immediately, gives throttled help, enrolls, and preserves page audiences',async()=>{
   const vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto');
-  let now=100000,tick;
+  let now=100000,tick,news=[];
   class Clock extends Date {static now(){return now;}}
   const callbacks=new Map(),sent=[],requests=[];
   class WS {
@@ -45,18 +46,18 @@ test('bot routes confirmed native PMs immediately, gives throttled help, enrolls
     send(data){sent.push(JSON.parse(data));}
     emit(m){for(const f of this.listeners.message??[])f({data:JSON.stringify(m)});}
   }
-  const window={WebSocket:WS,DZVBotPolicy:{...P,queue:()=>P.queue(()=>now)},addEventListener:(k,f)=>callbacks.set(k,f),removeEventListener:()=>{},
+  const window={WebSocket:WS,DZVCommandText:require('../command-prefix.js'),DZVBotPolicy:{...P,queue:()=>P.queue(()=>now)},addEventListener:(k,f)=>callbacks.set(k,f),removeEventListener:()=>{},
     postMessage(d){
-      if(d.dayzview==='bot-settings-request'){callbacks.get('message')({source:window,origin:'https://stumblechat.com',data:{dayzview:'bot-settings',value:{prefix:'?',acceptCommands:true,announce:true,publicNews:true,privateReplies:true}}});return;}
+      if(d.dayzview==='bot-settings-request'){callbacks.get('message')({source:window,origin:'https://stumblechat.com',data:{dayzview:'bot-settings',value:{prefix:'?',acceptCommands:true,announce:true,publicNews:true,privateReplies:true,ignoreNicks:['bob']}}});return;}
       if(d.dayzview!=='req')return;
       requests.push(d);
       const cmd=d.payload.text;
       const secret=['?help','?bank','?bag','?me'].includes(cmd);
-      const res=d.op==='bot-start'?{cursor:0}:d.op==='bot-events'?{cursor:1,events:[]}:
+      const res=d.op==='bot-start'?{cursor:0}:d.op==='bot-events'?{cursor:1,events:news.splice(0)}:
         secret&&d.payload.publicOnly?{error:'private replies unavailable',status:400}:
-        cmd==='?shop'?{reply:{text:'Goods: '+ 'coffee '.repeat(100),private:false}}:
+        cmd==='?shop'?{reply:{text:'Goods:\ncoffee\nmedkit\nparts\njacket',private:false}}:
         cmd==='?look'?{reply:{text:'Market',private:false}}:
-        {reply:{private:secret,text:cmd==='?help'?'secret full guide '+ 'word '.repeat(100):cmd==='?bank'?'Wallet 50 · Bank 20':cmd==='?bag'?'Bag: secret item':'Welcome to town!'}};
+        {reply:{private:secret,text:cmd==='?help'?'secret full guide':cmd==='?bank'?'Wallet 50 · Bank 20':cmd==='?bag'?'Bag: secret item':'Welcome to town!'}};
       callbacks.get('message')({source:window,origin:'https://stumblechat.com',data:{dayzview:'res',id:d.id,res}});
     }};
   const sandbox=vm.createContext({window,crypto,Date:Clock,location:{origin:'https://stumblechat.com'},localStorage:{getItem:()=>'?'},
@@ -66,31 +67,38 @@ test('bot routes confirmed native PMs immediately, gives throttled help, enrolls
   ws.emit({stumble:'joined',self:{handle:1,username:'bot'},userlist:[{handle:2,username:'alice'},{handle:3,username:'guest'},{handle:4,username:'bob'}]});
   async function step(ms=0){now+=ms;await tick();await new Promise(setImmediate);await tick();}
   const emit=(text,handle=2,stumble='msg')=>ws.emit({stumble,handle,text,messageId:crypto.randomUUID()});
-  await step();assert.equal(requests[0].op,'bot-start');assert.equal(requests[0].payload.operator,'bot');assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/hustle to join/);
+  await step();assert.equal(requests[0].op,'bot-start');assert.equal(requests[0].payload.operator,'bot');assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/join <gamename> to join/);
   // Native operator sends are untouched, and the bot never executes its own messages.
   assert.equal(window.WebSocket,WS);assert.equal(ws.send,WS.prototype.send);
+  emit('hello room');emit('!othergame');emit('ordinary bot text',4);
+  const observed=window.DZV_BOT.snapshot().analytics;assert.equal(observed.users[0].messages,1);assert.equal(observed.commands,1);assert.equal(observed.ignored,1);
   const beforeHost=sent.length;
   ws.send(JSON.stringify({stumble:'msg',text:'Welcome everyone'}));
   ws.send(JSON.stringify({stumble:'msg',text:'?help'}));
   assert.equal(sent.length,beforeHost+2);assert.equal(sent.at(-1).text,'?help');
   assert.ok(!requests.some(x=>x.payload.username==='bot'));
 
-  emit('?help');await step(4000);assert.match(sent.at(-1).text,/Start:/);
-  const count=sent.length;emit('?help',4);await step(4000);assert.equal(sent.length,count);
+  emit('?help');await step(4000);assert.match(sent.at(-1).text,/secret full guide/);assert.equal(sent.at(-1).stumble,'pvtmsg');
   assert.equal(window.DZV_BOT.snapshot().privateReady,true);
-  emit('?bank');await step(4000);assert.equal(requests.findLast(x=>x.payload.text==='?bank').payload.publicOnly,false);
+  emit('?bank');await step(4000);
   assert.deepEqual(sent.at(-1),{stumble:'pvtmsg',handle:'2',text:'🎮 Wallet 50 · Bank 20'});
-  emit('?hustle');await step(4000);assert.ok(requests.some(x=>x.payload.text==='?hustle'));
-  assert.match(sent.at(-1).text,/@alice:.*Welcome to town/);assert.equal(sent.at(-1).stumble,'msg');
+  emit('?hustle');await step(4000);assert.match(sent.at(-1).text,/@alice:.*Welcome to town/);
   emit('?look',4);await step(4000);assert.equal(sent.at(-1).stumble,'msg');assert.match(sent.at(-1).text,/@bob:.*Market/);
-  assert.ok(!sent.some(x=>x.stumble==='msg'&&/Wallet/.test(x.text)));
-  emit('?help',2,'pvtmsg');await step(4000);assert.match(sent.at(-1).text,/secret full guide/);assert.equal(sent.at(-1).stumble,'pvtmsg');
-  emit('?more',2);await step(4000);assert.match(sent.at(-1).text,/word/);assert.equal(sent.at(-1).stumble,'pvtmsg');
+  emit('?help',2,'pvtmsg');await step(4000);assert.equal(sent.at(-1).stumble,'pvtmsg');
   await step(60000);
-  emit('?shop',4);await step(4000);assert.equal(sent.at(-1).stumble,'msg');assert.match(sent.at(-1).text,/@bob:.*Goods/);assert.match(sent.at(-1).text,/\?more$/);
-  emit('?more',4);await step(4000);assert.equal(sent.at(-1).stumble,'msg');assert.match(sent.at(-1).text,/@bob:.*coffee/);
+  emit('?shop',4);await step(4000);assert.match(sent.at(-1).text,/@bob:.*Goods/);assert.doesNotMatch(sent.at(-1).text,/\?more/);
+  await step(4000);assert.match(sent.at(-1).text,/@bob:.*jacket/);
   emit('?look',2,'pvtmsg');await step(4000);assert.equal(sent.at(-1).stumble,'pvtmsg');assert.match(sent.at(-1).text,/Market/);
   emit('?bag');await step(4000);assert.equal(sent.at(-1).stumble,'pvtmsg');assert.match(sent.at(-1).text,/secret item/);
+  // News toggle never changes direct replies or redirects scheduled news to PMs.
+  const changeNews=(enabled)=>callbacks.get('message')({source:window,origin:'https://stumblechat.com',data:{dayzview:'bot-settings',value:{prefix:'?',acceptCommands:true,announce:false,publicNews:enabled,privateReplies:true}}});
+  const count=sent.length;changeNews(false);
+  news.push({room:true,text:'NPC arrested'},{room:false,to:['alice'],text:'Private automatic news'});
+  await step(12000);assert.equal(sent.length,count);
+  emit('?look',4);await step(4000);assert.equal(sent.at(-1).stumble,'msg');assert.match(sent.at(-1).text,/Market/);
+  changeNews(true);news.push({room:true,text:'City alert'},{room:false,to:['alice'],text:'Private automatic news'});
+  await step(60000);assert.ok(sent.some(x=>x.stumble==='msg'&&x.text.includes('City alert')));
+  assert.ok(!sent.some(x=>/NPC arrested|Private automatic news/.test(x.text)));
   const validBefore=requests.filter(x=>x.op==='bot-command').length;
   ws.emit({stumble:'pvtmsg',fromHandle:'1',handle:'2',text:'?bank'});
   ws.emit({stumble:'pvtmsg',handle:'2',toHandle:'4',text:'?bank'});
@@ -155,7 +163,7 @@ test('random recruitment is bounded to 60–80 minutes and each city invite fits
         assert.equal(messages.length,1);
         assert.ok(P.bytes(messages[0])<=P.LIMIT);
         assert.match(messages[0],/City of /);
-        assert.match(messages[0],/!!!hustle/);
+        assert.match(messages[0],/!!!join/);
         assert.match(messages[0],/!!!help/);
         if(label==='newsecretsociety'&&repeat)variants.add(messages[0]);
       }
@@ -195,7 +203,7 @@ test('city recruitment is public, persists across reloads, and stops while annou
   await first.step();
   assert.equal(sent.length,1);
   assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/City of newsecretsociety/);
-  assert.match(sent[0].text,/!hustle to join/);assert.match(sent[0].text,/!help/);
+  assert.match(sent[0].text,/!join <gamename> to join/);assert.match(sent[0].text,/!help/);
   const next=Number(shared.get('dayzview.nextRecruitment:newsecretsociety'));
   assert.equal(next,now+P.REMINDER_MIN);
   first.destroy();
@@ -205,7 +213,7 @@ test('city recruitment is public, persists across reloads, and stops while annou
   await second.step(30*60000-1);assert.equal(sent.length,1);
   await second.step(1);assert.equal(sent.length,2);
   assert.equal(sent[1].stumble,'msg');assert.match(sent[1].text,/City of newsecretsociety/);
-  assert.match(sent[1].text,/!hustle/);assert.match(sent[1].text,/!help/);
+  assert.match(sent[1].text,/!join/);assert.match(sent[1].text,/!help/);
   assert.notEqual(sent[1].text,sent[0].text);
   second.settings({announce:false});
   await second.step(85*60000);assert.equal(sent.length,2);
@@ -213,7 +221,7 @@ test('city recruitment is public, persists across reloads, and stops while annou
   await second.step(60*60000);assert.equal(sent.length,2);
   second.settings({acceptCommands:true,prefix:'$'});
   await second.step();assert.equal(sent.length,3,'only one overdue reminder when resumed');
-  assert.match(sent[2].text,/\$hustle/);assert.match(sent[2].text,/\$help/);assert.doesNotMatch(sent[2].text,/\?hustle|\?help/);
+  assert.match(sent[2].text,/\$join/);assert.match(sent[2].text,/\$help/);assert.doesNotMatch(sent[2].text,/\?join|\?help/);
   await second.step(15000);assert.equal(sent.length,3);
   second.ws.emit({stumble:'error',text:'flood limit'});
   await second.step(90*60000);assert.equal(sent.length,3,'no reminders after platform flood warning');

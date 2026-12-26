@@ -66,6 +66,9 @@
   // for both player and operator custom layouts.
   ctx.listen(window,'message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.dayzview==='prefix'&&typeof e.data.value==='string'&&/^[!?$#%~^.:;@+_-]{1,3}$/.test(e.data.value))ctx.F().gamePrefix=e.data.value;});
 
+  ctx.listen(window,'message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.dayzview==='bot-settings')ctx.F().ignoredChatNicks=window.DZVCommandText.ignoreNames(e.data.value?.ignoreNicks);});
+  window.postMessage({dayzview:'bot-settings-request'},location.origin);
+
   // ---- DOM helpers ----
   ctx.el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -102,8 +105,9 @@
     const rank = ctx.F().rank;
     const votes = ctx.cameraVotes.get(String(h)) || 0;
     if (!s || typeof rank !== 'function') return votes;
+    const ignored=window.DZVCommandText?.ignored(ctx.F().ignoredChatNicks??[],ctx.nameOf(h),ctx.users.get(String(h))?.username);
     const score = rank({
-      minutes: (now - s.joinedAt) / 60000, msgs: s.msgs, speakSec: s.speakSec, camSec: s.camSec,
+      minutes: (now - s.joinedAt) / 60000, msgs: ignored?0:s.msgs, speakSec: s.speakSec, camSec: s.camSec,
       nick: ctx.nameOf(h), handle: String(h),
     });
     return (Number.isFinite(score) ? score : 0) + votes;

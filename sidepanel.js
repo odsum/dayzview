@@ -12,6 +12,7 @@ let playerSummary=null,lastReply=null;
 const display=s=>window.DZVCommandText.display(s,configuredPrefix);
 const dollar = n => '$' + Number(n).toLocaleString('en-US');
 const item = key => ITEMS.find(x => x.key === key);
+const districtCode=key=>DISTRICTS.find(x=>x.slug===key)?.shortcut??key;
 const districtName = key => DISTRICTS.find(x => x.slug === key)?.name ?? key;
 const icon = name => ctx.icon(name);
 const act = (label, cmd) => { const b = el('button', '', label); b.type = 'button'; b.dataset.cmd = cmd; b.disabled = !seat; return b; };
@@ -38,7 +39,7 @@ function storeHeading(name, key, live) {
 }
 function goodsCard(g, live) {
   const i = item(g.key), meta = i?.meta ?? {};
-  const detail = [meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : 'Goods', live ? g.stock + ' in stock' : 'Check server stock'].join(' · ');
+  const detail = ['#'+(i?.shortcut??g.key)+' · '+configuredPrefix+'buy '+(i?.shortcut??g.key),meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : 'Goods', live ? g.stock + ' in stock' : 'Check server stock'].join(' · ');
   const actions = [act('Buy','buy '+g.key),...(!meta.illegal?[act('Sell','sell '+g.key)]:[])];
   if(meta.growSeed)actions.push(act('Plant seed','plant 1'));
   if (live && g.stock <= 0) { actions[0].dataset.stockEmpty = 'true'; actions[0].disabled=true; }
@@ -77,6 +78,13 @@ function jobs() {
     el('h2','','Dealer skills'),row(act('Grow plots','grow'),act('Start plot','grow start 1'),act('Sell Kush','deal greenleaf')),row(act('Quit job','quit'))];
 }
 
+function characterDashboard(){
+  const p=seat&&playerSummary?.profile;
+  const metric=(label,value)=>el('div','character-metric',el('small','',label),el('b','',String(value??'—')));
+  return el('div','character-dashboard',el('div','character-hero',el('div','',el('small','','CHARACTER'),el('h2','',p?.name??seat?.username??'Your character'),el('p','',district?districtName(district):'Choose your turf')),el('span','character-level',p?'LV '+p.level:'LV —')),
+    el('div','character-grid',metric('Wallet',p?.wallet==null?'—':dollar(p.wallet)),metric('Bank',p?dollar(p.bank):'—'),metric('Health',p?.health),metric('Reputation',p?.reputation),metric('Wanted',p?.wanted==null?'—':p.wanted?'⭐'.repeat(p.wanted):'Clean'),metric('Experience',p?p.experience+'/'+p.nextLevelAt:'—')),
+    el('div','character-career',metric('Career',p?.job??'No job'),metric('Crew',p?.crew??'No crew')));
+}
 const TABS = {
   Streets:['city',()=>[el('h2','','On the block'),row(act('Look around','look'),act('City map','map'),act('City news','news'),act('Find gigs','hustle')),
     ...(district?local('Places',BUSINESSES.filter(b=>b.district===district).map(businessCard)):whereAreYou()),
@@ -88,7 +96,7 @@ const TABS = {
     gem:n.level?'L'+n.level:'Player',level:n.level,art:A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
     actions:[...(n.role?[act('Talk','talk '+n.name.replaceAll('"',''))]:[]),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
   }))) ]],
-  You:['user',()=>[el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Bail out','bail'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
+  You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Bail out','bail'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
     el('h2','','Street business'),row(act('Prices','prices'),act('Stash','stash'),act('Skills','skills'),act('Grow plots','grow')),el('h2','','First Vale Bank'),row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]],
   Wire:['bell',()=>[el('div','paper',el('h2','','The Society Wire'),Object.assign(el('p'),{id:'summary'}),el('div','law',el('h2','','Police blotter'),Object.assign(el('ul'),{id:'police'})),el('h2','','Around the city'),Object.assign(el('ul'),{id:'news'}))]]
 };
@@ -113,7 +121,7 @@ function hud(){
   if(d) $('security').querySelector('b').textContent=d.security;
   $('map').replaceChildren(...DISTRICTS.map(x=>{
     const b=act(x.name,'go '+x.slug),art=A.image(A.ref('district',x.slug),'travel-art');
-    b.replaceChildren(...(art?[art]:[]),el('span','travel-name',x.name),el('span','travel-indicator',x.slug===district?'● Here':'Travel'));
+    b.replaceChildren(...(art?[art]:[]),el('span','travel-name','#'+x.shortcut+' '+x.name),el('span','travel-indicator',x.slug===district?'● Here':'Travel'));
     b.classList.toggle('here',x.slug===district);b.dataset.here=String(x.slug===district);
     b.setAttribute('aria-pressed',String(x.slug===district));b.setAttribute('aria-label',x.slug===district?x.name+' (current district)':'Travel to '+x.name);return b;
   }));
@@ -149,7 +157,7 @@ const verbOf=x=>String(x.text??'').slice(1).split(/\s/)[0].toLowerCase();
 const rowsOf=x=>String(x.reply??'No reply').split('\n');
 function parseGoods(x){
   if(Array.isArray(x.visual?.goods))return x.visual.goods.filter(g=>typeof g.key==='string' && typeof g.name==='string' && typeof g.shop==='string' && Number.isFinite(g.price) && Number.isFinite(g.stock));
-  return rowsOf(x).slice(1).flatMap(r=>{const m=r.match(/^(.+?)\s+\(([a-z0-9_-]+)\)\s*·\s*💵\s*(\d+)\s*·\s*(\d+) left\s*·\s*(.+)$/u);
+  return rowsOf(x).slice(1).flatMap(r=>{const m=r.match(/^(.+?)\s+\(([a-z0-9_-]+)\)(?:\s+#\d+\s*·\s*\?buy\s+\d+)?\s*·\s*💵\s*(\d+)\s*·\s*(\d+) left\s*·\s*(.+)$/u);
     return m?[{name:item(m[2])?.name??m[1],key:m[2],price:Number(m[3]),stock:Number(m[4]),shop:m[5],shopKey:A.match(m[5],['business'])[0]?.key}]:[];});
 }
 function parseMissions(x){
@@ -237,6 +245,7 @@ async function refresh(){
       else if(playerSummary?.profile)playerSummary={...playerSummary,stale:true};
       if(!playerSummary?.profile&&stats?.error)$('status').textContent='@'+seat.username+' · player stats unavailable';
       renderPlayerSummary();
+      if(activeTab==='You'){const old=document.querySelector('.character-dashboard');if(old)old.replaceWith(characterDashboard());}
     }
   } catch(error) { console.warn('[dayzview panel]',error); }
   finally{refreshing=false;if(rerun){rerun=false;requestRefresh();}}

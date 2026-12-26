@@ -54,6 +54,7 @@ async function init(){
   $('panel').onclick=async()=>{const win=await chrome.windows.getCurrent();return chrome.sidePanel.open({windowId:win.id});};
   await refreshStatus();
 }
+void chrome.storage.local.get(['botIgnoreNicks']).then(cfg=>{const input=$('score-ignore');if(!input)return;input.value=(cfg.botIgnoreNicks??[]).join(', ');input.onchange=()=>{const names=window.DZVCommandText.ignoreNames(input.value);input.value=names.join(', ');void chrome.storage.local.set({botIgnoreNicks:names});};});
 init().catch(error=>setStatus('reload','Could not load settings: '+String(error.message??error).slice(0,120)));
 
 // A popup never guesses the player's turf from clicked buttons. Read the newest successful location reply.

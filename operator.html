@@ -18,6 +18,7 @@
   <button type="button" data-section="players">Players</button>
   <button type="button" data-section="npcs">NPCs</button>
   <button type="button" data-section="news">News</button>
+  <button type="button" data-section="analytics">Analytics</button>
   <button type="button" data-section="settings">Settings</button>
 </nav>
 <main>
@@ -51,13 +52,22 @@
     <p class="muted">Recent events already marked public by the game. No private messages or command history.</p>
     <div id="news-list" class="list"></div>
   </section>
+  <section id="analytics" hidden>
+    <h2>City &amp; room activity</h2>
+    <div class="metrics" id="analytics-metrics"></div>
+    <p class="muted" id="analytics-since"></p>
+    <h2>Room chat leaderboard</h2>
+    <div class="list" id="chat-leaders"></div>
+    <h2>District population</h2><div class="list" id="district-analytics"></div>
+  </section>
   <section id="settings" hidden>
     <h2>Relay settings</h2>
     <p class="muted" id="prefix-label">Command prefix is managed in the toolbar popup.</p>
     <label class="setting"><span><b>Accept room commands</b><small>Turn off to pause new game requests.</small></span><input type="checkbox" id="accept"></label>
     <label class="setting"><span><b>Public game invitations</b><small>Introduce the game, then send a randomized reminder every 60–80 minutes while hosting.</small></span><input type="checkbox" id="announce"></label>
-    <label class="setting"><span><b>Public city news</b><small>Send grouped announcements to the room.</small></span><input type="checkbox" id="public-news"></label>
+    <label class="setting"><span><b>Public city news</b><small>Automatic NPC, arrest and city updates. Direct command replies are unaffected; no PM fallback.</small></span><input type="checkbox" id="public-news"></label>
     <label class="setting"><span><b>Native private replies</b><small>On by default for personal commands. The neutral host can read native PMs.</small></span><input type="checkbox" id="private-replies"></label>
+    <label class="setting"><span><b>Ignore nicknames for chat scores</b><small>Comma-separated nicknames or account names. Other games’ commands are excluded automatically.</small></span></label><textarea id="ignore-nicks" aria-label="Ignored nicknames" rows="3" placeholder="bot_one, bot_two"></textarea>
     <p class="privacy">The dashboard never displays private player data. Native StumbleChat private messages are not hidden from the operator account. Public gameplay continues when PMs are off or unconfirmed. Personal commands are paused rather than exposed in the room.</p>
     <div class="limits"><h3>Traffic limits</h3><p>180 bytes per message · 12 messages/min · 3s send gap · 4s player cooldown</p></div>
     <button id="player-mode" type="button" class="gold">Stop hosting &amp; return to player mode</button>

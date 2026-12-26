@@ -108,7 +108,7 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       if(res.reply?.ok&&!['profile.get','city.look','city.map','shop.list','hustle.list','help.get','help.full'].includes(res.reply.action))summaryCache.delete(sender.tab.id);
       // The chrome side panel can issue commands independently of the in-room game.
       // Mirror eligible local results, never tokens or private query replies.
-      if(requestedNotice&&current?.room===room&&current.url===url&&current.username===username&&res.reply?.ok&&PANEL_NOTICES.has(res.reply.action)){
+      if(requestedNotice&&current?.room===room&&current.url===url&&current.username===username&&res.reply?.ok&&!res.reply.private&&PANEL_NOTICES.has(res.reply.action)){
         const {text,action,visual}=res.reply;
         if(typeof text==='string')chrome.tabs.sendMessage(sender.tab.id,{dayzview:'notice',username,reply:{text,action,visual,ok:true}}).catch(()=>{});
       }
@@ -135,12 +135,15 @@ const summaryCache=new Map();
 function parsePlayerSummary(reply){
   if(!reply?.ok||reply.action!=='profile.get'||typeof reply.text!=='string')return null;
   const level=reply.text.match(/^⭐ Level (\d+) · (\d+)\/(\d+) XP ·/mu);
-  const bank=reply.text.match(/^💵 Wallet -?\d+ · 🏦 Bank (-?\d+)$/mu);
+  const bank=reply.text.match(/^💵 Wallet (-?\d+) · 🏦 Bank (-?\d+)$/mu);
   if(!level||!bank)return null;
-  const [lvl,experience,nextLevelAt,balance]=[...level.slice(1),bank[1]].map(Number);
+  const [lvl,experience,nextLevelAt,balance]=[...level.slice(1),bank[2]].map(Number);
   if(![lvl,experience,nextLevelAt,balance].every(Number.isSafeInteger)||lvl<1||nextLevelAt<1)return null;
   const jail=reply.text.match(/^🔒 Jail: (\d+)s left · Bail (\d+)( · Repeat offence)?$/mu);
-  return {level:lvl,experience,nextLevelAt,bank:balance,...(jail?{jail:{remainingSeconds:Number(jail[1]),bailCost:Number(jail[2]),repeat:!!jail[3]}}:{})};
+  const name=reply.text.match(/^👤 (.+?)(?: \(🔒 in jail\))?$/mu)?.[1];
+  const health=reply.text.match(/❤️ (\d+)/u)?.[1],rep=reply.text.match(/🤝 Rep (-?\d+) · 🚨 (.*)/u);
+  const work=reply.text.match(/^💼 (.+?) · 🏴 (.+)$/mu);
+  return {level:lvl,experience,nextLevelAt,bank:balance,wallet:Number(bank[1]),...(name?{name}:{}),...(health?{health:Number(health)}:{}),...(rep?{reputation:Number(rep[1]),wanted:(rep[2].match(/⭐/gu)??[]).length}:{}),...(work?{job:work[1],crew:work[2]}:{}),...(jail?{jail:{remainingSeconds:Number(jail[1]),bailCost:Number(jail[2]),repeat:!!jail[3]}}:{})};
 }
 async function playerSummary({payload={}},sender){
   if(!operatorPage(sender,['sidepanel.html']))return {error:'player panel only'};
@@ -254,7 +257,11 @@ async function inspectRoomTransport(tab){
     customView:snapshot.customView===true,hostMode:snapshot.hostMode===true,signedIn:snapshot.signedIn===true,
     settingsReady:snapshot.settingsReady===true,paused:snapshot.paused===true,
     socketState:Number.isInteger(snapshot.socketState)?snapshot.socketState:null,
-    members:Number.isSafeInteger(snapshot.members)?Math.max(0,snapshot.members):0};
+    members:Number.isSafeInteger(snapshot.members)?Math.max(0,snapshot.members):0,
+    analytics:snapshot.analytics&&typeof snapshot.analytics==='object'?{
+      since:Number(snapshot.analytics.since)||0,commands:Math.max(0,Number(snapshot.analytics.commands)||0),ignored:Math.max(0,Number(snapshot.analytics.ignored)||0),
+      users:(Array.isArray(snapshot.analytics.users)?snapshot.analytics.users:[]).slice(0,250).filter(x=>typeof x?.name==='string'&&Number.isSafeInteger(x.messages)&&x.messages>=0).map(x=>({name:x.name.slice(0,60),messages:x.messages}))
+    }:null};
 }
 async function operatorDashboard(_,sender){
   if(!operatorPage(sender,['operator.html']))return {error:'operator panel only'};
@@ -317,7 +324,7 @@ async function botRequest({op,payload={}}, sender) {
     const options=DZVMode.relaySettings(cfg);
     if(action==='command'&&!options.acceptCommands)return {error:'Room commands paused'};
     // Whitelist native event payloads: page scripts cannot request the extension-only dashboard read.
-    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:options.privateReplies?payload.online:[]}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
+    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:[],news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
     const result=await botCall(connection,action,requestBody);
     if(action==='start'&&!result.error){
       const latest=await chrome.storage.local.get(['enabled','botEnabled','botRoom','botKey','serverUrl']);

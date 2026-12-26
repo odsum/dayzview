@@ -34,3 +34,11 @@ test('shared custom/native/relay parser recognizes every listed verb and support
   for(const value of ['hello !help','!helpful','?help','!','!help'+ 'x'.repeat(200)])assert.equal(P.parse(value,'!'),null);
   assert.equal(P.parse('!more','!'),null);
 });
+
+test('chat command guessing excludes other games without swallowing ordinary currency or mentions',()=>{
+  const p=require('../command-prefix.js');
+  for(const text of ['?hunt','!hustle','$hustle','/roll','++go 2','~newgame Bob'])assert.equal(p.commandLike(text,'$'),true,text);
+  for(const text of ['$50 please','! hello','@alice hello','#music','https://example.test','just talking'])assert.equal(p.commandLike(text,'$'),false,text);
+  assert.deepEqual(p.ignoreNames('Bot, bot, Another\nBOT2'),['bot','another','bot2']);
+  assert.equal(p.ignored(['bot'],'BOT','someone'),true);
+});
