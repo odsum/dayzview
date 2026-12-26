@@ -66,6 +66,7 @@ function engineRequest(message,sender){
 async function performEngineRequest({ op, payload = {} }, sender) {
   const fromPanel=operatorPage(sender,['sidepanel.html']);
   const requestedNotice=fromPanel&&payload.notify===true;
+  if(op==='catalog'&&!fromPanel)return {error:'Player panel only'};
   // The room comes from the tab's address, never from the page's message.
   // Extension pages (the side panel) have no sender.tab and name the tab instead.
   if (fromPanel&&Number.isSafeInteger(payload.tabId)) sender = {...sender,tab:await chrome.tabs.get(payload.tabId)};
@@ -116,6 +117,12 @@ async function performEngineRequest({ op, payload = {} }, sender) {
         chrome.tabs.sendMessage(sender.tab.id,{dayzview:'scene',district,art:res.reply.visual?.primary}).catch(()=>{});
       }
       return res;
+    }
+    if (op === 'catalog') {
+      const result=await call(`${url}/catalog`,{token});
+      const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+      const current=(await chrome.storage.session.get(seatKey))[seatKey];
+      return DZVMode.playerAllowed(latest)&&latest.serverUrl===serverUrl&&matchesSeat(current)&&current.token===token&&current.enteredAt===stored.enteredAt?result:{off:true};
     }
     if (op === 'events') {
       const result=await call(`${url}/events?after=${Number(payload.after)||0}`,{token});

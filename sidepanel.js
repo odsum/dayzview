@@ -1,5 +1,18 @@
 'use strict';
-const { DISTRICTS, ITEMS, BUSINESSES, JOBS, MISSIONS, NPCS, PROPERTIES = [] } = window.DZV;
+const starterArt=window.DZV;
+const emptyCatalog={DISTRICTS:[],ITEMS:[],BUSINESSES:[],JOBS:[],MISSIONS:[],NPCS:[],PROPERTIES:[]};
+let { DISTRICTS, ITEMS, BUSINESSES, JOBS, MISSIONS, NPCS, PROPERTIES = [] } = starterArt;
+let catalogAt=0,catalogReady=false,catalogStale=false,catalogSignature='',portfolioCap=6;
+function useCatalog(c){
+  ({DISTRICTS,ITEMS,BUSINESSES,JOBS,MISSIONS,NPCS,PROPERTIES}=c);
+  window.DZV=c;
+}
+function resetCatalog(connected){
+  catalogAt=0;catalogReady=false;catalogStale=false;catalogSignature='';portfolioCap=6;
+  useCatalog(connected?emptyCatalog:starterArt);
+}
+const catalogArrays=Object.keys(emptyCatalog);
+function catalogNotice(){return catalogReady?(catalogStale?'Catalogue last synced; refresh pending.':''):seat?'Live catalogue unavailable. Try server commands or reconnect.':'Offline artwork preview.';}
 const A = window.DZVArt;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(x => x != null)); return n; };
@@ -59,7 +72,7 @@ function market() {
     groups.set(b.key,{ name:b.name,key:b.key,goods:b.sells.map(item).filter(Boolean) });
   }
   const live = stock?.district === district;
-  return [el('h2','','Market'),row(act('Refresh stock','shop')),text(live?'Last server inventory snapshot.':'Template prices; refresh for live inventory.'),
+  return [el('h2','','Market'),row(act('Refresh stock','shop')),text(live?'Last server inventory snapshot.':'Catalogue base values; refresh for actual shop prices and stock.'),
     ...(groups.size ? [...groups.values()].flatMap(g=>[storeHeading(g.name,g.key,live),el('div','grid',...g.goods.map(i=>goodsCard(i,live)))]) : [text('No goods listed here. Choose another district above.')])];
 }
 function jobs() {
@@ -80,21 +93,22 @@ function jobs() {
 
 function estate(){
   return [el('h2','','Property portfolio'),row(act('Refresh','properties'),act('Collect rent','property collect')),
-    text(portfolio?'Rent ready: '+dollar([...portfolio.values()].reduce((a,p)=>a+p.pending,0))+' · Up to 6 hours stored.':'Fetch your live portfolio to buy or sell. Purchases use your bank.'),
-    el('div','grid',...PROPERTIES.map(p=>{
+    text(portfolio?'Rent ready: '+dollar([...portfolio.values()].reduce((a,p)=>a+p.pending,0))+' · Up to '+portfolioCap+' hours stored.':'Fetch your live portfolio to buy or sell. Purchases use your bank.'),
+    el('div','grid',...PROPERTIES.filter(p=>p.active!==false||portfolio?.get(p.id)?.owned).map(p=>{
       const live=portfolio?.get(p.id),owned=live?.owned;
-      return card({gem:owned?'OWNED':dollar(p.price),level:p.level,art:A.ref('district',p.district),fallback:'city',title:'#'+p.id+' '+p.name,note:districtName(p.district)+' · '+dollar(live?.rent??p.rent)+'/h · Lv '+p.level+(owned?' · '+dollar(live.pending)+' ready':''),actions:live?[act(owned?'Sell':'Buy','property '+(owned?'sell':'buy')+' '+p.id)]:[]});
+      return card({gem:owned?'OWNED':dollar(live?.price??p.price),level:p.level,art:A.ref('district',p.district),fallback:'city',title:'#'+p.id+' '+p.name,note:districtName(p.district)+' · '+dollar(live?.rent??p.rent)+'/h · Lv '+p.level+(owned?' · '+dollar(live.pending)+' ready':''),actions:live&&(owned||p.active!==false)?[act(owned?'Sell':'Buy','property '+(owned?'sell':'buy')+' '+p.id)]:[]});
     }))];
 }
 function parsePortfolio(rows){
   const data=new Map();
+  const cap=rows.map(line=>/Rent stores (\d+) hours maximum/.exec(line)).find(Boolean);if(cap)portfolioCap=Number(cap[1]);
   for(const line of rows){
     const id=Number(/^#(\d+) /.exec(line)?.[1]);
     if(!PROPERTIES.some(p=>p.id===id))continue;
     const owned=/ · Owned · (\d+)\/h · (\d+) rent ready/.exec(line);
     const available=/ · (\d+) bank · Lv (\d+) · (\d+)\/h/.exec(line);
     if(owned)data.set(id,{owned:true,rent:Number(owned[1]),pending:Number(owned[2])});
-    else if(available)data.set(id,{owned:false,rent:Number(available[3]),pending:0});
+    else if(available)data.set(id,{owned:false,price:Number(available[1]),rent:Number(available[3]),pending:0});
   }
   return data;
 }
@@ -114,7 +128,7 @@ const TABS = {
   Market:['bag',market],
   Estate:['city',estate],
   People:['users',()=>!district?whereAreYou():[row(act('Look around','look')),...local('People in '+districtName(district),peopleHere().map(n=>card({
-    gem:n.level?'L'+n.level:'Player',level:n.level,art:A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
+    gem:n.level?'L'+n.level:'Player',level:n.level,art:A.ref('npc',n.artKey)??A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
     actions:[...(n.role?[act('Talk','talk '+n.name.replaceAll('"',''))]:[]),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
   }))) ]],
   You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Court & bail','court'),act('Hospital','hospital'),act('Academy','academy'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
@@ -125,7 +139,7 @@ function show(name,clear=false) {
   if (!TABS[name]) return;
   activeTab=name;
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current',String(b.dataset.tab===name));
-  document.querySelector('main').replaceChildren(...TABS[name][1]());
+  document.querySelector('main').replaceChildren(...(catalogNotice()?[text(catalogNotice())]:[]),...TABS[name][1]());
   if(clear){lastReply=null;$('reply').replaceChildren();}
   if(name==='Wire') renderWire();
   lock();
@@ -142,7 +156,7 @@ function hud(){
   if(d) $('security').querySelector('b').textContent=d.security;
   $('map').replaceChildren(...DISTRICTS.map(x=>{
     const b=act(x.name,'go '+x.slug),art=A.image(A.ref('district',x.slug),'travel-art');
-    b.replaceChildren(...(art?[art]:[]),el('span','travel-name','#'+x.shortcut+' '+x.name),el('span','travel-indicator',x.slug===district?'● Here':'Travel'));
+    b.replaceChildren(...(art?[art]:[]),el('span','travel-name',(x.shortcut?'#'+x.shortcut+' ':'')+x.name),el('span','travel-indicator',x.slug===district?'● Here':'Travel'));
     b.classList.toggle('here',x.slug===district);b.dataset.here=String(x.slug===district);
     b.setAttribute('aria-pressed',String(x.slug===district));b.setAttribute('aria-label',x.slug===district?x.name+' (current district)':'Travel to '+x.name);return b;
   }));
@@ -187,7 +201,7 @@ function parseGoods(x){
 function parseMissions(x){
   if(Array.isArray(x.visual?.missions))return x.visual.missions.filter(m=>Number.isSafeInteger(m.code)&&typeof m.title==='string'&&typeof m.boss==='string').map(m=>({...m,accepted:m.status!=='available',quick:m.here===true,travel:m.here?null:m.bossSlug??m.dropSlug,line:m.title+' · '+m.boss+' · $'+m.reward+' · '+m.xp+' XP'+(m.item?' · '+m.quantity+'× '+m.item:'')}));
   return rowsOf(x).slice(1).flatMap(line=>{const m=line.match(/^#(\d+)\s+(.+?)\s+\((.+?)\):/u);if(!m)return[];
-    const template=A.match(m[2],['mission'])[0];return[{code:Number(m[1]),title:A.entry(template)?.title??m[2],boss:m[3],line,accepted:/⌛|⏳ yours/.test(line),quick:/\?gig \d+/.test(line),travel:/\?go (downtown|market|docks|industrial)\b/.exec(line)?.[1]}];});
+    const template=A.match(m[2],['mission'])[0];return[{code:Number(m[1]),title:A.entry(template)?.title??m[2],boss:m[3],line,accepted:/⌛|⏳ yours/.test(line),quick:/\?gig \d+/.test(line),travel:/\?go ([a-z0-9_-]+)\b/.exec(line)?.[1]}];});
 }
 function say(x){
   lastReply=x;
@@ -206,7 +220,7 @@ function applyLog(x, display, latest){
     if(x.action==='estate.list'){portfolio=parsePortfolio(rows);if(activeTab==='Estate')show(activeTab);}
     if(['estate.buy','estate.sell','estate.collect'].includes(x.action)){portfolio=null;if(activeTab==='Estate'){show(activeTab);if(latest)void run('?properties',false);}}
     if(x.action==='shop.list' || command==='shop'){stock={district,goods:parseGoods(x)};if(activeTab==='Market')show(activeTab);}
-    if(x.action==='hustle.list' || (command==='hustle'&&!x.action)){missions=parseMissions(x);nearbyGigs=Array.isArray(x.visual?.nearbyGigs)?x.visual.nearbyGigs.filter(g=>DISTRICTS.some(d=>d.slug===g.slug)&&Number.isFinite(g.count)):rows.flatMap(line=>{const m=line.match(/^📍 (.+?) · (\d+) gigs? · \?go (downtown|market|docks|industrial)$/u);return m?[{name:m[1],count:Number(m[2]),slug:m[3]}]:[];});boardLoaded=true;if(activeTab==='Jobs')show(activeTab);}
+    if(x.action==='hustle.list' || (command==='hustle'&&!x.action)){missions=parseMissions(x);nearbyGigs=Array.isArray(x.visual?.nearbyGigs)?x.visual.nearbyGigs.filter(g=>DISTRICTS.some(d=>d.slug===g.slug)&&Number.isFinite(g.count)):rows.flatMap(line=>{const m=line.match(/^📍 (.+?) · (\d+) gigs? · \?go ([a-z0-9_-]+)$/u);return m?[{name:m[1],count:Number(m[2]),slug:m[3]}]:[];});boardLoaded=true;if(activeTab==='Jobs')show(activeTab);}
     if(['buy','sell'].includes(command)) {stock=null;if(activeTab==='Market'){show(activeTab);if(latest)void run('?shop',false);}}
     if(['hustle.accept','hustle.complete','hustle.quick'].includes(x.action)||['accept','deliver','gig'].includes(command)){missions=[];nearbyGigs=[];boardLoaded=false;if(activeTab==='Jobs'){show(activeTab);if(latest)void run('?hustle',false);}}
   }
@@ -242,17 +256,30 @@ async function refresh(){
     const {enabled,serverUrl,botEnabled,prefix}=await chrome.storage.local.get({enabled:true,serverUrl:'',botEnabled:false,prefix:'?'});
     const nextPrefix=window.DZVCommandText.valid(prefix)?prefix:'?';
     if(nextPrefix!==configuredPrefix){configuredPrefix=nextPrefix;show(activeTab);if(lastReply)say(lastReply);}
-    if(botEnabled){seat=null;seatKey='';lastReply=null;playerSummary=null;portfolio=null;show(activeTab);renderPlayerSummary();$('reply').replaceChildren();lock();return;}
+    if(botEnabled){seat=null;seatKey='';resetCatalog(false);lastReply=null;playerSummary=null;portfolio=null;show(activeTab);renderPlayerSummary();$('reply').replaceChildren();lock();return;}
     const s=await chrome.storage.session.get([`tab:${t}`,`log:${t}`]);
     const roomMatch=/^https:\/\/stumblechat\.com\/room\/([^/?#]+)/.exec(tab?.url??'');
     const stored=s[`tab:${t}`];
     const next=enabled && serverUrl && roomMatch && stored?.room===decodeURIComponent(roomMatch[1]).toLowerCase() && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
     const k=next?`${t}:${next.username}:${next.room}:${next.enteredAt??''}`:'';
     tabId=t;seat=next;
-    if(k!==seatKey){seatKey=k;lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
+    if(k!==seatKey){seatKey=k;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
     $('status').textContent=!enabled?'DAYZVIEW is off.':seat?'@'+seat.username+' · connected':'Connect a server and open a StumbleChat room.';
     renderPlayerSummary();lock();
     if(!seat)return;
+    if(Date.now()-catalogAt>=30000){
+      catalogAt=Date.now();
+      const response=await chrome.runtime.sendMessage({op:'catalog',payload:{tabId:t,username:seat.username}}).catch(()=>null);
+      const cfg=await chrome.storage.local.get({enabled:true,botEnabled:false,serverUrl:''});
+      const current=(await chrome.storage.session.get(`tab:${t}`))[`tab:${t}`];
+      if(seatKey!==k||cfg.botEnabled||cfg.enabled===false||cfg.serverUrl!==serverUrl||current?.token!==seat.token||current?.enteredAt!==seat.enteredAt||current?.username!==seat.username||current?.room!==seat.room){rerun=true;return;}
+      const fresh=response?.catalog;
+      if(fresh&&catalogArrays.every(key=>Array.isArray(fresh[key]))){
+        const signature=JSON.stringify(fresh),changed=signature!==catalogSignature||catalogStale;
+        catalogReady=true;catalogStale=false;catalogSignature=signature;useCatalog(fresh);
+        if(changed){portfolio=null;hud();show(activeTab);}
+      }else{catalogStale=catalogReady;hud();show(activeTab);}
+    }
     const summary=chrome.runtime.sendMessage({op:'player-summary',payload:{tabId:t}}).catch(()=>({error:'Player data unavailable'}));
     const logs=(s[`log:${t}`]??[]).filter(x=>!seat.enteredAt||x.at>=seat.enteredAt).slice().reverse();
     const fresh=logs.filter(x=>x.at>shown);

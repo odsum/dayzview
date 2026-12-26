@@ -1,4 +1,4 @@
-// Generated from engine/src/content.ts. Run scripts/sync-content.mjs to refresh.
+// Shipped artwork registry and offline preview only. Connected player panel uses server catalogue.
 window.DZV = {
   "CITY": {
     "slug": "port-vale",

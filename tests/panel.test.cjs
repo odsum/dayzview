@@ -25,10 +25,11 @@ test('side panel reads server district, renders live market art and preserves di
     addEventListener:(k,f)=>listeners[k]=f};
   const at=Date.now(),seat={username:'player',room:'alpha',city:'Port Vale',url:'https://engine.example/v1/rooms/alpha',enteredAt:at-100,district:{slug:'market',name:'Little Italy'}};
   let logs=[{text:'?look',reply:'📍 Little Italy\n🏪 Sal’s Bodega\n👥 Mama Rosalia, Officer Kline, Sal the Clerk',ok:true,action:'city.look',visual:{district:seat.district},at}];
-  let storageHook,botEnabled=false;const commands=[];
+  let storageHook,botEnabled=false,serverCatalog;const commands=[];
   const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
     tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
     runtime:{sendMessage:async({op,payload})=>{if(op==='events')return{events:[],cursor:0};
+      if(op==='catalog')return {catalog:serverCatalog};
       if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now()};
       const text=payload.text;commands.push(text);let visual,action,reply;
       if(text==='?shop'){action='shop.list';visual={goods:[{key:'coffee',name:'Server Espresso',shop:'Sal’s Bodega',shopKey:'grocery',price:19,stock:3}]};reply='🛒 For sale here\n☕ Server Espresso (coffee) · 💵 19 · 3 left · Sal’s Bodega';}
@@ -39,6 +40,7 @@ test('side panel reads server district, renders live market art and preserves di
     }}};
   const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
   for(const file of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox);
+  serverCatalog={...win.DZV,JOBS:win.DZV.JOBS.map(j=>j.key==='dj'?{...j,title:'Live DJ',pay:999}:j)};
   win.__SUI_CTX.icon=()=>new Node('svg');
   vm.runInContext(fs.readFileSync(path.join(root,'sidepanel.js'),'utf8'),sandbox);
   await pause(180);
@@ -47,6 +49,8 @@ test('side panel reads server district, renders live market art and preserves di
   assert.equal(status.hidden,true);assert.equal(playerSummary.hidden,false);
   assert.match(playerSummary.text,/Level4Experience360\/800Bank\$1,234/);
   assert.doesNotMatch(playerSummary.text,/wallet|health|job|crew/i);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Jobs')});
+  assert.match(main.text,/Live DJ/);assert.match(main.text,/\$999/);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
   const button=cmd=>descendants(body).find(n=>n.dataset.cmd===cmd);
   await listeners.click({target:button('shop')});await pause(160);
@@ -56,7 +60,7 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(reply.text.includes('Server Espresso'));assert.equal(focusName.textContent,'Double Espresso');assert.equal(where.textContent,'Little Italy');
   await listeners.click({target:button('go docks')});await pause(160);
   assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
-  assert.deepEqual(commands,['?shop','?buy coffee','?shop','?go docks','?shop']);
+  assert.deepEqual(commands,['?hustle','?shop','?buy coffee','?shop','?go docks','?shop']);
   botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
   assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
 });

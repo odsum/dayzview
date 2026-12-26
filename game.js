@@ -83,14 +83,14 @@
   function picks(p) {
     const found = new Map(), { ITEMS = [], MISSIONS = [] } = window.DZV ?? {};
     if (p.label === 'Help') return found;
-    if(p.label==='Skills'&&p.rows.some(r=>/\?go 1 to attend/.test(r))){found.set('go 1','Travel to Academy');return found;}
-    if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');if(p.rows.some(r=>/\?court\b/.test(r)))found.set('court','Check court');if(p.rows.some(r=>/\?hospital\b/.test(r)))found.set('hospital','Check recovery');const go=p.rows.join(' ').match(/\?go (1|downtown|market|docks|industrial)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
+    const academy=p.label==='Skills'&&p.rows.map(r=>/\?go ([a-z0-9_-]+) to attend/i.exec(r)).find(Boolean);if(academy){found.set('go '+academy[1],'Travel to Academy');return found;}
+    if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');if(p.rows.some(r=>/\?court\b/.test(r)))found.set('court','Check court');if(p.rows.some(r=>/\?hospital\b/.test(r)))found.set('hospital','Check recovery');const go=p.rows.join(' ').match(/\?go ([a-z0-9_-]+)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
     for (const part of p.rows.flatMap((r) => r.split(' · '))) {
       const has = (s) => part.toLowerCase().includes(s.toLowerCase());
       const property = part.match(/\?property (buy|sell) (\d+)\b/i);
       if(p.label==='Property'&&property){found.set('property '+property[1]+' '+property[2],(property[1]==='buy'?'Buy':'Sell')+' #'+property[2]);continue;}
       if(p.label==='Property'&&/\?property collect\b/.test(part)){found.set('property collect','Collect rent');continue;}
-      const hint = part.match(/\?([a-z]+) ([a-z0-9_]+)/i);
+      const hint = part.match(/\?([a-z]+) ([a-z0-9_-]+)/i);
       const item = ITEMS.find((i) => has(i.name)) ?? A?.entry(A.match(part,['item'])[0]);
       const verb = { Shop: 'buy', Bag: item?.meta.slot ? 'equip' : 'use' }[p.label];
       const sellAll=part.match(/\?deal greenleaf (\d+)/);
@@ -103,13 +103,13 @@
     if (p.label === 'Hustle' && p.ok) for (const row of p.rows) {
       const code = row.match(/^#(\d+)\s/);
       if (code) {
-        const travel=row.match(/\?go (downtown|market|docks|industrial)\b/);if(travel){found.set('go '+travel[1],'Travel · '+travel[1]);continue;}
+        const travel=row.match(/\?go ([a-z0-9_-]+)\b/);if(travel){found.set('go '+travel[1],'Travel · '+travel[1]);continue;}
         const quick=/\?gig \d+/.test(row);
         const verb=quick?'gig':/⏳ yours/.test(row)?'deliver':'accept';
         found.set(`${verb} ${code[1]}`, `${quick?'Do gig':verb === 'deliver' ? 'Deliver' : 'Accept'} #${code[1]}`);
       }
     }
-    if(p.label==='Hospital'&&p.rows.some(r=>/\?treat 21/.test(r))){found.set('treat 21','Clinic Dressing');found.set('treat 4','Trauma Kit');}
+    if(p.label==='Hospital')for(const line of p.rows)for(const m of line.matchAll(/\?treat ([a-z0-9_-]+)/gi))found.set('treat '+m[1],'Treat · '+m[1]);
     if(p.label==='Court'&&p.rows.some(r=>/\?bail\b/.test(r)))found.set('bail','Pay bail');
     if(p.label==='City')for(const line of p.rows.filter(r=>r.startsWith('👥'))){
       for(const r of (A?.match(line,['npc'])??[]).slice(0,6)){const name=A.entry(r)?.name;if(name)found.set('talk '+name.replaceAll('"',''),'Talk · '+name);}

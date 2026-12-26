@@ -50,3 +50,17 @@ test('court and hospital HUD summaries distinguish recovery from bail availabili
   const sentence=make(profile+'\n🔒 Jail: 135s left · Bail 300 · Repeat offence');
   assert.equal(sentence.jail.bailCost,300);assert.equal(sentence.jail.repeat,true);assert.equal(sentence.court,undefined);
 });
+test('live catalogue only uses the matching panel seat and discards a switched player',async()=>{
+  const h=setup(),req={op:'catalog',payload:{tabId:7,username:'alice'}};
+  const page={id:'ext',url:'https://stumblechat.com/room/alpha',tab:{id:7}};
+  assert.equal((await h.ctx.engineRequest(req,page)).error,'Player panel only');
+  assert.equal(h.requests.length,0);
+  await h.ctx.engineRequest(req,sender);
+  assert.equal(h.requests[0].u,url+'/catalog');
+  assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
+  let release;h.setGate(new Promise(r=>release=r));
+  const pending=h.ctx.engineRequest(req,sender);
+  await new Promise(setImmediate);
+  h.session['tab:7']={...h.session['tab:7'],username:'bob',token:'other-token',enteredAt:200};
+  release();assert.equal((await pending).off,true);
+});

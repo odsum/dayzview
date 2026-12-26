@@ -321,7 +321,7 @@ the player panel. Game artwork uses stable engine identifiers; see
 | play.js, game.js, lite.js, native-composer.js, native-chat.js | Direct player commands, local replies, native-layout gameplay |
 | sidepanel.js, sidebar.js, member-filter.js | Player/operator panel routing, room appearance, member filters |
 | private-chat.js, private-inbox.js | Session-only native PM routing, conversations, unread count and private composer |
-| data.js, visuals.js, assets/ | Game catalog, visual identity and artwork |
+| data.js, visuals.js, assets/ | Offline art registry, visual identity and artwork |
 | socket.js, native.js, core.js | Native socket discovery, room data, safe DOM helpers |
 | theme.js, cams.js, chat.js, media.js, dock.js, youtube.js | Room interface |
 
@@ -469,3 +469,20 @@ test reports and incremental patches.
 
 Use with the matching engine release and migrations 011–013. Reload the
 unpacked extension after upgrading. Existing chat and operator settings remain.
+
+### Database-first game catalogue (0.17.23)
+
+The connected player panel fetches the active room catalogue from
+`GET /v1/rooms/:room/catalog` using its existing player token. It refreshes every
+30 seconds, resets on seat change, and labels unavailable/stale data. Map,
+career, item and property definitions no longer require a new extension build
+when an administrator edits the engine database. Shop prices/stock and personal
+property holdings still come from their own live commands.
+
+`data.js` is now an offline preview and shipped art registry, not a live game
+configuration source. `scripts/sync-content.mjs` regenerates that registry for
+art releases; database-defined content without matching shipped art uses generic
+icons. Live command hints use current database shortcuts. The operator relay
+key cannot edit the shared game catalogue. Upgrade the engine before loading
+this version. See engine/DATABASE_SETTINGS.md for the data model and future
+admin settings boundaries.

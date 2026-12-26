@@ -104,11 +104,11 @@ test('academy, estate and hospital cards use complete numbered commands and conf
     assert.equal(chosen,'$property buy 1');
     button('Property',['Portfolio','#1 Market Loft · Owned · ?property sell 1'],'Sell #1').onclick();
     assert.equal(chosen,'$property sell 1');
-    button('Skills',['Academy','?go 1 to attend workshops','Creative · ?train creative'],'Travel to Academy').onclick();
-    assert.equal(chosen,'$go 1');
-    assert.ok(!button('Skills',['Academy','?go 1 to attend workshops','Creative · ?train creative'],'train creative'));
+    button('Skills',['Academy','?go 92 to attend workshops','Creative · ?train creative'],'Travel to Academy').onclick();
+    assert.equal(chosen,'$go 92');
+    assert.ok(!button('Skills',['Academy','?go 92 to attend workshops','Creative · ?train creative'],'train creative'));
     button('Skills',['Academy','Creative · ?train creative'],'train creative').onclick();assert.equal(chosen,'$train creative');
-    button('Hospital',['🏥 Recovery · ?treat 21 or ?treat 4 once'],'Trauma Kit').onclick();assert.equal(chosen,'$treat 4');
+    button('Hospital',['🏥 Recovery · ?treat 91 or ?treat 94 once'],'Treat · 94').onclick();assert.equal(chosen,'$treat 94');
     for(const command of ['$academy','$properties','$hospital','$court','$train conditioning','$treat 21'])assert.ok(ctx.game.commandOf(command));
   }finally{ctx.F=old;delete ctx.pick;}
 });
