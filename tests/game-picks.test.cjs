@@ -13,3 +13,9 @@ test('complete multiword commands and numeric shortcuts, never partial subcomman
 test('dynamic NPC names use server data rather than artwork names',()=>{
   assert.deepEqual(picks('City',['📍 Downtown','🏪 Bank','👥 A new NPC'],{people:[{name:'A new NPC',npc:true},{name:'Other Player',npc:false}]}),['talk A new NPC']);
 });
+
+test('home incident and security notices expose complete local actions',()=>{
+  assert.deepEqual(picks('Home',['🏠 Home alert · Suspect arrested']),['home status']);
+  const actions=picks('Home',['🛡️ Alarm: Off · ?home alarm (120 bank) · Police: Off · ?home police (100 bank)']);
+  assert.ok(actions.includes('home alarm'));assert.ok(actions.includes('home police'));
+});

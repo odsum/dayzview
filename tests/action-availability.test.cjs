@@ -40,3 +40,19 @@ test('unavailable or stale metadata does not make up an action restriction',()=>
   assert.equal(reason('work',{}),'');
   const s=state();s.summary.stale=true;assert.equal(reason('buy coat',s),'');
 });
+test('home security controls check the selected deed, bank and real patrol expiry',()=>{
+  const s=state({}, {bank:500});
+  s.summary.home={home:{here:false,vault:100,security:{alarm:false,alarmCost:120,patrolCost:100,patrolUntil:null}}};
+  assert.equal(reason('home alarm',s),'');assert.equal(reason('home police',s),'');
+  s.summary.home.home.security.alarm=true;
+  assert.equal(reason('home alarm',s),'Alarm already installed');
+  s.summary.home.home.security.patrolUntil=new Date(now+1000).toISOString();
+  assert.equal(reason('home police',s),'Police detail active');
+  s.now=now+2000;
+  assert.equal(reason('home police',s),'');
+  s.summary.profile.bank=20;
+  assert.equal(reason('home patrol',s),'Insufficient bank funds');
+  assert.equal(reason('vault deposit 50',s),'Travel home');
+  s.summary.home.home=null;
+  assert.equal(reason('home police',s),'No home base');
+});

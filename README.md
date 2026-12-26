@@ -1,11 +1,27 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.22.** Use the matching
+**Current version: 0.17.25.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
-`010_repeat_sentences.sql`.
+`016_home_market_raids.sql`.
 
 ![HU$TLE City — NSS Presents: Mo’ Money Mo’ Problems](assets/ui/title-screen.png)
+
+## Chrome Web Store preview
+
+The following five promotional screenshots are the DAYZVIEW Chrome Web Store
+submission artwork (1280×800). They illustrate the custom interface and game
+features; some panels are promotional mock-ups, not live screenshots of this release.
+
+| Smart camera layouts | In-room game dashboard |
+| --- | --- |
+| ![DAYZVIEW smart cameras and sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png) | ![HU$TLE City game panel](docs/chrome-web-store/02-dayzview-game-panel-1280x800.png) |
+| **Custom game notifications** | **City power and consequences** |
+| ![Game notification cards](docs/chrome-web-store/03-dayzview-game-notifications-1280x800.png) | ![City progression and consequences](docs/chrome-web-store/04-power-and-consequences-1280x800.png) |
+
+**Operator mode and inbox**
+
+![Host dashboard and private messaging](docs/chrome-web-store/05-dayzview-host-and-inbox-1280x800.png)
 
 ## 1. Install / upgrade the extension
 
@@ -508,3 +524,28 @@ admin settings boundaries.
 
 Use with the matching engine (migration 015). Older engines may fall back to
 the profile command when a private snapshot route is unavailable.
+
+
+### 0.17.25 — Home base and property protection
+
+Open **Estate** to see your selected home, gear, bag, house vault, security history and
+property portfolio. Choose any owned deed as your base. Cash purchases, mortgages, daily
+market/resale values, rent and loan payments use live server data. Install a basic alarm
+or hire a temporary NPC police patrol using the new **Home security** buttons. Unavailable
+purchases are dimmed; security stays with the purchased deed. The police detail expires
+without automatically charging you again. Home alerts open the private security log;
+normal city news is still independent of those alerts.
+
+Examples with the prefix set to `$`: `$home 3`, `$home go`, `$home alarm`,
+`$home police`, `$home security`, `$heist username`.
+In custom/native player mode, personal results stay in the game interface. In operator
+mode the same personal queries use PMs, while command-driven raids have public results.
+The README gallery above contains the five original Chrome Web Store submission
+previews. The new security controls reuse the current district artwork and new shield icons.
+
+The popup **Ignore chat & scoring** list accepts exact nicknames or usernames (case-insensitive).
+Select a suggested account from the active custom room or enter the name manually and click
+**Add** (or press Enter); remove any entry with its × button. This hides the selected accounts'
+ordinary public bubbles immediately, excludes them from message-based rankings and bot analytics,
+without changing which users may send game commands to the relay. It does not suppress
+private inbox conversations or hide cameras. Native room view is not modified by this popup filter.

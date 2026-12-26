@@ -54,7 +54,52 @@ async function init(){
   $('panel').onclick=async()=>{const win=await chrome.windows.getCurrent();return chrome.sidePanel.open({windowId:win.id});};
   await refreshStatus();
 }
-void chrome.storage.local.get(['botIgnoreNicks']).then(cfg=>{const input=$('score-ignore');if(!input)return;input.value=(cfg.botIgnoreNicks??[]).join(', ');input.onchange=()=>{const names=window.DZVCommandText.ignoreNames(input.value);input.value=names.join(', ');void chrome.storage.local.set({botIgnoreNicks:names});};});
+async function setupIgnoreMenu(){
+  const input=$('score-ignore'),chips=$('ignored-names'),add=$('ignore-add'),status=$('ignore-status');
+  if(!input||!chips||!add||!status)return;
+  const normalize=window.DZVCommandText.ignoreNames;
+  let names=normalize((await chrome.storage.local.get(['botIgnoreNicks'])).botIgnoreNicks),busy=false;
+  const render=()=>{
+    chips.replaceChildren(...names.map(name=>{
+      const button=document.createElement('button');button.type='button';button.textContent=name+' ×';
+      button.title='Remove '+name;button.setAttribute('aria-label','Remove '+name);
+      button.onclick=()=>void update(current=>current.filter(x=>x!==name));return button;
+    }));
+    if(!names.length)chips.textContent='No ignored names';
+  };
+  async function update(fn){
+    if(busy)return;
+    busy=true;add.disabled=true;
+    try{
+      const current=normalize((await chrome.storage.local.get(['botIgnoreNicks'])).botIgnoreNicks);
+      const next=normalize(fn(current));
+      await chrome.storage.local.set({botIgnoreNicks:next});names=next;render();
+      status.textContent='Saved · applies live to custom view';input.value='';
+    }catch{status.textContent='Could not save ignore list. Try again.';}
+    finally{busy=false;add.disabled=false;}
+  }
+  const submit=()=>{const entries=normalize(input.value);if(entries.length)void update(current=>[...current,...entries]);};
+  add.onclick=submit;
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
+  chrome.storage.onChanged.addListener((c,area)=>{if(area==='local'&&c.botIgnoreNicks){names=normalize(c.botIgnoreNicks.newValue);render();}});
+  render();
+  // Optional autocomplete from the current custom room. No server call.
+  try{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(!ROOM_URL.test(tab?.url??''))return;
+    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:()=>{
+      const members=window.__SUI_CTX?.users;
+      if(!members?.values)return [];
+      return [...members.values()].slice(0,150).map(u=>({username:u.username,nick:u.nick}));
+    }});
+    const existing=new Set();
+    for(const u of Array.isArray(result)?result:[]){
+      const name=String(u.username||u.nick||'').trim();if(!name||existing.has(name.toLowerCase()))continue;existing.add(name.toLowerCase());
+      const option=document.createElement('option');option.value=name;option.label=String(u.nick||name);$('room-names').append(option);
+    }
+  }catch{/* manual name entry remains available outside a custom room */}
+}
+void setupIgnoreMenu().catch(()=>{if($('ignore-status'))$('ignore-status').textContent='Could not load ignore list.';});
 init().catch(error=>setStatus('reload','Could not load settings: '+String(error.message??error).slice(0,120)));
 
 // A popup never guesses the player's turf from clicked buttons. Read the newest successful location reply.

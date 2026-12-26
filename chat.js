@@ -31,6 +31,7 @@
     const f = ctx.F();
     const lc = (x) => String(x).toLowerCase();
     const text = String(m.text ?? '');
+    if(m.stumble==='msg'&&ctx.chatNameIgnored?.(m.handle,who))return null;
     const gamePrefix = String(f.gamePrefix || '?');
     if ((f.hideTypes || []).includes(m.stumble)) return null;
     if (f.hideQuestionMarkMessages && window.DZVCommandText.commandLike(text,gamePrefix)) return null;
@@ -113,6 +114,7 @@
   }
 
   function addMessage(userId, name, text, lifetime = MESSAGE_LIFETIME) {
+    if(userId!=='system'&&ctx.chatNameIgnored?.(userId,name))return;
     const ui = ctx.ui;
     if (!ui) {
       pending.push([userId, name, text, lifetime]);
@@ -373,8 +375,9 @@
     const text = String(m.text ?? '');
     const who = isMsg ? ctx.nameOf(m.handle) : 'system';
     const gamePrefix = String(ctx.F().gamePrefix || '?');
-    const member=users.get(String(m.handle)), policy=window.DZVCommandText;
-    const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix) && !policy.ignored(ctx.F().ignoredChatNicks??[],who,member?.username);
+    const policy=window.DZVCommandText;
+    if(isMsg&&ctx.chatNameIgnored?.(m.handle,who))return;
+    const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix);
     if (!isMsg && (youtubeAddFromSystem(text) || roomFromSystem(text))) return;
     const shown = filter(m, who);
     if (shown) addMessage(isMsg ? String(m.handle) : 'system', who, shown.text);
@@ -397,6 +400,14 @@
         : title;
       mountYoutubeCard({ type: 'add', text: notification, title });
     }
+  });
+  ctx.subscribe('ignore-list',()=>{
+    // Apply live to past bubbles still on screen as well as future messages.
+    for(const row of ctx.ui?.log?.querySelectorAll('.msg[data-user]')??[]){
+      if(row.dataset.user!=='system'&&ctx.chatNameIgnored(row.dataset.user,row.querySelector('.msg-name')?.textContent))drop(row);
+    }
+    for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
+    ctx.emit('roster');
   });
   ctx.subscribe('room', roomEvent);
   ctx.subscribe('reset', () => {

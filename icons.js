@@ -6,6 +6,8 @@
 
   // Path data only. A path with class "f" is filled instead of stroked.
   const ICONS = {
+    shield: '<path d="M12 3 4.5 6.5V12c0 4.2 3 7.3 7.5 9 4.5-1.7 7.5-4.8 7.5-9V6.5z"/><path d="M12 8v4m0 3h.01"/>',
+    'shield-check': '<path d="M12 3 4.5 6.5V12c0 4.2 3 7.3 7.5 9 4.5-1.7 7.5-4.8 7.5-9V6.5z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/>',
     'mic-off': '<path d="M15 9.3V6a3 3 0 0 0-5.9-.8M9 9v3a3 3 0 0 0 4.6 2.5"/><path d="M19 11a7 7 0 0 1-1 3.6M5 11a7 7 0 0 0 11.2 5.6M12 18v3M3 3l18 18"/>',
     'volume-2': '<path d="M4 9.5v5h4l5 4v-13l-5 4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',

@@ -266,7 +266,7 @@
       if(!still(current,version))return;
       if(res.error||res.off){entered=null;status=res.error??'Game server is not configured.';retryAt=Date.now()+4000;return;}
       cursor=res.cursor??cursor;
-      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])if(!ev.private)toast(ev.text);
+      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])if(!ev.private||ev.type==='home.raid.alert')toast(ev.text);
     }catch{}finally{busy=false;}
   }
   const timer=setInterval(()=>void tick(),4000), startup=setTimeout(()=>void tick(),500);

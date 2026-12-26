@@ -25,7 +25,14 @@
       <label class="row" for="custom"><span class="text"><b>Custom room view</b><small>Off keeps native chat, game and notices. Reload room after switching from custom view.</small></span>
         <input id="custom" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></label>
       <label class="field prefix">Command prefix<input id="prefix" maxlength="3" placeholder="Prefix" autocomplete="off" spellcheck="false"></label>
-      <label class="field">Ignore chat-score nicknames<input id="score-ignore" placeholder="bot_one, bot_two" autocomplete="off"></label>
+      <section class="ignore-menu" aria-label="Ignored bot names">
+        <label for="score-ignore"><b>Ignore chat &amp; scoring</b></label>
+        <small>Hide selected bots in custom chat; exclude their messages from scoring.</small>
+        <div class="ignore-add field"><input id="score-ignore" list="room-names" placeholder="Nickname or username" autocomplete="off" spellcheck="false"><button id="ignore-add" type="button">Add</button></div>
+        <datalist id="room-names"></datalist>
+        <div id="ignored-names" class="ignore-names"></div>
+        <small id="ignore-status" role="status"></small>
+      </section>
       <button type="button" id="reload-room">Reload current room</button>
       <button type="button" id="chat-diagnostics">Native chat diagnostics</button>
       <textarea id="chat-report" hidden readonly aria-label="Native chat diagnostic report" rows="8"></textarea>

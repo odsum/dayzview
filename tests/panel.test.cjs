@@ -30,7 +30,8 @@ test('side panel reads server district, renders live market art and preserves di
     tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
     runtime:{sendMessage:async({op,payload})=>{if(op==='events')return{events:[],cursor:0};
       if(op==='catalog')return {catalog:serverCatalog};
-      if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now()};
+      if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
+        home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]}};
       const text=payload.text;commands.push(text);let visual,action,reply;
       if(text==='?shop'){action='shop.list';visual={goods:[{key:'coffee',name:'Server Espresso',shop:'Sal’s Bodega',shopKey:'grocery',price:19,stock:3}]};reply='🛒 For sale here\n☕ Server Espresso (coffee) · 💵 19 · 3 left · Sal’s Bodega';}
       else if(text==='?buy coffee'){action='shop.buy';visual={primary:{kind:'item',key:'coffee'}};reply='🛍️ Bought 1× Server Espresso for 19';}
@@ -65,6 +66,9 @@ test('side panel reads server district, renders live market art and preserves di
   await listeners.click({target:button('go docks')});await pause(160);
   assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
   assert.deepEqual(commands,['?hustle','?shop','?buy coffee','?shop','?go docks','?shop']);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Estate')});await pause(160);
+  assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
+  assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
   botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
   assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
 });

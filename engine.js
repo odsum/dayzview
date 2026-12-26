@@ -52,7 +52,7 @@ function locationOf(text, reply) {
 
 // Explicit public-safe queries and action completions requested in the player panel.
 // No balances, profiles, bags, skill sheets or full help are mirrored into room cards.
-const PANEL_NOTICES=new Set(['power.challenge','power.campaign','city.news','npc.talk','city.look','city.map','city.travel','shop.list','shop.buy','shop.sell','job.list','job.apply','job.quit','job.work','street.prices','hustle.list','hustle.accept','hustle.complete','hustle.quick','item.use','grow.start','grow.plant','grow.harvest','grow.abandon','street.deal','gear.equip','gear.unequip','gear.repair','gear.upgrade','crime.fight','crime.mug','crime.steal','heist.plan','heist.join','heist.go','police.arrest','police.patrol','police.bail','crew.create','crew.join','crew.leave']);
+const PANEL_NOTICES=new Set(['power.challenge','power.campaign','city.news','npc.talk','city.look','city.map','city.travel','shop.list','shop.buy','shop.sell','job.list','job.apply','job.quit','job.work','street.prices','hustle.list','hustle.accept','hustle.complete','hustle.quick','item.use','grow.start','grow.plant','grow.harvest','grow.abandon','street.deal','gear.equip','gear.unequip','gear.repair','gear.upgrade','crime.fight','crime.mug','crime.steal','heist.plan','heist.join','heist.go','heist.target','heist.house','heist.business','police.arrest','police.patrol','police.bail','crew.create','crew.join','crew.leave']);
 const requestQueues=new Map();
 function engineRequest(message,sender){
   const id=sender.tab?.id??message.payload?.tabId;
@@ -182,7 +182,7 @@ async function playerSummary({payload={}},sender){
           const jail=profile.jail;
           if(jail?.courtPhase==='pending'){profile.court={remainingSeconds:jail.hearingSeconds};delete profile.jail;}
           else if(jail)profile.jail={...jail,repeat:!!jail.priorOffences};
-          entry.value={profile,availability:res.availability,people:res.people,updatedAt:Date.now(),stale:false};
+          entry.value={profile,availability:res.availability,people:res.people,estate:res.estate,home:res.home,updatedAt:Date.now(),stale:false};
         }
         else if(res.joined===false)entry.value={error:'Join the city first'};
         else entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:res.error??'Player data unavailable'};
@@ -342,7 +342,9 @@ async function botRequest({op,payload={}}, sender) {
     const options=DZVMode.relaySettings(cfg);
     if(action==='command'&&!options.acceptCommands)return {error:'Room commands paused'};
     // Whitelist native event payloads: page scripts cannot request the extension-only dashboard read.
-    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:[],levelUsers:(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100),news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
+    const levelUsers=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).map(u=>u.toLowerCase()).slice(0,100);
+    const homeAlerts=options.privateReplies&&payload.homeAlerts===true;
+    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:homeAlerts?levelUsers:[],homeAlerts,levelUsers,news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
     const result=await botCall(connection,action,requestBody);
     if(action==='start'&&!result.error){
       const latest=await chrome.storage.local.get(['enabled','botEnabled','botRoom','botKey','serverUrl']);

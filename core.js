@@ -66,7 +66,15 @@
   // for both player and operator custom layouts.
   ctx.listen(window,'message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.dayzview==='prefix'&&typeof e.data.value==='string'&&/^[!?$#%~^.:;@+_-]{1,3}$/.test(e.data.value))ctx.F().gamePrefix=e.data.value;});
 
-  ctx.listen(window,'message',e=>{if(e.source===window&&e.origin===location.origin&&e.data?.dayzview==='bot-settings')ctx.F().ignoredChatNicks=window.DZVCommandText.ignoreNames(e.data.value?.ignoreNicks);});
+  // Cache the same exact names until the isolated extension bridge sends fresh
+  // settings (including the empty list when every name is removed).
+  ctx.F().ignoredChatNicks=window.DZVCommandText.ignoreNames(ctx.store.json('dayzview.ignoredChatNicks',[]));
+  ctx.chatNameIgnored=(handle,nick)=>{const member=ctx.users.get(String(handle));return window.DZVCommandText.ignored(ctx.F().ignoredChatNicks??[],nick,member?.nick,member?.username);};
+  ctx.listen(window,'message',e=>{
+    if(e.source!==window||e.origin!==location.origin||e.data?.dayzview!=='bot-settings')return;
+    const names=window.DZVCommandText.ignoreNames(e.data.value?.ignoreNicks);
+    ctx.F().ignoredChatNicks=names;ctx.store.set('dayzview.ignoredChatNicks',JSON.stringify(names));ctx.emit('ignore-list');
+  });
   window.postMessage({dayzview:'bot-settings-request'},location.origin);
 
   // ---- DOM helpers ----
@@ -105,7 +113,7 @@
     const rank = ctx.F().rank;
     const votes = ctx.cameraVotes.get(String(h)) || 0;
     if (!s || typeof rank !== 'function') return votes;
-    const ignored=window.DZVCommandText?.ignored(ctx.F().ignoredChatNicks??[],ctx.nameOf(h),ctx.users.get(String(h))?.username);
+    const ignored=ctx.chatNameIgnored(h,ctx.nameOf(h));
     const score = rank({
       minutes: (now - s.joinedAt) / 60000, msgs: ignored?0:s.msgs, speakSec: s.speakSec, camSec: s.camSec,
       nick: ctx.nameOf(h), handle: String(h),

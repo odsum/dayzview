@@ -125,7 +125,7 @@
       if (res.error) return failed(res);
       cursor = res.cursor;
       ctx.gameLevels=new Map((Array.isArray(res.players)?res.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));ctx.emit('gameLevels');
-      if (ctx.gameNotifications) for (const e of res.events) if(!e.private) notice(ctx.wire.labelOf(e.type), e.text);
+      if (ctx.gameNotifications) for (const e of res.events) if(!e.private||e.type==='home.raid.alert') notice(ctx.wire.labelOf(e.type), e.text);
     } finally { busy = false; }
   }
 

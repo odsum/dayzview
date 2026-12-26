@@ -294,13 +294,19 @@
     if(!busy&&now-lastPoll>=10000){
       lastPoll=now;busy=true;
       try{
-        const result=await ask(active?'events':'start',active?{after:cursor,online:[],levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
+        const result=await ask(active?'events':'start',active?{after:cursor,online:privateReady()?[...users.values()].map(account).filter(Boolean).slice(0,100):[],homeAlerts:privateReady(),levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
         if(dead||generation!==epoch||paused)return;
         if(result.off||result.error){const view=window.__SUI_CTX;if(view){view.gameLevels=new Map();view.emit?.('gameLevels');}active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
         cursor=result.cursor;
         const view=window.__SUI_CTX;if(view){view.gameLevels=new Map((Array.isArray(result.players)?result.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));view.emit?.('gameLevels');}
         if(!active){if(typeof result.city==='string'&&result.city.trim())cityName=result.city;active=true;tell(state());}
         // The toggle applies to scheduled news, never command replies. No PM fallback.
+        // Victim alerts are explicitly addressed private events, never a fallback for city news.
+        if(privateReady())for(const ev of (result.events??[])){
+          if(ev.type!=='home.raid.alert'||ev.room!==false||typeof ev.text!=='string')continue;
+          for(const name of (ev.to??[])){if(!handleFor(name)||outbound.size>=P.MAX_QUEUE-8)continue;
+            for(const text of P.pages(ev.text,prefix).slice(0,2))outbound.push({name,text,priority:true,news:false});}
+        }
         if(settings.publicNews){
           const list=(result.events??[]).filter(ev=>ev.room===true&&typeof ev.text==='string').map(ev=>ev.text);
           const pages=P.pages(list.join('\n'),prefix);
