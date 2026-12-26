@@ -33,8 +33,8 @@
   })) for (const word of words.split(' ')) WORDS[word] = label;
 
   const commandOf = (text) => {
-    const parsed=window.DZVCommandText.parse(text,String(ctx.F().gamePrefix||'?'));
-    return parsed&&Object.hasOwn(WORDS,parsed.command)?{command:parsed.command,arg:parsed.arg}:null;
+    const parsed=window.DZVCommandText.attempt(text,String(ctx.F().gamePrefix||'?'));
+    return parsed?{command:parsed.command,arg:parsed.arg}:null;
   };
 
   // ---- Drawing ----
@@ -87,18 +87,22 @@
     if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');if(p.rows.some(r=>/\?court\b/.test(r)))found.set('court','Check court');if(p.rows.some(r=>/\?hospital\b/.test(r)))found.set('hospital','Check recovery');const go=p.rows.join(' ').match(/\?go ([a-z0-9_-]+)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
     for (const part of p.rows.flatMap((r) => r.split(' · '))) {
       const has = (s) => part.toLowerCase().includes(s.toLowerCase());
-      const property = part.match(/\?property (buy|sell) (\d+)\b/i);
-      if(p.label==='Property'&&property){found.set('property '+property[1]+' '+property[2],(property[1]==='buy'?'Buy':'Sell')+' #'+property[2]);continue;}
-      if(p.label==='Property'&&/\?property collect\b/.test(part)){found.set('property collect','Collect rent');continue;}
-      const hint = part.match(/\?([a-z]+) ([a-z0-9_-]+)/i);
-      const item = ITEMS.find((i) => has(i.name)) ?? A?.entry(A.match(part,['item'])[0]);
-      const verb = { Shop: 'buy', Bag: item?.meta.slot ? 'equip' : 'use' }[p.label];
-      const sellAll=part.match(/\?deal greenleaf (\d+)/);
-      if(sellAll)found.set('deal greenleaf '+sellAll[1],'Sell harvest');
-      else if (/\?grow start 1\b/.test(part))found.set('grow start 1','Start plot');
-      else if (hint && Object.hasOwn(WORDS, hint[1])) found.set(`${hint[1]} ${hint[2]}`, `${hint[1]} ${hint[2]}`);
-      else if(item?.meta.growSeed&&p.label==='Bag')found.set('plant 1','Plant one seed');
-      else if (item && verb) found.set(`${verb} ${item.key}`, `${verb[0].toUpperCase()}${verb.slice(1)} ${item.name}`);
+      // Only produce actionable, complete commands. Never turn documentation
+      // placeholders or the next word of prose into command arguments.
+      const item = ITEMS.find((i) => has(i.name)) ?? A?.entry(A?.match(part,['item'])[0]);
+      const verb = { Shop: 'buy', Bag: item?.meta?.slot ? 'equip' : 'use' }[p.label];
+      let explicit=false;
+      const add=(cmd,label=cmd)=>{found.set(cmd,label);explicit=true;};
+      for(const m of part.matchAll(/\?(property (?:buy|sell)|grow (?:start|plant|abandon|harvest)|hustle (?:run|accept|complete)|gig|accept|deliver|patrol|investigate|plant|harvest) (\d+)\b/gi))add(m[1].toLowerCase()+' '+m[2],m[1]==='property buy'?'Buy #'+m[2]:m[1]==='property sell'?'Sell #'+m[2]:m[1]+' '+m[2]);
+      for(const m of part.matchAll(/\?(go|travel|buy|sell|use|equip|repair|train|apply|treat|deal|stash put|stash take) ([a-z0-9_-]+)(?: (\d+))?\b/gi))add(m[1].toLowerCase()+' '+m[2]+(m[3]?' '+m[3]:''));
+      for(const m of part.matchAll(/\?(heist (?:plan|join|go)|property collect|crew (?:leave|info)|help full)\b/gi))add(m[1].toLowerCase());
+      for(const m of part.matchAll(/\?(map|jobs|work|skills|academy|properties|ranks|career|event|challenge|election|campaign|court|hospital|bail|look|news|cases|hustle|grow)(?=$|[,.;]|\s+(?:to|for|or|again|and)\b)/gi))add(m[1].toLowerCase());
+      const invitation=part.match(/\?crew join (.+)$/i);
+      if(invitation&&invitation[1]&&!/[<>]/.test(invitation[1]))add('crew join '+invitation[1].replaceAll('"',''),'Join '+invitation[1]);
+      const target=part.match(/\?arrest (.+)$/i);
+      if(target&&target[1]&&!/[<>]/.test(target[1]))add('arrest '+target[1].replaceAll('"',''),'Arrest '+target[1]);
+      if(!explicit&&item?.meta?.growSeed&&p.label==='Bag')add('plant 1','Plant one seed');
+      else if(!explicit&&item&&verb&&(verb!=='use'||item.meta?.heal||item.meta?.substance))add(verb+' '+item.key,verb[0].toUpperCase()+verb.slice(1)+' '+item.name);
     }
     if (p.label === 'Hustle' && p.ok) for (const row of p.rows) {
       const code = row.match(/^#(\d+)\s/);
@@ -111,7 +115,9 @@
     }
     if(p.label==='Hospital')for(const line of p.rows)for(const m of line.matchAll(/\?treat ([a-z0-9_-]+)/gi))found.set('treat '+m[1],'Treat · '+m[1]);
     if(p.label==='Court'&&p.rows.some(r=>/\?bail\b/.test(r)))found.set('bail','Pay bail');
-    if(p.label==='City')for(const line of p.rows.filter(r=>r.startsWith('👥'))){
+    if(p.label==='City'&&Array.isArray(p.visual?.people)){
+      for(const n of p.visual.people.filter(n=>n.npc).slice(0,6))found.set('talk '+n.name.replaceAll('"',''),'Talk · '+n.name);
+    }else if(p.label==='City')for(const line of p.rows.filter(r=>r.startsWith('👥'))){
       for(const r of (A?.match(line,['npc'])??[]).slice(0,6)){const name=A.entry(r)?.name;if(name)found.set('talk '+name.replaceAll('"',''),'Talk · '+name);}
     }
     if(p.label==='Job'){
@@ -136,7 +142,8 @@
     const buttons = [...picks(p)].map(([cmd, text]) => {
       const b = el('button', 'note-pick', text);
       b.type = 'button';
-      b.onclick = () => (ctx.pick ?? ctx.play)?.(`${ctx.F().gamePrefix || '?'}${cmd}`);
+      if(ctx.canAct){b.dataset.cmd=cmd;b.dataset.label=text;const why=ctx.canAct(cmd);b.disabled=!!why;b.title=why||text;}
+      else b.onclick = () => (ctx.pick ?? ctx.play)?.(`${ctx.F().gamePrefix || '?'}${cmd}`);
       return b;
     });
     return buttons.length ? div('note-chips', ...buttons) : null;
@@ -156,5 +163,5 @@
   }
 
   ctx.wire = { labelOf };
-  ctx.game = { commandOf, view };
+  ctx.game = { commandOf, view, picks };
 })();

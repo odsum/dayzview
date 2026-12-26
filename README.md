@@ -486,3 +486,25 @@ icons. Live command hints use current database shortcuts. The operator relay
 key cannot edit the shared game catalogue. Upgrade the engine before loading
 this version. See engine/DATABASE_SETTINGS.md for the data model and future
 admin settings boundaries.
+
+### 0.17.24 — Player panel and command guidance
+
+- Camera tiles show a subtle, white level badge for matching players in the
+  current game's city. Non-players do not receive a level badge.
+- Hover expansion is restricted to room/member avatar targets; inbox and
+  settings shortcuts open their own sections directly. Footer/media controls
+  stay aligned, with compact icon navigation in the game panel.
+- The map-pin beside the bank toggles the travel atlas. People lists use
+  compact local rows with player level, NPC job/role and relationship stance.
+- Unavailable actions are dimmed when the authenticated snapshot supplies
+  a known restriction (for example cooldown, price, stock, location, status,
+  equipment or eligibility). The engine always validates the actual action.
+- A registry-backed command directory in the game panel makes all registered
+  actions discoverable. Typing a misspelled command using your configured
+  prefix requests a short, contextual usage hint rather than posting it as
+  normal chat. Other prefixes are not executed as this game's commands.
+  Native/lite and operator modes use the same engine guidance. Normal
+  messages and non-game private messages continue through native transport.
+
+Use with the matching engine (migration 015). Older engines may fall back to
+the profile command when a private snapshot route is unavailable.

@@ -125,7 +125,9 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       return DZVMode.playerAllowed(latest)&&latest.serverUrl===serverUrl&&matchesSeat(current)&&current.token===token&&current.enteredAt===stored.enteredAt?result:{off:true};
     }
     if (op === 'events') {
-      const result=await call(`${url}/events?after=${Number(payload.after)||0}`,{token});
+      const visible=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100);
+      const suffix=visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
+      const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}`,{token});
       return DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled']))?result:{off:true};
     }
     if (op === 'leave') return await call(`${url}/leave`, { token, body: {} });
@@ -173,9 +175,16 @@ async function playerSummary({payload={}},sender){
     entry.at=Date.now();
     entry.pending=(async()=>{
       try{
-        const res=await call(url+'/commands',{token:seat.token,body:{messageId:crypto.randomUUID(),text:'?me'}});
-        const profile=parsePlayerSummary(res.reply);
-        if(profile)entry.value={profile,updatedAt:Date.now(),stale:false};
+        let res=await call(url+'/panel-state',{token:seat.token});
+        if(res.status===404){res=await call(url+'/commands',{token:seat.token,body:{messageId:crypto.randomUUID(),text:'?me'}});}
+        const profile=res.profile??parsePlayerSummary(res.reply);
+        if(profile){
+          const jail=profile.jail;
+          if(jail?.courtPhase==='pending'){profile.court={remainingSeconds:jail.hearingSeconds};delete profile.jail;}
+          else if(jail)profile.jail={...jail,repeat:!!jail.priorOffences};
+          entry.value={profile,availability:res.availability,people:res.people,updatedAt:Date.now(),stale:false};
+        }
+        else if(res.joined===false)entry.value={error:'Join the city first'};
         else entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:res.error??'Player data unavailable'};
       }catch{entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:'Game server unreachable'};}
       finally{entry.pending=null;}
@@ -333,7 +342,7 @@ async function botRequest({op,payload={}}, sender) {
     const options=DZVMode.relaySettings(cfg);
     if(action==='command'&&!options.acceptCommands)return {error:'Room commands paused'};
     // Whitelist native event payloads: page scripts cannot request the extension-only dashboard read.
-    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:[],news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
+    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:[],levelUsers:(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100),news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
     const result=await botCall(connection,action,requestBody);
     if(action==='start'&&!result.error){
       const latest=await chrome.storage.local.get(['enabled','botEnabled','botRoom','botKey','serverUrl']);

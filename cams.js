@@ -313,7 +313,16 @@
     cam.muted.hidden = owner == null;
     updateVoteButton(cam);
     syncActions(cam);
+    syncLevel(cam);
   }
+
+  function syncLevel(cam){
+    const user=cam.owner==null?null:ctx.users.get(String(cam.owner));
+    const level=typeof user?.username==='string'&&Number(user.guest)!==1&&user.username.toLowerCase()!=='guest'?ctx.gameLevels?.get(String(user.username).toLowerCase()):null;
+    const label=Number.isSafeInteger(level)&&level>0?'LV '+level:'';
+    cam.levelBadge.hidden=!label;if(cam.levelBadge.textContent!==label)cam.levelBadge.textContent=label;
+  }
+  ctx.subscribe('gameLevels',()=>{for(const cam of cams.values())syncLevel(cam);});
 
   ctx.syncCams = (now) => {
     const ui = ctx.ui;
@@ -364,6 +373,7 @@
         video.style.setProperty('object-fit', 'cover', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');
+        const levelBadge=el('span','cam-level');levelBadge.hidden=true;
         const muted = el('span', 'cam-muted');
         muted.append(ctx.icon('volume-x'));
         muted.hidden = true;
@@ -395,9 +405,9 @@
         const bottomControls = el('div', 'cam-bottom-controls');
         bottomControls.append(label);
         const voteButton = ctx.iconButton('arrow-up', 'Upvote camera', 'ibtn glass cam-vote');
-        box.append(video, bottomControls, moderationActions, hoverControls, voteButton);
+        box.append(video, levelBadge, bottomControls, moderationActions, hoverControls, voteButton);
         ui.cams.append(box);
-        cam = { node: box, video, anchor, originalStyle, label, name, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();

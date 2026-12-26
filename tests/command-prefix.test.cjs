@@ -42,3 +42,9 @@ test('chat command guessing excludes other games without swallowing ordinary cur
   assert.deepEqual(p.ignoreNames('Bot, bot, Another\nBOT2'),['bot','another','bot2']);
   assert.equal(p.ignored(['bot'],'BOT','someone'),true);
 });
+
+test('own-prefix unknown attempts can be sent for usage but other prefixes and ordinary text stay native',()=>{
+  assert.equal(P.attempt('$gigg 33','$').wire,'?gigg 33');
+  assert.equal(B.command('$gigg 33','$',true),'?gigg 33');
+  for(const line of ['!gigg 33','$50','hello $gigg','$ hi','$$gigg'])assert.equal(P.attempt(line,'$'),null);
+});

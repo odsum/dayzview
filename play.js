@@ -15,7 +15,7 @@
     if (art && art.kind !== 'district') ctx.gameFocus = art;
     if(next || art) ctx.emit('gameScene');
   };
-  const clearScene = () => { ctx.gameDistrict = ctx.gameFocus = null; ctx.emit('gameScene'); };
+  const clearScene = () => { ctx.gameLevels=new Map();ctx.emit('gameLevels');ctx.gameDistrict = ctx.gameFocus = null; ctx.emit('gameScene'); };
   const look = async () => {
     if (!entered) return;
     const user = entered;
@@ -78,7 +78,7 @@
     const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text });
     if (res.reply) {
       updateScene(text, res.reply);
-      card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.private?['Personal result — open your game sidebar.']:res.reply.text.split('\n'), visual: res.reply.private?undefined:res.reply.visual });
+      card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.private&&!['INVALID_COMMAND','INVALID_ARGUMENT'].includes(res.reply.errorCode)&&res.reply.action!=='help.unknown'?['Personal result — open your game sidebar.']:res.reply.text.split('\n'), visual: res.reply.private?undefined:res.reply.visual });
     }
     else {
       card?.answer({ label: 'Server', ok: false, rows: [res.error ?? 'No reply'] });
@@ -120,9 +120,11 @@
         await look();
         return;
       }
-      const res = await ask('events', { username: entered, after: cursor });
+      const levelUsers=[...(ctx.users?.values?.()??[])].filter(u=>Number(u.guest)!==1&&typeof u.username==='string'&&u.username!=='guest').map(u=>u.username).slice(0,100);
+      const res = await ask('events', { username: entered, after: cursor,levelUsers });
       if (res.error) return failed(res);
       cursor = res.cursor;
+      ctx.gameLevels=new Map((Array.isArray(res.players)?res.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));ctx.emit('gameLevels');
       if (ctx.gameNotifications) for (const e of res.events) if(!e.private) notice(ctx.wire.labelOf(e.type), e.text);
     } finally { busy = false; }
   }

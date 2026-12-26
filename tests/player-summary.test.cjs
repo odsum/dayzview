@@ -2,13 +2,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const code=fs.readFileSync(require.resolve('../engine.js'),'utf8'),DZVMode=require('../mode.js');
 const base='https://engine.example',url=base+'/v1/rooms/alpha',sender={id:'ext',url:'chrome-extension://ext/sidepanel.html',frameId:0};
 const profile='👤 Alice\n⭐ Level 4 · 360/800 XP · ❤️ 93\n🤝 Rep 12 · 🚨 clean\n💼 Courier · 🏴 no crew\n💵 Wallet 200 · 🏦 Bank 1234';
-function setup(){
+function setup({legacy=false}={}){
   let now=10000,fail=false,gate=null;
   const local={enabled:true,botEnabled:false,serverUrl:base},session={'tab:7':{room:'alpha',url,username:'alice',token:'private-token',enteredAt:100}};
   const requests=[],storage=obj=>({get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,obj[k]])),set:async vals=>Object.assign(obj,vals),remove:async key=>delete obj[key]});
   const chrome={storage:{local:storage(local),session:storage(session)},runtime:{id:'ext',getURL:f=>'chrome-extension://ext/'+f},
     tabs:{get:async()=>({id:7,url:'https://stumblechat.com/room/alpha'}),onRemoved:{addListener(){}},onUpdated:{addListener(){}}}};
-  const fetch=async(u,o)=>{requests.push({u,o});if(gate)await gate;if(fail)throw new Error('offline');return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
+  const fetch=async(u,o)=>{requests.push({u,o});if(gate)await gate;if(fail)throw new Error('offline');if(legacy&&u.endsWith('/panel-state'))return{ok:false,status:404,json:async()=>({error:'not found'})};return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
   class Clock extends Date{static now(){return now;}}
   const ctx=vm.createContext({chrome,DZVMode,fetch,AbortSignal,Date:Clock,console,crypto});
   vm.runInContext(code,ctx);
@@ -19,8 +19,8 @@ test('player stats use the active stored player token, only expose dashboard fie
   const h=setup(),r=await call(h);
   assert.deepEqual(JSON.parse(JSON.stringify(r.profile)),{level:4,experience:360,nextLevelAt:800,bank:1234,wallet:200,name:"Alice",health:93,reputation:12,wanted:0,job:"Courier",crew:"no crew"});
   assert.ok(!JSON.stringify(r).includes('private-token'));assert.ok(!JSON.stringify(r).includes('Wallet'));
-  assert.equal(h.requests[0].u,url+'/commands');assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
-  assert.equal(JSON.parse(h.requests[0].o.body).text,'?me');
+  assert.equal(h.requests[0].u,url+'/panel-state');assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
+  assert.equal(h.requests[0].o.method,'GET');assert.equal(h.requests[0].o.body,undefined);
   assert.equal(h.requests.length,1);await call(h);assert.equal(h.requests.length,1);
   h.advance(10000);h.fail();const stale=await call(h);assert.equal(stale.stale,true);assert.equal(stale.profile.bank,1234);
   assert.equal(h.requests.length,2);
@@ -63,4 +63,12 @@ test('live catalogue only uses the matching panel seat and discards a switched p
   await new Promise(setImmediate);
   h.session['tab:7']={...h.session['tab:7'],username:'bob',token:'other-token',enteredAt:200};
   release();assert.equal((await pending).off,true);
+});
+
+test('old server fallback only attempts a profile command after a 404',async()=>{
+  const h=setup({legacy:true});const r=await call(h);
+  assert.equal(r.profile.bank,1234);
+  assert.equal(h.requests[0].u,url+'/panel-state');
+  assert.equal(h.requests[1].u,url+'/commands');
+  assert.equal(JSON.parse(h.requests[1].o.body).text,'?me');
 });

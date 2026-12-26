@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   if (window.DZV_LITE) return;
-  const {parse:parsePrefixed,valid:validPrefix,display:displayText,template}=window.DZVCommandText;
+  const {attempt:parsePrefixed,valid:validPrefix,display:displayText,template}=window.DZVCommandText;
   const read = (store,key) => {try{return window[store]?.getItem(key)??null;}catch{return null;}};
   const write = (key,value) => {try{if(value)window.sessionStorage.setItem(key,value);else window.sessionStorage.removeItem(key);}catch{}};
   const account = value => {const n=String(value??'').trim().toLowerCase();return /^[a-z0-9_.-]{2,32}$/.test(n)&&n!=='guest'?n:null;};
@@ -203,7 +203,7 @@
     repliesSeen++;
     if(res.error||res.off){entered=null;retryAt=0;status=res.error??'Game server is not configured.';}
     const verb=text.slice(1).split(/\s/)[0];
-    toast(res.reply?.private?'Personal result — open your game sidebar.':res.reply?.text??res.error??status,{visual:res.reply?.private?undefined:res.reply?.visual,command:verb,label:['go','travel','map','look'].includes(verb)?'City':undefined});
+    toast(res.reply?.private&&!['INVALID_COMMAND','INVALID_ARGUMENT'].includes(res.reply.errorCode)&&res.reply.action!=='help.unknown'?'Personal result — open your game sidebar.':res.reply?.text??res.error??status,{visual:res.reply?.private?undefined:res.reply?.visual,command:verb,label:['go','travel','map','look'].includes(verb)?'City':undefined});
   }
 
   function parseCommand(value){

@@ -569,4 +569,20 @@ window.__SUI_THEME += `
 .side[data-section="settings"] .game-scene{display:none!important}
 @media(max-height:660px){.game-deck-action{min-height:26px;flex-direction:row;gap:2px}.game-deck-action .icon{width:12px;height:12px}}
 
+
+/* Compact rail controls and one shared footer across all room sections. */
+.rail-section-button{width:35px;height:35px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:#ffffff0d;color:#cbd5e1}
+.rail-section-button .icon{width:18px;height:18px}
+.rail-section-button:hover,.rail-section-button[aria-pressed="true"]{background:#ffffff1c;color:#fff}
+.side:not(.expanded) .room-heading-rail{gap:5px}
+.side .media{margin-top:auto;flex:none}
+.side.expanded .media,.side.expanded[data-section="private"] .media,.side.expanded .media-self{display:flex;flex-direction:row;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-start}
+.side.expanded .media-btn,.side.expanded[data-section="private"] .media .media-btn{width:34px;height:34px;flex:none}
+.side.expanded .media-btn .lbl{display:none}
+.side.expanded .member{height:32px;gap:6px}
+.side.expanded .member-avatar{width:28px;height:28px}
+.side.expanded .member-name{padding:2px 6px;font-size:11px}
+.cam-level{position:absolute;top:7px;right:8px;z-index:3;padding:2px 7px;border-radius:4px;border:1px solid #ffffff50;background:#1118;color:#ffffffc9;font-size:11px;font-weight:800;letter-spacing:.045em;text-shadow:0 1px 4px #000;pointer-events:none}
+.cam-level[hidden]{display:none!important}
+.side.expanded .rail-section-button{display:none}
 `;

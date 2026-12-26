@@ -41,6 +41,7 @@
   const handleFor=name=>{for(const [h,u] of users)if(h!==self&&account(u)===name)return h;return null;};
   function reset(){
     epoch++;active=false;outbound.clear();inbox.length=0;lastPoll=-Infinity;
+    const view=window.__SUI_CTX;if(view){view.gameLevels=new Map();view.emit?.('gameLevels');}
   }
   const clear=()=>{reset();chat?.reset();users.clear();activity.clear();activitySince=Date.now();commandCount=ignoredCount=0;self=null;recent.clear();naming.clear();frameIds.clear();};
   function onMessage(e){
@@ -131,7 +132,7 @@
     if(h===self||!users.has(h))return;
     const name=account(users.get(h));if(!name||name===account(users.get(self)))return;
     if(privateMsg&&ignored(h))return;
-    const text=P.command(privateMsg?W.displayText(packet.text):m.text,prefix);if(!text)return;
+    const text=P.command(privateMsg?W.displayText(packet.text):m.text,prefix,true);if(!text)return;
     const now=Date.now(),prior=recent.get(name),lower=text.toLowerCase();
     commandTimes=commandTimes.filter(t=>now-t<60000);
     const platformId=W.field(m,['messageId','message_id','msgId']),frameId=typeof platformId==='string'||typeof platformId==='number'?name+':'+String(platformId).slice(0,80):null;
@@ -293,10 +294,11 @@
     if(!busy&&now-lastPoll>=10000){
       lastPoll=now;busy=true;
       try{
-        const result=await ask(active?'events':'start',active?{after:cursor,online:[],news:settings.publicNews}:{operator:account(users.get(self))});
+        const result=await ask(active?'events':'start',active?{after:cursor,online:[],levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
         if(dead||generation!==epoch||paused)return;
-        if(result.off||result.error){active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
+        if(result.off||result.error){const view=window.__SUI_CTX;if(view){view.gameLevels=new Map();view.emit?.('gameLevels');}active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
         cursor=result.cursor;
+        const view=window.__SUI_CTX;if(view){view.gameLevels=new Map((Array.isArray(result.players)?result.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));view.emit?.('gameLevels');}
         if(!active){if(typeof result.city==='string'&&result.city.trim())cityName=result.city;active=true;tell(state());}
         // The toggle applies to scheduled news, never command replies. No PM fallback.
         if(settings.publicNews){

@@ -78,7 +78,7 @@ test('ordinary text and unknown prefixes are sent directly, PMs stay native, and
   const h=harness({artError:true});
   assert.equal(h.window.WebSocket,h.Socket);assert.equal(h.Socket.prototype.send,h.oldSend);assert.equal(h.socket.send,h.boundSend);
   assert.equal(h.submit('Hello room').prevented,true);
-  assert.equal(h.submit('!not-a-game-command').prevented,true);
+  assert.equal(h.submit('?not-a-game-command').prevented,true);
   assert.equal(h.submit('!help',{field:h.privateInput}).prevented,undefined);
   assert.equal(h.submit('!help',{field:h.search}).prevented,undefined);
   assert.equal(h.submit('!help',{extra:{shiftKey:true}}).prevented,undefined);
@@ -157,7 +157,7 @@ test('authoritative player mode and prefix control interception; disabled or ope
 test('regression: broken original public send is replaced by exactly one real room frame for keyboard, submit and click',async()=>{
   const h=harness({nativePublicBroken:true});
   assert.equal(h.sent.length,0);
-  const messages=['hello everyone','?help','!notacommand','ordinary text'];
+  const messages=['hello everyone','?help','?notacommand','ordinary text'];
   for(const [i,text] of messages.entries()){
     const e=h.submit(text,{type:['keydown','submit','click','keydown'][i]});
     assert.equal(e.prevented,true);assert.equal(h.input.value,'');
@@ -215,4 +215,10 @@ test('closure-private native identity is learned from the first joined frame wit
   assert.equal(h.window.DZV_LITE.snapshot().chatEchoed,1);
   h.window.DZV_LITE.destroy();
   assert.equal(h.window.WebSocket,h.Socket);assert.equal(h.Socket.prototype.send,h.oldSend);
+});
+
+test('own-prefix typo goes to the engine for usage without public chat leakage',async()=>{
+  const h=harness();h.submit('!gigg 33');await h.settle();
+  assert.ok(h.requests.some(r=>r.op==='command'&&r.payload.text==='?gigg 33'));
+  assert.equal(h.sent.length,0);
 });

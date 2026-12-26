@@ -14,7 +14,7 @@ class Node{
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 test('side panel reads server district, renders live market art and preserves district after item purchase',async()=>{
   const head=new Node('header','hud'),where=new Node('h1','where'),city=new Node('span','city'),status=new Node('p','status'),security=new Node('div','security'),map=new Node('div','map');
-  security.append(new Node('b'));const playerSummary=new Node('div','player-summary');head.append(where,city,status,security,playerSummary,map);
+  security.append(new Node('b'));const playerSummary=new Node('div','player-summary');const atlas=new Node('div','travel-atlas');atlas.hidden=true;atlas.append(map);head.append(where,city,status,security,playerSummary,atlas);
   const focus=new Node('div','focus'),focusArt=new Node('div','focus-art'),focusName=new Node('b','focus-name');focus.append(focusArt,focusName);
   const main=new Node('main'),nav=new Node('nav'),reply=new Node('div','reply'),body=new Node('body');body.append(head,focus,main,nav,reply);
   const descendants=n=>[n,...(n.children??[]).filter(x=>typeof x==='object').flatMap(descendants)];
@@ -49,6 +49,10 @@ test('side panel reads server district, renders live market art and preserves di
   assert.equal(status.hidden,true);assert.equal(playerSummary.hidden,false);
   assert.match(playerSummary.text,/Level4Experience360\/800Bank\$1,234/);
   assert.doesNotMatch(playerSummary.text,/wallet|health|job|crew/i);
+  const toggle=descendants(playerSummary).find(n=>n.className==='travel-toggle');
+  assert.equal(atlas.hidden,true);toggle.onclick();assert.equal(atlas.hidden,false);toggle.onclick();assert.equal(atlas.hidden,true);
+  assert.ok(nav.children.every(n=>n.attrs['aria-label']&&n.children.every(x=>x.tag==='svg')));
+
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Jobs')});
   assert.match(main.text,/Live DJ/);assert.match(main.text,/\$999/);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});

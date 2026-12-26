@@ -20,6 +20,17 @@
     if(!verb||!words.has(verb)||raw.length>=200)return null;
     return {command:verb,arg:m[2]??'',wire:WIRE+verb+(m[2]?' '+m[2]:'')};
   };
+  // Unknown, explicitly prefixed command attempts reach the engine for usage.
+  // Keep loose question marks, money, and other prefixes on the chat path.
+  const attempt=(value,prefix)=>{
+    const known=parse(value,prefix);if(known)return known;
+    if(typeof value!=='string'||!valid(prefix))return null;
+    const text=value.trim();
+    if(!text.startsWith(prefix))return null;
+    const body=text.slice(prefix.length),m=/^([a-z][a-z0-9_-]{0,29})(?:\s+([\s\S]*))?$/i.exec(body);
+    if(!m||body.length>=200)return null;
+    return {command:m[1].toLowerCase(),arg:m[2]??'',wire:WIRE+m[1].toLowerCase()+(m[2]?' '+m[2]:''),unknown:true};
+  };
   // Avoid counting other text games, even when their verb is unfamiliar.
   // Require punctuation immediately followed by a verb; currency, links,
   // normal punctuation followed by whitespace, and mentions are not commands.
@@ -30,7 +41,7 @@
   };
   const ignoreNames=value=>[...new Set((Array.isArray(value)?value:String(value??'').split(/[,\n]/)).map(x=>String(x).trim().toLowerCase()).filter(Boolean))].slice(0,100);
   const ignored=(list,...names)=>names.some(n=>n!=null&&list.includes(String(n).trim().toLowerCase()));
-  const api={WIRE,words,valid,display,template,parse,commandLike,ignoreNames,ignored};
+  const api={WIRE,words,valid,display,template,parse,attempt,commandLike,ignoreNames,ignored};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(typeof window!=='undefined')window.DZVCommandText=api;
 })();

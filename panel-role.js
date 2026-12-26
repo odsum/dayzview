@@ -13,7 +13,7 @@
   });
   const {botEnabled}=await chrome.storage.local.get('botEnabled');
   if(route(botEnabled===true))return;
-  const files=panel==='operator'?['command-prefix.js','operator.js']:['command-prefix.js','cardstub.js','icons.js','data.js','visuals.js','game.js','sidepanel.js'];
+  const files=panel==='operator'?['command-prefix.js','operator.js']:['command-prefix.js','cardstub.js','icons.js','data.js','visuals.js','game.js','availability.js','sidepanel.js'];
   for(const file of files){
     if(navigating)return;
     await new Promise((resolve,reject)=>{

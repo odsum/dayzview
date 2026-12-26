@@ -1,5 +1,5 @@
 // sidebar.js — the left panel: room heading, YouTube section, member list and game settings.
-// Collapsed it is a slim rail (room image, ranked avatars); hovering or focusing it opens the full panel.
+// Collapsed rail opens only on room image/member hover or explicit navigation.
 // The member list is built once and updated in place; the CSS decides how much of it is visible.
 (() => {
   'use strict';
@@ -195,7 +195,11 @@
     let inboxUI;
     const isInboxVisible=()=>currentSection==='private'&&side.classList.contains('expanded');
     inboxUI=ctx.buildPrivateInbox({reveal:()=>{selectSection('private');open();},isVisible:isInboxVisible,minimize:()=>collapseNow()});
-    headingRail.append(inboxUI.inbox);
+    const railSettings=ctx.iconButton('sliders','Open settings','rail-section-button');
+    railSettings.onclick=()=>{if(side.classList.contains('expanded')&&currentSection==='settings')collapseNow();else{selectSection('settings');open();}};
+    const railRoom=ctx.iconButton('users','Open room members','rail-section-button');
+    railRoom.onclick=()=>{if(side.classList.contains('expanded')&&currentSection==='room')collapseNow();else{selectSection('room');open();}};
+    headingRail.append(inboxUI.inbox,railSettings,railRoom);
     const privateWrap=inboxUI.wrap;
 
     // ---- Sidebar section accordion ----
@@ -209,20 +213,6 @@
       sectionNav.append(button);
     }
 
-    // Preserve quick game actions from the former collapsed Settings rail.
-    const nssRail = el('div', 'nss-rail');
-    const railNotification=ctx.iconButton('bell','Game notifications','nss-rail-button');
-    railNotification.onclick=toggleNotifications;
-    syncNotificationButton(railNotification);
-    ctx.subscribe('gameNotifications',()=>syncNotificationButton(railNotification));
-    const gameAction = (icon, label, command) => {
-      const button = ctx.iconButton(icon, label, 'nss-rail-button');
-      button.onclick = () => ctx.play?.(`${String(filters().gamePrefix || '?')}${command}`);
-      return button;
-    };
-    nssRail.hidden=!!window.DZV_HOST_VIEW;
-    nssRail.append(railNotification,gameAction('zap','Hustles','hustle'),gameAction('briefcase','Work a shift','work'),gameAction('star','City rankings','ranks'),gameAction('user','My profile','me'));
-
     const sections = { room: membersWrap, settings, private: privateWrap };
     const selectSection = (name) => {
       currentSection=name;side.dataset.section=name;
@@ -234,7 +224,7 @@
         sectionButtons.get(key).classList.toggle('active', active);
         sectionButtons.get(key).setAttribute('aria-expanded', active ? 'true' : 'false');
       }
-      nssRail.classList.toggle('nss-active', !window.DZV_HOST_VIEW && name === 'settings');
+      railSettings.setAttribute('aria-pressed',String(name==='settings'));railRoom.setAttribute('aria-pressed',String(name==='room'));
       inboxUI.refreshVisibility();
     };
     sectionButtons.forEach((button, name) => button.addEventListener('click', () => selectSection(name)));
@@ -280,7 +270,7 @@
     ctx.subscribe('gameScene',renderGameScene);
     ctx.subscribe('artBase',renderGameScene);
     renderGameScene();
-    side.append(heading, inboxUI.rail, gameScene, yt.rail, yt.section, nssRail, sectionNav, membersWrap, settings, privateWrap);
+    side.append(heading, inboxUI.rail, gameScene, yt.rail, yt.section, sectionNav, membersWrap, settings, privateWrap);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
@@ -299,16 +289,13 @@
         members.scrollTop = 0;
       }, COLLAPSE_DELAY_MS);
     };
-    // Keep direct inbox/shortcut clicks stable on the narrow rail. Opening
-    // on hover elsewhere retains the existing side panel interaction.
-    const railAction=target=>!!target?.closest?.('.inbox-button,.pm-shortcut,.pm-overflow');
-    side.addEventListener('pointerenter', e=>{
-      const target=side.getRootNode().elementFromPoint?.(e.clientX,e.clientY);
-      if(!collapsedByUser&&(side.classList.contains('expanded')||!railAction(target)))open();
-    });
-    side.addEventListener('pointermove',e=>{if(!collapsedByUser&&!side.classList.contains('expanded')&&!railAction(e.target))open();});
+    // Only avatar/member surfaces expand on hover. Inbox, settings, YouTube,
+    // game/media controls and empty space do not move underneath a click.
+    const roomTrigger=target=>!!target?.closest?.('.room-avatar,.member-avatar,.members-more');
+    const hoverOpen=target=>{if(!collapsedByUser&&!side.classList.contains('expanded')&&roomTrigger(target)){selectSection('room');open();}};
+    side.addEventListener('pointerover',e=>hoverOpen(e.target));
+    side.addEventListener('pointerenter',()=>ctx.clear(leaveTimer));
     side.addEventListener('pointerleave',()=>{collapsedByUser=false;close();});
-    side.addEventListener('focusin', e=>{if(!collapsedByUser&&(side.classList.contains('expanded')||!railAction(e.target)))open();});
     side.addEventListener('focusout', (e) => { if (!side.contains(e.relatedTarget)) close(); });
     side.addEventListener('pointerdown', () => { pressing = true; });
     ctx.listen(window, 'pointerup', () => { if (pressing) { pressing = false; if (!side.matches(':hover')) close(); } }, true);

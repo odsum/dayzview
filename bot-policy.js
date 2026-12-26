@@ -5,8 +5,8 @@
   const encoder = new TextEncoder(), bytes = s => encoder.encode(s).length;
   const commands=typeof module!=='undefined'&&module.exports?require('./command-prefix.js'):window.DZVCommandText;
   const {words,valid:validPrefix,display,template}=commands;
-  function command(text, prefix) {
-    return commands.parse(text,prefix,{relay:true})?.wire??null;
+  function command(text, prefix, allowUnknown=false) {
+    return (allowUnknown?commands.attempt(text,prefix):commands.parse(text,prefix,{relay:true}))?.wire??null;
   }
   const clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
   // Preserve list rows: at most three entries per message, fewer if UTF-8 limits require it.

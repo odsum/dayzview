@@ -1,0 +1,42 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {reason}=require('../availability.js');
+const now=50000,commands=[
+  {name:'bank.withdraw',aliases:['bank withdraw','withdraw'],allowedStates:['active'],parameters:{amount:{type:'integer'}}},
+  {name:'shop.buy',aliases:['buy'],allowedStates:['active'],parameters:{item:{type:'string'},quantity:{type:'integer',optional:true}}},
+  {name:'city.travel',aliases:['travel','go'],allowedStates:['active'],parameters:{district:{type:'string'}}},
+  {name:'heist.plan',aliases:['heist plan'],allowedStates:['active'],parameters:{}},
+  {name:'heist.join',aliases:['heist join'],allowedStates:['active'],parameters:{}},
+  {name:'job.work',aliases:['work'],allowedStates:['active'],parameters:{}},
+  {name:'estate.buy',aliases:['property buy'],allowedStates:['active'],parameters:{property_id:{type:'integer'}}},
+];
+const items=[{key:'coffee',name:'Double Espresso 2',shortcut:12,meta:{heal:10}},{key:'coat',name:'Coat',shortcut:13,meta:{slot:'armour',level:4}}];
+function state(overrides={},profile={},extra={}){
+  return {now,commands,items,district:'downtown',districts:[{slug:'downtown',name:'Downtown',shortcut:1}],
+    properties:[{id:1,price:500,level:1,active:true}],
+    summary:{updatedAt:now-1000,profile:{status:'active',level:2,wallet:50,bank:100,health:80,crew:null,...profile},
+      availability:{district:'downtown',goods:[{key:'coffee',stock:4,price:20},{key:'coat',stock:1,price:60}],inventory:[],atBank:true,heistLeader:null,heistJoined:false,jobKey:'courier',career:'hourly',cooldowns:{},rules:{maxActiveMissions:1},...overrides}},...extra};
+}
+test('checks real item price, stock, level, quantity and quoted names',()=>{
+  const s=state();
+  assert.equal(reason('buy 12',s),'');
+  assert.equal(reason('buy "Double Espresso 2" 3',s),'Insufficient wallet funds');
+  assert.equal(reason('buy coffee 5',s),'Out of stock');
+  assert.equal(reason('buy coat',s),'Requires level 4');
+  assert.equal(reason('buy "Double Espresso 2"',s),'');
+  assert.equal(reason('buy coffee',state({goods:[]})),'Not sold here');
+});
+test('aliases, cooldowns, jail, heist state and property funds',()=>{
+  assert.equal(reason('bank withdraw 101',state()),'Insufficient funds');
+  assert.equal(reason('go "1"',state()),'Already here');
+  assert.equal(reason('work',state({cooldowns:{'job.work':20}})),'Cooldown active');
+  assert.equal(reason('work',state({}, {status:'jailed'})),'In jail');
+  assert.equal(reason('work',state({}, {status:'hospitalized'})),'Recovering in hospital');
+  assert.equal(reason('heist plan',state()),'');
+  assert.equal(reason('heist plan',state({heistLeader:false})),'Heist already planned');
+  assert.equal(reason('heist join',state()),'No heist planned');
+  assert.equal(reason('property buy 1',state()),'Insufficient bank funds');
+});
+test('unavailable or stale metadata does not make up an action restriction',()=>{
+  assert.equal(reason('work',{}),'');
+  const s=state();s.summary.stale=true;assert.equal(reason('buy coat',s),'');
+});

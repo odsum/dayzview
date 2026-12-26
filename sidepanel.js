@@ -21,14 +21,14 @@ let district = null, locationState = null, stock = null, missions = [], nearbyGi
 let tabId = null, seat = null, seatKey = '', looked = '', shown = 0, events = [], cursor = 0;
 let activeTab = 'Streets', refreshing = false, rerun = false;
 const inflight=new Set();
-let playerSummary=null,lastReply=null,portfolio=null;
+let playerSummary=null,lastReply=null,portfolio=null,commandDirectory=[],travelOpen=false,peopleFilter='all';
 const display=s=>window.DZVCommandText.display(s,configuredPrefix);
 const dollar = n => '$' + Number(n).toLocaleString('en-US');
 const item = key => ITEMS.find(x => x.key === key);
 const districtCode=key=>DISTRICTS.find(x=>x.slug===key)?.shortcut??key;
 const districtName = key => DISTRICTS.find(x => x.slug === key)?.name ?? key;
 const icon = name => ctx.icon(name);
-const act = (label, cmd) => { const b = el('button', '', label); b.type = 'button'; b.dataset.cmd = cmd; b.disabled = !seat; return b; };
+const act = (label, cmd) => { const b = el('button', '', label); b.type = 'button'; b.dataset.cmd = cmd; b.dataset.label=label; b.disabled = !seat; return b; };
 const row = (...buttons) => el('div', 'acts', ...buttons);
 const section = (title, ...cards) => [el('h2','',title), el('div','grid',...cards)];
 const text = s => el('p','',s);
@@ -119,6 +119,45 @@ function characterDashboard(){
     el('div','character-grid',metric('Wallet',p?.wallet==null?'—':dollar(p.wallet)),metric('Bank',p?dollar(p.bank):'—'),metric('Health',p?.health),metric('Reputation',p?.reputation),metric('Wanted',p?.wanted==null?'—':p.wanted?'⭐'.repeat(p.wanted):'Clean'),metric('Experience',p?p.experience+'/'+p.nextLevelAt:'—')),
     el('div','character-career',metric('Career',p?.job??'No job'),metric('Crew',p?.crew??'No crew')));
 }
+function peoplePanel(){
+  const people=peopleHere().filter(n=>peopleFilter==='all'||(peopleFilter==='players'?!n.npc:peopleFilter==='npcs'?n.npc:n.relationship===peopleFilter));
+  const count=peopleHere().length;
+  const filter=el('select','people-filter');filter.setAttribute('aria-label','Filter people');
+  for(const [v,label] of [['all','Everyone'],['players','Players'],['npcs','NPCs'],['friend','Friends'],['enemy','Enemies']]){const o=el('option','',label);o.value=v;filter.append(o);}
+  filter.value=peopleFilter;filter.onchange=()=>{peopleFilter=filter.value;show('People');};
+  const entries=people.map(n=>{
+    const name=n.name.replaceAll('"',''),status=n.npc?(n.relationship??'neutral'):'player';
+    const buttons=n.npc?[act('Talk','talk '+name)]:[];
+    if(playerSummary?.availability?.officer)buttons.push(act('Search','search '+name),act('Arrest','arrest '+name));else buttons.push(act('Fight','fight '+name),act('Mug','mug '+name));
+    const art=n.npc?(A.ref('npc',n.artKey)??A.find('npc',n.name)):null;
+    const entry=el('article','person-row',el('div','person-avatar',image(art,icon('user'))),el('div','person-info',el('b','',n.name),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null),row(...buttons));
+    return entry;
+  });
+  return [el('div','people-heading',el('div','',el('h2','','People in '+districtName(district)),el('small','',count+' nearby')),filter,act('Refresh','look')),el('div','people-list',...entries),...(!entries.length?[text('No matching people in this district.')]:[])];
+}
+function commandPanel(){
+  if(!commandDirectory.length)return row(act('Full command list','help full'));
+  const select=el('select','command-select');select.setAttribute('aria-label','Game command');
+  const fields=el('div','command-fields'),go=el('button','','Run');go.type='button';
+  const form=el('div','command-console',select,fields,go);
+  for(const c of commandDirectory){const opt=el('option','',c.aliases[0]+' — '+c.description);opt.value=c.name;select.append(opt);}
+  select.value=(commandDirectory.find(c=>c.name==='help.get')??commandDirectory[0]).name;
+  function render(){
+    const c=commandDirectory.find(x=>x.name===select.value);if(!c)return;
+    const inputs=Object.entries(c.parameters).map(([key,rule])=>{
+      const input=el('input');input.type=rule.type==='integer'?'number':'text';input.min='1';input.max='1000000000';input.maxLength=60;input.placeholder=key+(rule.optional?' (optional)':'');input.setAttribute('aria-label',key);
+      return {input,key,rule};
+    });
+    const update=()=>{
+      const parts=[];let invalid=false;
+      for(const {input,rule} of inputs){const v=String(input.value??'').trim();if(!v){if(!rule.optional)invalid=true;continue;}if(rule.type==='integer'&&!/^[1-9]\d*$/.test(v))invalid=true;if(v.includes('"'))invalid=true;if(c.name==='player.join'&&!/^[A-Za-z][A-Za-z0-9 _-]{1,19}$/.test(v))invalid=true;parts.push(rule.type==='integer'||c.name==='player.join'?v:'"'+v+'"');}
+      go.dataset.cmd=c.aliases[0]+(parts.length?' '+parts.join(' '):'');go.dataset.invalid=String(invalid);lock();
+    };
+    fields.replaceChildren(...inputs.map(({input,key})=>el('label','',el('small','',key),input)));
+    for(const {input} of inputs)input.oninput=update;update();
+  }
+  select.onchange=render;render();return form;
+}
 const TABS = {
   Streets:['city',()=>[el('h2','','On the block'),row(act('Look around','look'),act('City map','map'),act('City news','news'),act('Find gigs','hustle')),
     ...(district?local('Places',BUSINESSES.filter(b=>b.district===district).map(businessCard)):whereAreYou()),
@@ -126,12 +165,9 @@ const TABS = {
   Jobs:['briefcase',jobs],
   Power:['star',()=>[el('h2','','City power'),text('Earn XP in any career. The top player is City Boss; each skill has its own champion.'),row(act('City rankings','ranks'),act('My career','career'),act('Skills','skills')),el('h2','','City opportunities'),text('A rotating community activity every 30 minutes. Completing one earns fixed XP and career skill progress.'),row(act('View event','event'),act('Participate','challenge')),el('h2','','Civic leadership'),text('Work as a City Councillor from level 2 to build Civic Leadership.'),row(act('Apply for council','apply politician'),act('Work shift','work')),el('h2','','Elections'),text('Run for mayor as a councillor. Level 2 players can cast one ballot per weekly round.'),row(act('Election board','election'),act('Run for mayor','campaign'))]],
   Market:['bag',market],
-  Estate:['city',estate],
-  People:['users',()=>!district?whereAreYou():[row(act('Look around','look')),...local('People in '+districtName(district),peopleHere().map(n=>card({
-    gem:n.level?'L'+n.level:'Player',level:n.level,art:A.ref('npc',n.artKey)??A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
-    actions:[...(n.role?[act('Talk','talk '+n.name.replaceAll('"',''))]:[]),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
-  }))) ]],
-  You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Court & bail','court'),act('Hospital','hospital'),act('Academy','academy'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
+  Estate:['home',estate],
+  People:['users',()=>!district?whereAreYou():peoplePanel()],
+  You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Court & bail','court'),act('Hospital','hospital'),act('Academy','academy'),act('Help','help'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),el('h2','','All commands'),commandPanel(),
     el('h2','','Street business'),row(act('Prices','prices'),act('Stash','stash'),act('Skills','skills'),act('Grow plots','grow')),el('h2','','First Vale Bank'),row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]],
   Wire:['bell',()=>[el('div','paper',el('h2','','The Society Wire'),Object.assign(el('p'),{id:'summary'}),el('div','law',el('h2','','Police blotter'),Object.assign(el('ul'),{id:'police'})),el('h2','','Around the city'),Object.assign(el('ul'),{id:'news'}))]]
 };
@@ -145,7 +181,7 @@ function show(name,clear=false) {
   lock();
 }
 for (const [name,[ic]] of Object.entries(TABS)) {
-  const b=el('button','',icon(ic),name);b.type='button';b.dataset.tab=name;document.querySelector('nav').append(b);
+  const b=el('button','',icon(ic));b.type='button';b.dataset.tab=name;b.title=name;b.setAttribute('aria-label',name);document.querySelector('nav').append(b);
 }
 function hud(){
   $('where').textContent=locationState?.name ?? 'Unknown turf';
@@ -166,14 +202,15 @@ function renderPlayerSummary(){
   panel.hidden=!profile;
   $('hud').classList.toggle('has-player',!!profile);
   status.hidden=!!profile;
-  if(!profile){panel.replaceChildren();return;}
+  if(!profile){panel.replaceChildren();travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;return;}
   const metric=(label,value,cls='')=>el('div','player-metric '+cls,el('small','',label),el('b','',value));
   const xp=el('div','xp-meter');xp.setAttribute('role','progressbar');xp.setAttribute('aria-label','Experience');
   xp.setAttribute('aria-valuemin','0');xp.setAttribute('aria-valuemax',String(profile.nextLevelAt));xp.setAttribute('aria-valuenow',String(Math.min(profile.experience,profile.nextLevelAt)));
   const fill=el('span');fill.style.width=Math.min(100,Math.max(0,profile.experience/profile.nextLevelAt*100))+'%';xp.append(fill);
   const experience=metric('Experience',profile.experience.toLocaleString('en-US')+'/'+profile.nextLevelAt.toLocaleString('en-US'),'xp');
   experience.append(xp);
-  panel.replaceChildren(metric('Level',String(profile.level)),experience,metric('Bank',dollar(profile.bank),'bank'));
+  const travel=el('button','travel-toggle',icon('map-pin'));travel.type='button';travel.title='Travel map';travel.setAttribute('aria-label','Toggle travel map');travel.setAttribute('aria-expanded',String(travelOpen));travel.onclick=()=>{travelOpen=!travelOpen;const atlas=$('travel-atlas');if(atlas)atlas.hidden=!travelOpen;travel.setAttribute('aria-expanded',String(travelOpen));};
+  panel.replaceChildren(metric('Level',String(profile.level)),experience,metric('Bank',dollar(profile.bank),'bank'),travel);
   const elapsed=playerSummary.stale?0:Math.max(0,Math.floor((Date.now()-playerSummary.updatedAt)/1000));
   if(profile.hospital){const left=Math.max(0,profile.hospital.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','🏥 '+(left?left+'s recovery':'Discharge pending')),act('Treatment','hospital')));}
   if(profile.court){const left=Math.max(0,profile.court.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','⚖ Court · '+(left?left+'s':'Verdict pending')),act('Case','court')));}
@@ -190,7 +227,12 @@ function setDistrict(next){
   if (next?.slug===district && next?.name===locationState?.name) return;
   district=next?.slug??null;locationState=next;stock=null;present=null;missions=[];nearbyGigs=[];boardLoaded=false;focus(null);hud();show(activeTab);
 }
-const lock=()=>{for(const b of document.querySelectorAll('[data-cmd]'))b.disabled=!seat || inflight.has('?'+b.dataset.cmd) || b.dataset.stockEmpty==='true'||b.dataset.here==='true';};
+const actionReason=cmd=>window.DZVAvailability?.reason(cmd,{summary:playerSummary,district,districts:DISTRICTS,items:ITEMS,jobs:JOBS,properties:PROPERTIES,portfolio,stock,missions,commands:commandDirectory})??'';
+ctx.canAct=actionReason;
+const lock=()=>{for(const b of document.querySelectorAll('[data-cmd]')){
+  const why=!seat?'Connect to the game':inflight.has('?'+b.dataset.cmd)?'Request in progress':b.dataset.stockEmpty==='true'?'Out of stock':b.dataset.here==='true'?'Already here':b.dataset.invalid==='true'?'Enter required arguments':actionReason(b.dataset.cmd);
+  b.disabled=!!why;b.title=why||b.dataset.label||display('?'+b.dataset.cmd);b.setAttribute('aria-disabled',String(!!why));
+}};
 const verbOf=x=>String(x.text??'').slice(1).split(/\s/)[0].toLowerCase();
 const rowsOf=x=>String(x.reply??'No reply').split('\n');
 function parseGoods(x){
@@ -211,12 +253,13 @@ function say(x){
     el('div','note-body',...v.nodes));
   note.dataset.tone=v.tone; $('reply').replaceChildren(note);
   if(x.ok && v.art?.kind!=='district')focus(v.art);
+  lock();
 }
 function applyLog(x, display, latest){
   const command=verbOf(x), rows=rowsOf(x);
   if(x.ok) {
     const next=A.districtFrom({command,rows,ok:true,visual:x.visual}); if(next){const changed=next.slug!==district;setDistrict(next);if(latest&&changed&&['travel','go'].includes(command)){const query=({Jobs:'?hustle',Market:'?shop',People:'?look'})[activeTab];if(query)void run(query,false);}}
-    if(command==='look' && (Array.isArray(x.visual?.people)||rows[2]?.includes('👥'))) {const matched=Array.isArray(x.visual?.people)?x.visual.people.filter(p=>typeof p.name==='string').map(p=>p.npc?NPCS.find(n=>n.name===p.name)??{...p,role:'npc'}:p):A.match(rows[2],['npc']).map(A.entry).filter(Boolean);present=matched; if(activeTab==='People')show(activeTab);}
+    if(command==='look' && (Array.isArray(x.visual?.people)||rows[2]?.includes('👥'))) {const matched=Array.isArray(x.visual?.people)?x.visual.people.filter(p=>typeof p.name==='string').map(p=>p.npc?{...(NPCS.find(n=>n.name===p.name)??{}),...p,role:p.role??'npc'}:p):A.match(rows[2],['npc']).map(A.entry).filter(Boolean).map(n=>({...n,npc:true}));present=matched; if(activeTab==='People')show(activeTab);}
     if(x.action==='estate.list'){portfolio=parsePortfolio(rows);if(activeTab==='Estate')show(activeTab);}
     if(['estate.buy','estate.sell','estate.collect'].includes(x.action)){portfolio=null;if(activeTab==='Estate'){show(activeTab);if(latest)void run('?properties',false);}}
     if(x.action==='shop.list' || command==='shop'){stock={district,goods:parseGoods(x)};if(activeTab==='Market')show(activeTab);}
@@ -234,7 +277,7 @@ function renderWire(){
     $(id).replaceChildren(...(list.length?list.map(e=>el('li','',display(e.text))):[el('li','',empty)]));
 }
 async function run(cmd,notify=true){
-  if(!seat||inflight.has(cmd))return;
+  if(!seat||inflight.has(cmd)||(notify&&actionReason(cmd.slice(1))))return;
   const user=seat.username,t=tabId,k=seatKey;inflight.add(cmd);lock();
   try{
     if((await chrome.storage.local.get('botEnabled')).botEnabled===true||seatKey!==k)return;
@@ -263,7 +306,7 @@ async function refresh(){
     const next=enabled && serverUrl && roomMatch && stored?.room===decodeURIComponent(roomMatch[1]).toLowerCase() && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
     const k=next?`${t}:${next.username}:${next.room}:${next.enteredAt??''}`:'';
     tabId=t;seat=next;
-    if(k!==seatKey){seatKey=k;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
+    if(k!==seatKey){seatKey=k;commandDirectory=[];travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
     $('status').textContent=!enabled?'DAYZVIEW is off.':seat?'@'+seat.username+' · connected':'Connect a server and open a StumbleChat room.';
     renderPlayerSummary();lock();
     if(!seat)return;
@@ -276,7 +319,7 @@ async function refresh(){
       const fresh=response?.catalog;
       if(fresh&&catalogArrays.every(key=>Array.isArray(fresh[key]))){
         const signature=JSON.stringify(fresh),changed=signature!==catalogSignature||catalogStale;
-        catalogReady=true;catalogStale=false;catalogSignature=signature;useCatalog(fresh);
+        catalogReady=true;catalogStale=false;catalogSignature=signature;useCatalog(fresh);if(Array.isArray(response.commands))commandDirectory=response.commands;
         if(changed){portfolio=null;hud();show(activeTab);}
       }else{catalogStale=catalogReady;hud();show(activeTab);}
     }
@@ -293,11 +336,17 @@ async function refresh(){
     if(res?.events && seatKey===k){cursor=res.cursor??cursor;events=[...events,...res.events].slice(-60);renderWire();}
     const stats=await summary;
     if(seatKey===k){
-      if(stats?.profile)playerSummary=stats;
+      if(stats?.profile){
+        playerSummary=stats;
+        if(!stats.stale&&stats.availability?.district===district&&Array.isArray(stats.people)){
+          const next=stats.people.filter(p=>typeof p.name==='string');
+          if(JSON.stringify(next)!==JSON.stringify(present)){present=next;if(activeTab==='People')show(activeTab);}
+        }
+      }
       else if(stats?.off)playerSummary=null;
       else if(playerSummary?.profile)playerSummary={...playerSummary,stale:true};
       if(!playerSummary?.profile&&stats?.error)$('status').textContent='@'+seat.username+' · player stats unavailable';
-      renderPlayerSummary();
+      renderPlayerSummary();lock();
       if(activeTab==='You'){const old=document.querySelector('.character-dashboard');if(old)old.replaceWith(characterDashboard());}
     }
   } catch(error) { console.warn('[dayzview panel]',error); }
@@ -308,7 +357,7 @@ function requestRefresh(){if(refreshTimer)return;refreshTimer=setTimeout(()=>{re
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tab){show(b.dataset.tab,true);if(seat){const query=b.dataset.tab==='Jobs'&&!boardLoaded?'?hustle':b.dataset.tab==='People'&&!present?'?look':b.dataset.tab==='Estate'?'?properties':null;if(query)void run(query,false);}return;}
-  if(!b.dataset.cmd||!seat)return;
+  if(!b.dataset.cmd||!seat||b.disabled)return;
   b.disabled=true;await run('?'+b.dataset.cmd);if(activeTab==='Jobs'&&b.dataset.cmd.startsWith('go '))requestRefresh();lock();
 });
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='session'||area==='local'&&(changes.enabled||changes.serverUrl||changes.botEnabled||changes.prefix))requestRefresh();});
