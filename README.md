@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.21.** Use the matching
+**Current version: 0.17.22.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `010_repeat_sentences.sql`.
 
@@ -450,3 +450,22 @@ test reports and incremental patches.
 - Stable location and item IDs appear in map/market/inventory; e.g. `go 2` and `buy 1 3`. Gigs retain their existing numeric mission IDs.
 - Operator Analytics shows session-only chat counters and city metrics. Ignore names under popup/host settings; exact case-insensitive matching. Other game-like prefixes are heuristically excluded from chat rankings and hidden in custom view.
 - NPCs accumulate savings/XP, found crews and recruit eligible residents. Human invitations require explicit acceptance; no forced membership.
+
+## 0.17.22 — Academy, estates and recovery
+
+- Jobs and You expose the City Academy; use the existing skill track, select
+  a workshop in Downtown, and see its skill XP and certification status.
+- Estate shows the current city's properties, bank purchase prices, rent and
+  owned units. Refresh the portfolio before purchase or sale; collect rent
+  from the same tab.
+- The private player HUD distinguishes hospital recovery, pending court
+  hearings and bail-eligible sentences. Hospital and court controls open
+  private game replies. The bot continues using PMs for personal results.
+- Six new original item illustrations, equipment kit details, and numbered
+  shortcuts accompany the engine catalogue. Property cards reuse district
+  backgrounds rather than representing them as exact real buildings.
+- The toolbar popup alone defines the command prefix. Buttons normalize the
+  wire protocol; no hardcoded question mark is required in player-facing text.
+
+Use with the matching engine release and migrations 011–013. Reload the
+unpacked extension after upgrading. Existing chat and operator settings remain.

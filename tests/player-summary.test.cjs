@@ -40,3 +40,13 @@ test('inflight summary is discarded when operator mode or the active player chan
   h.session['tab:7']={...h.session['tab:7'],username:'bob',token:'new-token',enteredAt:200};
   await call(h);assert.equal(h.requests.at(-1).o.headers.authorization,'Bearer new-token');
 });
+
+test('court and hospital HUD summaries distinguish recovery from bail availability',()=>{
+  const h=setup(),make=text=>h.ctx.parsePlayerSummary({ok:true,action:'profile.get',text});
+  const recovery=make(profile.replace('👤 Alice','👤 Alice (🏥 hospital)')+'\n🏥 Hospital: 100s left');
+  assert.equal(recovery.name,'Alice');assert.equal(recovery.hospital.remainingSeconds,100);assert.equal(recovery.jail,undefined);
+  const hearing=make(profile.replace('👤 Alice','👤 Alice (🔒 in jail)')+'\n⚖️ Court hearing: 90s · Bail unavailable');
+  assert.equal(hearing.name,'Alice');assert.equal(hearing.court.remainingSeconds,90);assert.equal(hearing.jail,undefined);
+  const sentence=make(profile+'\n🔒 Jail: 135s left · Bail 300 · Repeat offence');
+  assert.equal(sentence.jail.bailCost,300);assert.equal(sentence.jail.repeat,true);assert.equal(sentence.court,undefined);
+});

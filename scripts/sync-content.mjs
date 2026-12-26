@@ -5,7 +5,7 @@ import {pathToFileURL,fileURLToPath} from 'node:url';
 const input=process.argv[2];
 if(!input)throw new Error('Pass engine/src/content.ts');
 const c=await import(pathToFileURL(resolve(input)));
-const required=['CITY','DISTRICTS','ITEMS','BUSINESSES','JOBS','MISSIONS','NPCS'];
+const required=['CITY','DISTRICTS','ITEMS','BUSINESSES','JOBS','MISSIONS','NPCS','PROPERTIES'];
 for(const k of required)if(!(k in c))throw new Error('Missing '+k);
 const object=Object.fromEntries(required.map(k=>[k,c[k]]));
 writeFileSync(fileURLToPath(new URL('../data.js',import.meta.url)),'// Generated from engine/src/content.ts. Run scripts/sync-content.mjs to refresh.\nwindow.DZV = '+JSON.stringify(object,null,2)+';\n');

@@ -10,17 +10,17 @@
   const KINDS = {
     People:['users','city'], City: ['city', 'city'], Profile: ['user', 'city'], Bag: ['bag', 'city'], Shop: ['bag', 'cash'],
     Bank: ['bank', 'cash'], Job: ['briefcase', 'cash'], Hustle: ['zap', 'cash'], Street: ['coin', 'cash'],
-    Stash: ['bag', 'crew'], Grow: ['bag','cash'], Skills:['star','gold'], Power:['star','gold'], Gear: ['target', 'heat'], Crime: ['rob', 'heat'], Heist: ['bank', 'heat'],
+    Stash: ['bag', 'crew'], Grow: ['bag','cash'], Skills:['star','gold'], Property:['city','gold'], Hospital:['heart','law'], Court:['badge','law'], Power:['star','gold'], Gear: ['target', 'heat'], Crime: ['rob', 'heat'], Heist: ['bank', 'heat'],
     Police: ['badge', 'law'], Crew: ['users', 'crew'], Join: ['log-in', 'city'], News: ['city', 'city'],
     Alert: ['bell', 'heat'], 'Level up': ['star', 'gold'], Help: ['bell', 'city'], Server: ['zap', 'heat'],
   };
 
   // Engine action and event names -> label.
   const AREA = { help: 'Help', profile: 'Profile', inventory: 'Bag', city: 'City', npc:'People', shop: 'Shop', item: 'Bag', bank: 'Bank',
-    gear: 'Gear', street: 'Street', stash: 'Stash', grow:'Grow', skills:'Skills', power:'Power', police: 'Police', job: 'Job', hustle: 'Hustle', crime: 'Crime',
+    gear: 'Gear', street: 'Street', stash: 'Stash', grow:'Grow', skills:'Skills', training:'Skills', estate:'Property', hospital:'Hospital', power:'Power', police: 'Police', job: 'Job', hustle: 'Hustle', crime: 'Crime',
     heist: 'Heist', crew: 'Crew', player: 'Join', organization: 'Crew', character: 'News', engine: 'Server' };
   const EXACT = { 'character.levelled_up': 'Level up', 'police.wanted.changed': 'Alert', 'police.released': 'Alert',
-    'crime.mugged': 'Alert', 'npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
+    'police.court':'Court','court.verdict':'Court','crime.mugged': 'Alert', 'npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
   const labelOf = (action) => EXACT[action] ?? AREA[String(action).split('.')[0]] ?? 'News';
 
   // First word of a command -> label, so a card can wait for its answer.
@@ -28,8 +28,8 @@
   for (const [label, words] of Object.entries({
     Help: 'help', Join: 'join', Profile: 'me profile', Bag: 'inv inventory bag bags use', City: 'map look go travel', People:'talk', News:'news', Shop: 'shop buy sell',
     Bank: 'bank deposit withdraw', Gear: 'weapons gear equip unequip repair upgrade licence license', Street: 'prices deal',
-    Stash: 'stash', Grow:'grow plant harvest', Skills:'skills', Power:'ranks leaderboard career event challenge election campaign vote', Job: 'jobs apply work quit', Hustle: 'hustle accept deliver gig', Crime: 'fight mug steal bail',
-    Heist: 'heist', Police: 'search cases investigate arrest patrol', Crew: 'crew',
+    Stash: 'stash', Grow:'grow plant harvest', Skills:'skills academy train', Property:'properties property estate', Hospital:'hospital treat', Power:'ranks leaderboard career event challenge election campaign vote', Job: 'jobs apply work quit', Hustle: 'hustle accept deliver gig', Crime: 'fight mug steal bail',
+    Heist: 'heist', Police: 'search cases investigate arrest patrol', Court:'court', Crew: 'crew',
   })) for (const word of words.split(' ')) WORDS[word] = label;
 
   const commandOf = (text) => {
@@ -83,9 +83,13 @@
   function picks(p) {
     const found = new Map(), { ITEMS = [], MISSIONS = [] } = window.DZV ?? {};
     if (p.label === 'Help') return found;
-    if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');const go=p.rows.join(' ').match(/\?go (downtown|market|docks|industrial)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
+    if(p.label==='Skills'&&p.rows.some(r=>/\?go 1 to attend/.test(r))){found.set('go 1','Travel to Academy');return found;}
+    if(!p.ok){if(p.rows.some(r=>r.includes('You are in jail')))found.set('bail','Bail out');if(p.rows.some(r=>/\?court\b/.test(r)))found.set('court','Check court');if(p.rows.some(r=>/\?hospital\b/.test(r)))found.set('hospital','Check recovery');const go=p.rows.join(' ').match(/\?go (1|downtown|market|docks|industrial)\b/);if(go)found.set('go '+go[1],'Travel · '+go[1]);return found;}
     for (const part of p.rows.flatMap((r) => r.split(' · '))) {
       const has = (s) => part.toLowerCase().includes(s.toLowerCase());
+      const property = part.match(/\?property (buy|sell) (\d+)\b/i);
+      if(p.label==='Property'&&property){found.set('property '+property[1]+' '+property[2],(property[1]==='buy'?'Buy':'Sell')+' #'+property[2]);continue;}
+      if(p.label==='Property'&&/\?property collect\b/.test(part)){found.set('property collect','Collect rent');continue;}
       const hint = part.match(/\?([a-z]+) ([a-z0-9_]+)/i);
       const item = ITEMS.find((i) => has(i.name)) ?? A?.entry(A.match(part,['item'])[0]);
       const verb = { Shop: 'buy', Bag: item?.meta.slot ? 'equip' : 'use' }[p.label];
@@ -105,6 +109,8 @@
         found.set(`${verb} ${code[1]}`, `${quick?'Do gig':verb === 'deliver' ? 'Deliver' : 'Accept'} #${code[1]}`);
       }
     }
+    if(p.label==='Hospital'&&p.rows.some(r=>/\?treat 21/.test(r))){found.set('treat 21','Clinic Dressing');found.set('treat 4','Trauma Kit');}
+    if(p.label==='Court'&&p.rows.some(r=>/\?bail\b/.test(r)))found.set('bail','Pay bail');
     if(p.label==='City')for(const line of p.rows.filter(r=>r.startsWith('👥'))){
       for(const r of (A?.match(line,['npc'])??[]).slice(0,6)){const name=A.entry(r)?.name;if(name)found.set('talk '+name.replaceAll('"',''),'Talk · '+name);}
     }

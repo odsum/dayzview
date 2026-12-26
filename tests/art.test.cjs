@@ -11,7 +11,7 @@ const context = vm.createContext({window:win,document,URL,location:{protocol:'ch
 for(const f of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
 const {DZV:C,DZVArt:A,__SUI_CTX:ctx}=win;
 const same = (got,want)=>assert.deepEqual(JSON.parse(JSON.stringify(got)),want);
-test('all 45 art files and job/mission mappings resolve to shipped WebP assets',()=>{
+test('all 51 art files and job/mission mappings resolve to shipped WebP assets',()=>{
   const maps={district:C.DISTRICTS,item:C.ITEMS,business:C.BUSINESSES,npc:C.NPCS,job:C.JOBS,mission:C.MISSIONS};
   const unique=new Set();
   for(const [kind,list] of Object.entries(maps))for(const e of list){
@@ -20,7 +20,7 @@ test('all 45 art files and job/mission mappings resolve to shipped WebP assets',
     assert.ok(fs.existsSync(path.join(root,'assets',p)),p);
     unique.add(p);
   }
-  assert.equal(unique.size,45);
+  assert.equal(unique.size,51);
 });
 test('server IDs take precedence over text; never accept a URL or unknown kind',()=>{
   same(A.primary({rows:['Coffee'],visual:{primary:{kind:'item',key:'medkit'}}}),{kind:'item',key:'medkit'});
@@ -92,4 +92,23 @@ test('title and the matching original wordmark are packaged and resolve from the
   assert.ok(fs.existsSync(path.join(root,'assets/ui',file)));
   assert.ok(url.endsWith('/assets/ui/'+file));
  }
+});
+
+test('academy, estate and hospital cards use complete numbered commands and configured prefix',()=>{
+  const old=ctx.F;ctx.F=()=>({gamePrefix:'$'});
+  const all=ns=>ns.flatMap(n=>[n,...all(n.children??[])]);
+  try{
+    const button=(label,rows,name)=>all(ctx.game.view({parsed:{label,rows,ok:true}}).nodes).find(n=>n.tag==='button'&&n.textContent===name);
+    let chosen;ctx.pick=cmd=>chosen=cmd;
+    button('Property',['Portfolio','#1 Market Loft · 650 bank · ?property buy 1'],'Buy #1').onclick();
+    assert.equal(chosen,'$property buy 1');
+    button('Property',['Portfolio','#1 Market Loft · Owned · ?property sell 1'],'Sell #1').onclick();
+    assert.equal(chosen,'$property sell 1');
+    button('Skills',['Academy','?go 1 to attend workshops','Creative · ?train creative'],'Travel to Academy').onclick();
+    assert.equal(chosen,'$go 1');
+    assert.ok(!button('Skills',['Academy','?go 1 to attend workshops','Creative · ?train creative'],'train creative'));
+    button('Skills',['Academy','Creative · ?train creative'],'train creative').onclick();assert.equal(chosen,'$train creative');
+    button('Hospital',['🏥 Recovery · ?treat 21 or ?treat 4 once'],'Trauma Kit').onclick();assert.equal(chosen,'$treat 4');
+    for(const command of ['$academy','$properties','$hospital','$court','$train conditioning','$treat 21'])assert.ok(ctx.game.commandOf(command));
+  }finally{ctx.F=old;delete ctx.pick;}
 });

@@ -1,5 +1,5 @@
 'use strict';
-const { DISTRICTS, ITEMS, BUSINESSES, JOBS, MISSIONS, NPCS } = window.DZV;
+const { DISTRICTS, ITEMS, BUSINESSES, JOBS, MISSIONS, NPCS, PROPERTIES = [] } = window.DZV;
 const A = window.DZVArt;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(x => x != null)); return n; };
@@ -8,7 +8,7 @@ let district = null, locationState = null, stock = null, missions = [], nearbyGi
 let tabId = null, seat = null, seatKey = '', looked = '', shown = 0, events = [], cursor = 0;
 let activeTab = 'Streets', refreshing = false, rerun = false;
 const inflight=new Set();
-let playerSummary=null,lastReply=null;
+let playerSummary=null,lastReply=null,portfolio=null;
 const display=s=>window.DZVCommandText.display(s,configuredPrefix);
 const dollar = n => '$' + Number(n).toLocaleString('en-US');
 const item = key => ITEMS.find(x => x.key === key);
@@ -39,7 +39,7 @@ function storeHeading(name, key, live) {
 }
 function goodsCard(g, live) {
   const i = item(g.key), meta = i?.meta ?? {};
-  const detail = ['#'+(i?.shortcut??g.key)+' · '+configuredPrefix+'buy '+(i?.shortcut??g.key),meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : 'Goods', live ? g.stock + ' in stock' : 'Check server stock'].join(' · ');
+  const detail = ['#'+(i?.shortcut??g.key)+' · '+configuredPrefix+'buy '+(i?.shortcut??g.key),meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : meta.slot ? meta.slot : 'Goods', meta.rarity, meta.kit==='blockguard'?'Full kit: +2 defence':meta.kit==='shiftline'?'Full kit: +5% work pay':null, live ? g.stock + ' in stock' : 'Check server stock'].filter(Boolean).join(' · ');
   const actions = [act('Buy','buy '+g.key),...(!meta.illegal?[act('Sell','sell '+g.key)]:[])];
   if(meta.growSeed)actions.push(act('Plant seed','plant 1'));
   if (live && g.stock <= 0) { actions[0].dataset.stockEmpty = 'true'; actions[0].disabled=true; }
@@ -73,11 +73,31 @@ function jobs() {
     ...(nearbyGigs.length?[el('h2','','Other districts'),el('div','travel-list',...nearbyGigs.map(g=>{
       const b=act(g.name+' · '+g.count+' gig'+(g.count===1?'':'s'),'go '+g.slug);b.prepend?.(icon('city'));return b;
     }))]:[]),
-    el('h2','','Career'),row(act('Work shift','work'),act('Skills','skills'),act('Check jobs','jobs')),
+    el('h2','','Career'),row(act('Work shift','work'),act('Skills','skills'),act('Academy','academy'),act('Check jobs','jobs')),
     el('div','grid',...JOBS.map(j=>card({gem:'L'+j.level,level:j.level,art:A.ref('job',j.key),title:j.title,note:j.pay?dollar(j.pay)+' / shift':'Paid per deal',actions:[act('Apply','apply '+j.key)]}))),
     el('h2','','Dealer skills'),row(act('Grow plots','grow'),act('Start plot','grow start 1'),act('Sell Kush','deal greenleaf')),row(act('Quit job','quit'))];
 }
 
+function estate(){
+  return [el('h2','','Property portfolio'),row(act('Refresh','properties'),act('Collect rent','property collect')),
+    text(portfolio?'Rent ready: '+dollar([...portfolio.values()].reduce((a,p)=>a+p.pending,0))+' · Up to 6 hours stored.':'Fetch your live portfolio to buy or sell. Purchases use your bank.'),
+    el('div','grid',...PROPERTIES.map(p=>{
+      const live=portfolio?.get(p.id),owned=live?.owned;
+      return card({gem:owned?'OWNED':dollar(p.price),level:p.level,art:A.ref('district',p.district),fallback:'city',title:'#'+p.id+' '+p.name,note:districtName(p.district)+' · '+dollar(live?.rent??p.rent)+'/h · Lv '+p.level+(owned?' · '+dollar(live.pending)+' ready':''),actions:live?[act(owned?'Sell':'Buy','property '+(owned?'sell':'buy')+' '+p.id)]:[]});
+    }))];
+}
+function parsePortfolio(rows){
+  const data=new Map();
+  for(const line of rows){
+    const id=Number(/^#(\d+) /.exec(line)?.[1]);
+    if(!PROPERTIES.some(p=>p.id===id))continue;
+    const owned=/ · Owned · (\d+)\/h · (\d+) rent ready/.exec(line);
+    const available=/ · (\d+) bank · Lv (\d+) · (\d+)\/h/.exec(line);
+    if(owned)data.set(id,{owned:true,rent:Number(owned[1]),pending:Number(owned[2])});
+    else if(available)data.set(id,{owned:false,rent:Number(available[3]),pending:0});
+  }
+  return data;
+}
 function characterDashboard(){
   const p=seat&&playerSummary?.profile;
   const metric=(label,value)=>el('div','character-metric',el('small','',label),el('b','',String(value??'—')));
@@ -92,11 +112,12 @@ const TABS = {
   Jobs:['briefcase',jobs],
   Power:['star',()=>[el('h2','','City power'),text('Earn XP in any career. The top player is City Boss; each skill has its own champion.'),row(act('City rankings','ranks'),act('My career','career'),act('Skills','skills')),el('h2','','City opportunities'),text('A rotating community activity every 30 minutes. Completing one earns fixed XP and career skill progress.'),row(act('View event','event'),act('Participate','challenge')),el('h2','','Civic leadership'),text('Work as a City Councillor from level 2 to build Civic Leadership.'),row(act('Apply for council','apply politician'),act('Work shift','work')),el('h2','','Elections'),text('Run for mayor as a councillor. Level 2 players can cast one ballot per weekly round.'),row(act('Election board','election'),act('Run for mayor','campaign'))]],
   Market:['bag',market],
+  Estate:['city',estate],
   People:['users',()=>!district?whereAreYou():[row(act('Look around','look')),...local('People in '+districtName(district),peopleHere().map(n=>card({
     gem:n.level?'L'+n.level:'Player',level:n.level,art:A.find('npc',n.name),title:n.name,note:(n.role??'player').toUpperCase()+' · '+districtName(district),fallback:'user',
     actions:[...(n.role?[act('Talk','talk '+n.name.replaceAll('"',''))]:[]),act('Fight','fight '+n.name.replaceAll('"','')),act('Mug','mug '+n.name.replaceAll('"',''))]
   }))) ]],
-  You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Bail out','bail'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
+  You:['user',()=>[characterDashboard(),el('h2','','Your file'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Court & bail','court'),act('Hospital','hospital'),act('Academy','academy'),act('Help','help'),act('Weapons','weapons'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave')),
     el('h2','','Street business'),row(act('Prices','prices'),act('Stash','stash'),act('Skills','skills'),act('Grow plots','grow')),el('h2','','First Vale Bank'),row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]],
   Wire:['bell',()=>[el('div','paper',el('h2','','The Society Wire'),Object.assign(el('p'),{id:'summary'}),el('div','law',el('h2','','Police blotter'),Object.assign(el('ul'),{id:'police'})),el('h2','','Around the city'),Object.assign(el('ul'),{id:'news'}))]]
 };
@@ -139,6 +160,9 @@ function renderPlayerSummary(){
   const experience=metric('Experience',profile.experience.toLocaleString('en-US')+'/'+profile.nextLevelAt.toLocaleString('en-US'),'xp');
   experience.append(xp);
   panel.replaceChildren(metric('Level',String(profile.level)),experience,metric('Bank',dollar(profile.bank),'bank'));
+  const elapsed=playerSummary.stale?0:Math.max(0,Math.floor((Date.now()-playerSummary.updatedAt)/1000));
+  if(profile.hospital){const left=Math.max(0,profile.hospital.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','🏥 '+(left?left+'s recovery':'Discharge pending')),act('Treatment','hospital')));}
+  if(profile.court){const left=Math.max(0,profile.court.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','⚖ Court · '+(left?left+'s':'Verdict pending')),act('Case','court')));}
   if(profile.jail){const elapsed=playerSummary.stale?0:Math.max(0,Math.floor((Date.now()-playerSummary.updatedAt)/1000));const left=Math.max(0,profile.jail.remainingSeconds-elapsed);panel.append(el('div','jail-hud',el('span','','🔒 '+(left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' left':'Release pending')+(profile.jail.repeat?' · Repeat offence':'')),act('Bail $'+profile.jail.bailCost,'bail')));}
   if(playerSummary.stale)panel.append(el('small','player-stale','Last known stats · reconnecting'));
 }
@@ -179,6 +203,8 @@ function applyLog(x, display, latest){
   if(x.ok) {
     const next=A.districtFrom({command,rows,ok:true,visual:x.visual}); if(next){const changed=next.slug!==district;setDistrict(next);if(latest&&changed&&['travel','go'].includes(command)){const query=({Jobs:'?hustle',Market:'?shop',People:'?look'})[activeTab];if(query)void run(query,false);}}
     if(command==='look' && (Array.isArray(x.visual?.people)||rows[2]?.includes('👥'))) {const matched=Array.isArray(x.visual?.people)?x.visual.people.filter(p=>typeof p.name==='string').map(p=>p.npc?NPCS.find(n=>n.name===p.name)??{...p,role:'npc'}:p):A.match(rows[2],['npc']).map(A.entry).filter(Boolean);present=matched; if(activeTab==='People')show(activeTab);}
+    if(x.action==='estate.list'){portfolio=parsePortfolio(rows);if(activeTab==='Estate')show(activeTab);}
+    if(['estate.buy','estate.sell','estate.collect'].includes(x.action)){portfolio=null;if(activeTab==='Estate'){show(activeTab);if(latest)void run('?properties',false);}}
     if(x.action==='shop.list' || command==='shop'){stock={district,goods:parseGoods(x)};if(activeTab==='Market')show(activeTab);}
     if(x.action==='hustle.list' || (command==='hustle'&&!x.action)){missions=parseMissions(x);nearbyGigs=Array.isArray(x.visual?.nearbyGigs)?x.visual.nearbyGigs.filter(g=>DISTRICTS.some(d=>d.slug===g.slug)&&Number.isFinite(g.count)):rows.flatMap(line=>{const m=line.match(/^📍 (.+?) · (\d+) gigs? · \?go (downtown|market|docks|industrial)$/u);return m?[{name:m[1],count:Number(m[2]),slug:m[3]}]:[];});boardLoaded=true;if(activeTab==='Jobs')show(activeTab);}
     if(['buy','sell'].includes(command)) {stock=null;if(activeTab==='Market'){show(activeTab);if(latest)void run('?shop',false);}}
@@ -188,7 +214,7 @@ function applyLog(x, display, latest){
 }
 function renderWire(){
   if(activeTab!=='Wire')return;
-  const recent=[...events].reverse(),law=e=>/^(police|crime|heist)/.test(e.type);
+  const recent=[...events].reverse(),law=e=>/^(police|crime|heist|court)/.test(e.type);
   $('summary').textContent=recent.length?'Latest: '+display(recent[0].text):'Quiet on the block.';
   for(const [id,list,empty] of [['police',recent.filter(law),'Nothing on the blotter.'],['news',recent.filter(e=>!law(e)),'No stories yet.']])
     $(id).replaceChildren(...(list.length?list.map(e=>el('li','',display(e.text))):[el('li','',empty)]));
@@ -216,14 +242,14 @@ async function refresh(){
     const {enabled,serverUrl,botEnabled,prefix}=await chrome.storage.local.get({enabled:true,serverUrl:'',botEnabled:false,prefix:'?'});
     const nextPrefix=window.DZVCommandText.valid(prefix)?prefix:'?';
     if(nextPrefix!==configuredPrefix){configuredPrefix=nextPrefix;show(activeTab);if(lastReply)say(lastReply);}
-    if(botEnabled){seat=null;seatKey='';lastReply=null;playerSummary=null;renderPlayerSummary();$('reply').replaceChildren();lock();return;}
+    if(botEnabled){seat=null;seatKey='';lastReply=null;playerSummary=null;portfolio=null;show(activeTab);renderPlayerSummary();$('reply').replaceChildren();lock();return;}
     const s=await chrome.storage.session.get([`tab:${t}`,`log:${t}`]);
     const roomMatch=/^https:\/\/stumblechat\.com\/room\/([^/?#]+)/.exec(tab?.url??'');
     const stored=s[`tab:${t}`];
     const next=enabled && serverUrl && roomMatch && stored?.room===decodeURIComponent(roomMatch[1]).toLowerCase() && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
     const k=next?`${t}:${next.username}:${next.room}:${next.enteredAt??''}`:'';
     tabId=t;seat=next;
-    if(k!==seatKey){seatKey=k;lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
+    if(k!==seatKey){seatKey=k;lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
     $('status').textContent=!enabled?'DAYZVIEW is off.':seat?'@'+seat.username+' · connected':'Connect a server and open a StumbleChat room.';
     renderPlayerSummary();lock();
     if(!seat)return;
@@ -254,7 +280,7 @@ let refreshTimer;
 function requestRefresh(){if(refreshTimer)return;refreshTimer=setTimeout(()=>{refreshTimer=null;refresh();},70);}
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.tab){show(b.dataset.tab,true);if(seat){const query=b.dataset.tab==='Jobs'&&!boardLoaded?'?hustle':b.dataset.tab==='People'&&!present?'?look':null;if(query)void run(query,false);}return;}
+  if(b.dataset.tab){show(b.dataset.tab,true);if(seat){const query=b.dataset.tab==='Jobs'&&!boardLoaded?'?hustle':b.dataset.tab==='People'&&!present?'?look':b.dataset.tab==='Estate'?'?properties':null;if(query)void run(query,false);}return;}
   if(!b.dataset.cmd||!seat)return;
   b.disabled=true;await run('?'+b.dataset.cmd);if(activeTab==='Jobs'&&b.dataset.cmd.startsWith('go '))requestRefresh();lock();
 });

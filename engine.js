@@ -140,10 +140,12 @@ function parsePlayerSummary(reply){
   const [lvl,experience,nextLevelAt,balance]=[...level.slice(1),bank[2]].map(Number);
   if(![lvl,experience,nextLevelAt,balance].every(Number.isSafeInteger)||lvl<1||nextLevelAt<1)return null;
   const jail=reply.text.match(/^🔒 Jail: (\d+)s left · Bail (\d+)( · Repeat offence)?$/mu);
-  const name=reply.text.match(/^👤 (.+?)(?: \(🔒 in jail\))?$/mu)?.[1];
+  const hospital=reply.text.match(/^🏥 Hospital: (\d+)s left$/mu);
+  const court=reply.text.match(/^⚖️ Court hearing: (\d+)s · Bail unavailable$/mu);
+  const name=reply.text.match(/^👤 (.+?)(?: \((?:🔒 in jail|🏥 hospital)\))?$/mu)?.[1];
   const health=reply.text.match(/❤️ (\d+)/u)?.[1],rep=reply.text.match(/🤝 Rep (-?\d+) · 🚨 (.*)/u);
   const work=reply.text.match(/^💼 (.+?) · 🏴 (.+)$/mu);
-  return {level:lvl,experience,nextLevelAt,bank:balance,wallet:Number(bank[1]),...(name?{name}:{}),...(health?{health:Number(health)}:{}),...(rep?{reputation:Number(rep[1]),wanted:(rep[2].match(/⭐/gu)??[]).length}:{}),...(work?{job:work[1],crew:work[2]}:{}),...(jail?{jail:{remainingSeconds:Number(jail[1]),bailCost:Number(jail[2]),repeat:!!jail[3]}}:{})};
+  return {level:lvl,experience,nextLevelAt,bank:balance,wallet:Number(bank[1]),...(name?{name}:{}),...(health?{health:Number(health)}:{}),...(rep?{reputation:Number(rep[1]),wanted:(rep[2].match(/⭐/gu)??[]).length}:{}),...(work?{job:work[1],crew:work[2]}:{}),...(jail?{jail:{remainingSeconds:Number(jail[1]),bailCost:Number(jail[2]),repeat:!!jail[3]}}:{}),...(hospital?{hospital:{remainingSeconds:Number(hospital[1])}}:{}),...(court?{court:{remainingSeconds:Number(court[1])}}:{})};
 }
 async function playerSummary({payload={}},sender){
   if(!operatorPage(sender,['sidepanel.html']))return {error:'player panel only'};

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const WIRE='?';
-  const commands='help join me profile inv inventory bag bags use map look news talk go travel shop buy sell bank deposit withdraw weapons gear equip unequip repair upgrade licence license prices deal stash skills grow plant harvest jobs apply work quit hustle accept deliver gig fight mug steal bail heist search cases investigate arrest patrol crew ranks leaderboard career event challenge election campaign vote';
+  const commands='help join me profile inv inventory bag bags use map look news talk go travel shop buy sell bank deposit withdraw weapons gear equip unequip repair upgrade licence license prices deal stash skills academy train properties property estate court hospital treat grow plant harvest jobs apply work quit hustle accept deliver gig fight mug steal bail heist search cases investigate arrest patrol crew ranks leaderboard career event challenge election campaign vote';
   const words=new Set(commands.split(' '));
   const valid=p=>typeof p==='string'&&/^[!?$#%~^.:;@+_-]{1,3}$/.test(p);
   const display=(text,prefix)=>{

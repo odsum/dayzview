@@ -239,6 +239,83 @@ window.DZV = {
       "meta": {
         "heatDrop": 18
       }
+    },
+    {
+      "shortcut": 20,
+      "key": "deli-wrap",
+      "name": "Corner Deli Wrap",
+      "emoji": "🥪",
+      "price": 12,
+      "meta": {
+        "heal": 12,
+        "rarity": "everyday"
+      }
+    },
+    {
+      "shortcut": 21,
+      "key": "clinic-wrap",
+      "name": "Clinic Dressing",
+      "emoji": "🩹",
+      "price": 25,
+      "meta": {
+        "heal": 30,
+        "rarity": "everyday"
+      }
+    },
+    {
+      "shortcut": 22,
+      "key": "blockguard-coat",
+      "name": "Blockguard Coat",
+      "emoji": "🧥",
+      "price": 280,
+      "meta": {
+        "slot": "armour",
+        "defence": 4,
+        "level": 3,
+        "rarity": "specialist",
+        "kit": "blockguard"
+      }
+    },
+    {
+      "shortcut": 23,
+      "key": "blockguard-wraps",
+      "name": "Blockguard Wrist Wraps",
+      "emoji": "🥊",
+      "price": 95,
+      "meta": {
+        "slot": "accessory",
+        "attack": 1,
+        "level": 2,
+        "rarity": "specialist",
+        "kit": "blockguard"
+      }
+    },
+    {
+      "shortcut": 24,
+      "key": "shiftline-bag",
+      "name": "Shiftline Messenger Bag",
+      "emoji": "🎒",
+      "price": 100,
+      "meta": {
+        "slot": "utility",
+        "level": 1,
+        "rarity": "everyday",
+        "kit": "shiftline"
+      }
+    },
+    {
+      "shortcut": 25,
+      "key": "shiftline-boots",
+      "name": "Shiftline Work Boots",
+      "emoji": "🥾",
+      "price": 120,
+      "meta": {
+        "slot": "accessory",
+        "defence": 1,
+        "level": 1,
+        "rarity": "everyday",
+        "kit": "shiftline"
+      }
     }
   ],
   "BUSINESSES": [
@@ -264,7 +341,9 @@ window.DZV = {
       "sells": [
         "coffee",
         "medkit",
-        "bluecaps"
+        "bluecaps",
+        "deli-wrap",
+        "clinic-wrap"
       ]
     },
     {
@@ -275,7 +354,9 @@ window.DZV = {
       "sells": [
         "parts",
         "bat",
-        "jacket"
+        "jacket",
+        "shiftline-boots",
+        "shiftline-bag"
       ]
     },
     {
@@ -318,7 +399,9 @@ window.DZV = {
       "sells": [
         "pistol",
         "shotgun",
-        "vest"
+        "vest",
+        "blockguard-coat",
+        "blockguard-wraps"
       ]
     }
   ],
@@ -757,6 +840,44 @@ window.DZV = {
       "district": "downtown",
       "level": 4,
       "weapon": "pistol"
+    }
+  ],
+  "PROPERTIES": [
+    {
+      "id": 1,
+      "key": "market-loft",
+      "name": "Market Loft",
+      "district": "market",
+      "price": 650,
+      "rent": 24,
+      "level": 2
+    },
+    {
+      "id": 2,
+      "key": "dock-lockup",
+      "name": "Harbour Storage Unit",
+      "district": "docks",
+      "price": 950,
+      "rent": 36,
+      "level": 2
+    },
+    {
+      "id": 3,
+      "key": "downtown-suite",
+      "name": "Civic Office Suite",
+      "district": "downtown",
+      "price": 1600,
+      "rent": 60,
+      "level": 3
+    },
+    {
+      "id": 4,
+      "key": "foundry-workshop",
+      "name": "Foundry Workshop Unit",
+      "district": "industrial",
+      "price": 2300,
+      "rent": 85,
+      "level": 4
     }
   ]
 };

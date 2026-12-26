@@ -60,3 +60,10 @@ The 0.17.20 acceptance test uses a real Chromium renderer with local art and
 the actual panel at 280, 360 and 520 pixels. Native StumbleChat is simulated
 with its documented room markup/wire behavior; production-room verification
 and GPU benchmarking still require a manual test.
+
+### Neighborhood additions (0.17.22)
+Original generated illustrations for the Corner Deli Wrap, Clinic Dressing,
+Blockguard Coat, Blockguard Wrist Wraps, Shiftline Messenger Bag and Shiftline
+Work Boots are cropped to individual square WebP cards in assets/items.
+Estate cards deliberately reuse the original district artwork. All six new
+items are mapped by engine item key, not by user-supplied external URLs.
