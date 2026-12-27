@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.28.** Use the matching
+**Current version: 0.17.29.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `017_kingpins_and_arsenal.sql`.
 
@@ -603,3 +603,16 @@ private inbox conversations or hide cameras. Native room view is not modified by
   refreshes, isolated volume settings, ownership changes, inactive cleanup,
   camera budgets and the existing extension features. No new permissions or
   engine/database update.
+
+
+### 0.17.29 — Pinch & Squeeze Mode
+
+* **Sidebar fix build verification:** the toolbar footer reads `0.17.29 (rail layout)`. Reload the extension and then the current room. The popup detects an older mounted room layout and asks for a room reload rather than disconnecting live media automatically. Native chat diagnostics now include the room layout revision and measured sidebar/stage gutter.
+* **Permanent rail gap:** the collapsed rail always reserves its measured viewport width plus a 5px gutter. The expanded panel is permitted to overlap the room, without resizing the cameras or the Pinch & Squeeze avatar bar. The camera stage is explicitly inset and paint-contained; the avatar bar uses CSS anchors within the camera area. Both Smart scaling and Pinch & Squeeze fit the available stage, including narrow windows. Chat, speaking pills and the draggable message box also stay outside the collapsed rail.
+
+* **Settings → Pinch & Squeeze Mode** is optional and off by default. Hold and drag a camera surface; release over another tile to swap its exact spot or over available space to move. Existing camera action buttons, sliders and HUD settings are preserved.
+* Pinch directly on a camera with two touch pointers (or a precision touchpad pinch where Chromium emits a modified wheel gesture); spread to enlarge and squeeze to shrink. Shift + mouse wheel, or focused-camera `+`/`-` keys, provide desktop resizing. Focused-camera arrow keys swap with the nearest camera in that direction. Escape cancels a grab.
+* Other tiles preserve their desired sizes/anchors where possible and adapt to conflicts. Small video tiles become clickable avatars; click an avatar to restore video. Camera audio and speaker tracking continue; the original media element stays attached and its display is hidden when collapsed. No new stream, track changes or bandwidth controls.
+* Custom positions are stored on this browser per room using registered usernames, never reused guest handles; guests/unmatched/duplicate camera IDs are session-only. Reset camera layout clears the room's custom preferences; disabling the mode returns to ranked smart scaling without erasing the custom layout.
+* Rendering uses the existing quality display budgets, one animation frame for drag/pinch updates, whole-cell placement and transient transform-only move animations. Voice/rank ticks do not rearrange a manual layout. Reduced-motion settings suppress move animation. Actual GPU savings and hardware touch behaviour require live-room testing.
+* Extension only; no new Chrome permissions, engine migration or backend change.

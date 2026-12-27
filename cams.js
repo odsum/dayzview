@@ -100,6 +100,7 @@
   ctx.listen(window, 'keydown', wake, true);
 
   function disposeCam(cam) {
+    ctx.fluidCamera?.forget(cam);
     releaseAudio(cam);
     // The camera tile owns the original page video while DAYZVIEW is active.
     // Put it back exactly where it was when its placeholder still exists.
@@ -129,7 +130,7 @@
     const threshold = ctx.F().voiceThreshold ?? 0.02;
     for (const cam of cams.values()) {
       let loud = false;
-      if (cam.analyser && !cam.node.hidden) {
+      if (cam.analyser && (!cam.node.hidden || cam.fluidAvatar)) {
         cam.analyser.getByteTimeDomainData(cam.levels);
         let sum = 0;
         for (const level of cam.levels) { const v = level - 128; sum += v * v; }
@@ -140,6 +141,7 @@
       if (speaking !== cam.speaking) {
         cam.speaking = speaking;
         cam.node.classList.toggle('voice-speaking', speaking);
+        ctx.fluidCamera?.speaker(cam);
         ctx.speakersDirty = true;
       }
       if (loud && cam.owner != null) {
@@ -201,21 +203,29 @@
     if (document.hidden || ctx.nativeView) return;
     const ui = ctx.ui;
     if (!ui) return;
+    if(!ctx.pinchMode)ctx.fluidCamera?.deactivate();
     const selfHandle = ctx.native.selfHandle();
     for (const tile of cams.values()) {
       const hidden = (ctx.hideSelf && selfHandle != null && tile.owner != null &&
         String(tile.owner) === String(selfHandle)) || (tile.owner != null && ctx.hiddenUsers?.has(String(tile.owner)));
-      if(tile.node.hidden !== !!hidden)tile.node.hidden=!!hidden;
+      const hide=!!hidden||!!(ctx.pinchMode&&tile.fluidAvatar);
+      if(tile.node.hidden!==hide)tile.node.hidden=hide;
     }
     const tiles = orderedCams();
-    if (!tiles.length) { layoutKey = ''; return; }
+    if (!tiles.length && !ctx.pinchMode) { layoutKey = ''; return; }
 
     const style = getComputedStyle(ui.cams);
     const x = parseFloat(style.paddingLeft) || 0;
     const y = parseFloat(style.paddingTop) || 0;
     const w = Math.round(ui.cams.clientWidth - x - (parseFloat(style.paddingRight) || 0));
     const h = Math.round(ui.cams.clientHeight - y - (parseFloat(style.paddingBottom) || 0));
-    if (w <= 0 || h <= 0) return;
+    if (w <= 0 || h <= 0) {ctx.fluidCamera?.cancel();return;}
+    if(ctx.pinchMode&&ctx.createFluidCams){
+      layoutKey='';
+      ctx.fluidCamera??=ctx.createFluidCams(ui.cams);
+      ctx.fluidCamera.layout(tiles,{x,y,w,h});
+      return;
+    }
 
     // Sizes belong to primary layout slots, not individual cameras. orderedCams() follows
     // ctx.order (speaking, camera time and messages), so the leading users receive the larger slots.

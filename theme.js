@@ -7,13 +7,25 @@ window.__SUI_THEME = `
   --fast: 140ms; --med: 240ms; --slow: 420ms;
   --ink: #e8eaf0; --ink-dim: #9aa3b5; --line: #ffffff24;
   --accent: #60a5fa; --danger: #ef4444;
-  --rail: 62px; --panel: 304px;
+  --rail: min(62px, 40vw); --panel: min(304px, 60vw); --room-gap: 5px;
   --cam-radius: 16px; }
 [hidden] { display: none !important; }
 *, *::before, *::after { box-sizing: border-box; }
-.app { position: fixed; inset: 0; z-index: 2147483647; display: grid; grid-template: "cams" 1fr / 1fr;
-  gap: 10px; padding: 10px; background: rgba(11, 13, 18, .82); color: var(--ink);
-  font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; animation: fade var(--slow) ease both; }
+/* The collapsed rail always owns a viewport strip. The expanded panel
+   intentionally floats above the stage without changing camera geometry. */
+.app { --room-inset: 10px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
+  background: rgba(11, 13, 18, .82); color: var(--ink);
+  font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.room-stage {
+  --fallback-left: calc(var(--rail) + var(--room-gap));
+  --stage-left: max(var(--fallback-left), var(--measured-left, 0px));
+  position: absolute; top: 0; right: var(--room-inset); bottom: var(--room-inset); left: var(--stage-left);
+  min-width: 0; min-height: 0; overflow: hidden; contain: paint; isolation: isolate;
+}
+/* A real, fixed-width reservation persists in both sidebar states.
+   Its child can grow over the stage, but can never make the stage narrower. */
+.rail-slot { position: absolute; left: 0; top: 0; bottom: var(--room-inset);
+  width: var(--rail); min-width: 0; min-height: 0; z-index: 40; overflow: visible; }
 .app.off { display: none; }
 button, input, summary { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; cursor: pointer; }
@@ -68,15 +80,15 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* ===== Side panel: a slim rail that opens on hover or focus ===== */
 .side { --room-accent: #60a5fa; --room-accent-secondary: #8b5cf6;
-  position: absolute; z-index: 40; left: 0; top: 0; bottom: 10px; width: var(--rail);
+  position: absolute; z-index: 40; top: 0; bottom: 0; left: 0; width: 100%; min-width: 0; min-height: 0;
   display: flex; flex-direction: column; gap: 10px; padding: 8px; overflow: hidden; isolation: isolate;
   border: 1px solid #000e; border-radius: 0 20px 20px 0;
   background: rgba(0, 0, 0, .8);
-  box-shadow: inset 0 1px 1px #ffffff70, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff24, 0 10px 28px #0008;
-  transition: width var(--med) var(--ease), box-shadow var(--med) ease, background var(--slow) ease; }
+  box-shadow: inset 0 1px 1px #ffffff70, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff24;
+  transition: box-shadow var(--med) ease, background var(--slow) ease; }
 .side.expanded { width: var(--panel);
   background: rgba(0, 0, 0, .8);
-  box-shadow: inset 0 1px 1px #ffffff55, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff18, 0 12px 32px #000c; }
+  box-shadow: inset 0 1px 1px #ffffff55, inset 0 -1px 1px #000, inset 1px 0 1px #ffffff18; }
 /* Sections keep one fixed width and the panel simply clips them, so nothing re-wraps while it opens. */
 .side > * { width: calc(var(--panel) - 18px); flex: none; }
 
@@ -316,9 +328,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .side.expanded .media-btn .lbl { opacity: 1; transition: opacity var(--med) ease .08s; }
 
 /* Speaking pills (top right) */
-.speaking { position: fixed; z-index: 35; top: 10px; right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
-  max-width: min(320px, calc(100vw - 20px)); pointer-events: none; }
-.speaking-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 5px 12px 5px 9px; border: 1px solid #000; border-radius: 999px;
+.room-stage > .speaking { position: absolute; z-index: 35; top: 10px; right: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  max-width: min(320px, 100%); pointer-events: none; }
+.speaking-pill { display: inline-flex; align-items: center; gap: 6px; max-width: min(200px, 100%); padding: 5px 12px 5px 9px; border: 1px solid #000; border-radius: 999px;
   background: #0006; color: #dce5f7; font-size: 11px; font-weight: 600; backdrop-filter: none; -webkit-backdrop-filter: none;
   animation: slide-in var(--med) var(--ease) backwards; transition: opacity 180ms ease, transform 180ms ease; }
 .speaking-pill .icon { color: #4ade80; font-size: 13px; }
@@ -332,9 +344,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { grid-area: cams; position: relative; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; justify-self: start; align-self: stretch; min-width: 0; min-height: 0; padding: 8px 8px 8px 16px; overflow: hidden; }
-.chat { position: absolute; z-index: 5; top: 54px; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px;
-  width: min(340px, 40vw); padding: 10px; overflow: hidden; pointer-events: none; }
+.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 8px 0 0 0; overflow: hidden; contain: paint; }
+.chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
+  width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 4px; overflow: auto;
   pointer-events: none; scrollbar-width: none; }
 .log::-webkit-scrollbar { display: none; }
@@ -360,7 +372,11 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* ===== Message box ===== */
 .dock { --room-accent: #60a5fa; --room-accent-secondary: #8b5cf6;
-  position: fixed; z-index: 100; display: flex; flex-direction: column; gap: 8px; width: 420px; max-width: calc(100vw - 16px); padding: 12px; overflow: hidden;
+  position: absolute; z-index: 100; display: flex; flex-direction: column; gap: 8px;
+  width: min(420px, 100%); max-height: 100%; min-width: 0; padding: 12px; overflow: auto;
+  /* Saved dock X is viewport-relative; CSS clamps it inside the remaining stage
+     immediately, including while the sidebar opens or the window shrinks. */
+  left: clamp(0px, calc(var(--dock-x, 0px) - var(--stage-left)), max(0px, calc(100% - 420px)));
   border: 1px solid #ffffff52; border-radius: 20px; visibility: hidden; opacity: 0; transform: translateY(10px) scale(.97); pointer-events: none;
   background: rgba(0, 0, 0, .8);
   box-shadow: inset 0 1px 1px #ffffff80, inset 0 -1px 1px #ffffff18, 0 18px 45px #000b;
@@ -489,9 +505,9 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* ===== Narrow windows ===== */
 @media (max-width: 900px) {
-  .chat { top: 50px; right: 8px; bottom: 8px; width: min(340px, 75vw); }
-  .cams { padding: 8px 8px 8px 16px; }
-  :host { --panel: 280px; }
+  .app { --room-inset: 8px; }
+  .chat { top: 50px; width: min(340px, 75vw, 100%); }
+  :host { --panel: min(280px, 60vw); }
 }
 @media (hover: none) {
   .cam-hover-controls, .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
@@ -545,7 +561,7 @@ window.__SUI_THEME += `
 
 .side.expanded[data-district]:not([data-district=""]) {
   background: linear-gradient(180deg,#0c1012a6 0%,#0c1012e8 44%,#0c1012 85%), var(--district-art,none) center top / cover;
-  border-color:#78633f;transition:width var(--med) var(--ease);
+  border-color:#78633f;
 }
 .game-scene {display:flex;align-items:center;gap:8px;min-width:0;border-left:2px solid #eeb94b;background:#171817d9;padding:5px 7px;color:#f3e4ca}
 .game-scene-art {width:34px;height:34px;border-radius:3px;overflow:hidden;flex:none}
@@ -658,5 +674,48 @@ window.__SUI_THEME += `
  .cam-tools,.cam:is([data-size=compact],[data-size=small],[data-size=tiny]) .cam-tools{visibility:visible;pointer-events:auto}
  .cam :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){visibility:visible;pointer-events:auto;transform:none}
  .cam-level{color:#fff;background:#1119}
+}
+
+/* Pinch & Squeeze is strictly opt-in. Existing camera controls remain unchanged. */
+.pinch-setting{display:grid;gap:6px;padding:10px;border:1px solid #ffffff19;border-radius:10px;background:#ffffff08;color:var(--ink)}
+.pinch-label{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:12px}
+.pinch-toggle{appearance:none;width:32px;height:18px;flex:none;border-radius:15px;background:#414853;border:1px solid #ffffff26;position:relative;margin:0;cursor:pointer}
+.pinch-toggle:after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;background:#eee;border-radius:50%}
+.pinch-toggle:checked{background:#e9bb64}.pinch-toggle:checked:after{transform:translateX(14px);background:#151719}
+.pinch-toggle:focus-visible{outline:2px solid #e9bb64;outline-offset:3px}
+.pinch-hint{color:var(--ink-dim);font-size:11px;line-height:1.45}
+.pinch-reset{background:transparent;border:1px solid #ffffff25;color:var(--ink-dim);border-radius:6px;padding:6px;font:inherit;cursor:pointer}
+.pinch-reset:hover{color:var(--ink);border-color:#e9bb64}
+.cams.fluid-mode .cam{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.cams.fluid-mode .cam video{-webkit-user-drag:none;user-select:none}
+.cams.fluid-mode .cam.fluid-held{outline:2px solid #eac36c;outline-offset:-2px;cursor:grabbing;z-index:6}
+.cams.fluid-mode .cam.fluid-dragging{z-index:8;will-change:transform;pointer-events:none;cursor:grabbing}
+.cams.fluid-mode.fluid-moving{cursor:grabbing}
+.cams.fluid-mode .cam.fluid-target{outline:2px solid #eac36c;outline-offset:-2px;z-index:4}
+.cams.fluid-mode .cam.fluid-target:after{content:'Swap';position:absolute;inset:0;display:grid;place-items:center;background:#11151c80;color:#ffe7b0;font-size:13px;font-weight:700;pointer-events:none}
+.cams.fluid-mode :is(.fluid-held,.fluid-dragging) .cam-tools,.cams.fluid-mode.fluid-pinching .cam-tools{visibility:hidden!important;pointer-events:none!important}
+.fluid-drop-target{position:absolute;z-index:3;box-sizing:border-box;display:grid;place-items:center;pointer-events:none;border:2px dashed #eac36c;background:#eac36c1b;color:#ffe7b0;border-radius:5px;font-size:12px}
+.fluid-drop-target:after{content:'Drop here'}
+.fluid-avatar-rail{position:absolute;left:0;right:0;bottom:0;width:auto;max-width:100%;z-index:5;box-sizing:border-box;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;padding:3px 5px;scrollbar-width:thin;touch-action:pan-x;border-top:1px solid #ffffff1a;background:#11151b}
+.fluid-avatar-list{display:flex;gap:7px;align-items:center;min-width:max-content}
+.fluid-avatar-button{border:1px solid #ffffff4a;border-radius:50%;padding:0;background:#242d38;display:grid;place-items:center;width:37px;height:37px;flex:none;overflow:hidden;cursor:zoom-in;color:#f5f6fa}
+.fluid-avatar-button:hover,.fluid-avatar-button:focus-visible{border-color:#eac36c;outline:1px solid #eac36c;outline-offset:-2px}
+.fluid-avatar-button.speaking{border-color:#4ade80}.app[data-camera-info=false] .fluid-avatar-button.speaking{border-color:#ffffff4a}
+.fluid-avatar{width:100%;height:100%;position:relative;display:grid;place-items:center;font-size:14px;font-weight:700}
+.fluid-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fluid-avatar.has-image .fluid-avatar-fallback{visibility:hidden}
+.fluid-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;pointer-events:none}
+@media(pointer:coarse){.pinch-toggle{width:38px;height:22px}.pinch-toggle:after{width:16px;height:16px}.pinch-toggle:checked:after{transform:translateX(16px)}.fluid-avatar-button{width:42px;height:42px}.cams.fluid-mode .cam-tools{touch-action:pan-y}}
+`;
+
+// Keep the expanded panel usable when both columns share a narrow viewport.
+window.__SUI_THEME += `
+@media(max-width:460px){
+  .settings-row{flex-wrap:wrap;gap:8px;padding:8px}
+  .room-volume-row .range{min-width:0;flex:1}
+  .yt-head{gap:4px}.yt-volume{min-width:0;flex:0 1 64px}
+  .game-wordmark img{width:60px}
+  .game-scene-location b{overflow-wrap:anywhere}
+  .game-deck{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .side.expanded .game-scene{max-height:none}
 }
 `;

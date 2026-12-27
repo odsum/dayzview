@@ -9,7 +9,7 @@
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const prefix = () => String(ctx.F().gamePrefix || '?');
 
-  ctx.buildDock = (host) => {
+  ctx.buildDock = () => {
     const input = el('input', 'chat-input');
     input.placeholder = 'Message, then Enter';
     input.autocomplete = 'off';
@@ -79,14 +79,17 @@
     });
     const clampPosition = (left, top) => {
       const size = dockSize();
+      const stage = dock.parentElement.getBoundingClientRect();
+      // Positions are saved in viewport coordinates, as in previous releases.
+      // CSS also clamps X on every sidebar/window resize without a JS listener.
       return {
-        left: Math.max(8, Math.min(innerWidth - size.width - 8, left)),
-        top: Math.max(8, Math.min(innerHeight - size.height - 8, top)),
+        left: Math.max(stage.left, Math.min(stage.right - size.width, left)),
+        top: Math.max(0, Math.min(stage.height - size.height, top - stage.top)),
       };
     };
     const applyPosition = (left, top) => {
       const position = clampPosition(left, top);
-      dock.style.left = `${position.left}px`;
+      dock.style.setProperty('--dock-x', `${position.left}px`);
       dock.style.top = `${position.top}px`;
     };
     const savedPosition = () => {
@@ -95,7 +98,7 @@
     };
     const savePosition = () => {
       ctx.store.set(POSITION_KEY, JSON.stringify({
-        left: parseFloat(dock.style.left) || 0,
+        left: parseFloat(dock.style.getPropertyValue('--dock-x')) || 0,
         top: parseFloat(dock.style.top) || 0,
       }));
     };
@@ -116,8 +119,8 @@
         pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        left: parseFloat(dock.style.left) || dock.offsetLeft,
-        top: parseFloat(dock.style.top) || dock.offsetTop,
+        left: dock.parentElement.getBoundingClientRect().left + dock.offsetLeft,
+        top: dock.parentElement.getBoundingClientRect().top + dock.offsetTop,
       };
       dragHandle.classList.add('dragging');
     });

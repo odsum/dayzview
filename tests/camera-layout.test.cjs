@@ -46,5 +46,5 @@ test('hover action tiers follow actual tile dimensions, not window size',()=>{
 });
 test('layout script is registered before camera controller for every custom mode',()=>{
   const source=fs.readFileSync(require.resolve('../background.js'),'utf8');
-  assert.match(source,/'camera-layout\.js','cams\.js'/);
+  assert.match(source,/'camera-layout\.js','fluid-layout\.js','fluid-cams\.js','cams\.js'/);
 });

@@ -164,3 +164,29 @@ test('switching away from a legacy or custom transport needs a clean document be
   await context.applyToRoom(tab,cfg);assert.equal(page.DZV_LITE.transport,'native-composer-v4');
   assert.ok(injections.some(x=>x.includes('native-composer.js')));
 });
+
+test('sidebar refresh labels the installed build and requests a room reload only for a stale or overlapping layout',async()=>{
+ const elements=Object.fromEntries(['version','enabled','custom','prefix','panel','status','location','hero'].map(id=>[id,{textContent:'v.%ver%',checked:false,value:'',dataset:{},lastElementChild:{},firstChild:{},addEventListener(k,f){this[k]=f;}}]));
+ let result={running:true,customView:true,layout:null};
+ const chrome={runtime:{getManifest:()=>({version:'0.17.29',version_name:'0.17.29 (rail layout)'})},
+   storage:{local:{get:async defaults=>({...defaults,enabled:true,customUI:true,prefix:'!'}),set:async()=>{}},session:{get:async()=>({})},onChanged:{addListener(){}}},
+   tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}]},scripting:{executeScript:async()=>[{result}]}};
+ const context=vm.createContext({document:{getElementById:id=>elements[id]},chrome,window:{DZVArt:{scene(){}}},console});
+ vm.runInContext(fs.readFileSync(require.resolve('../popup.js'),'utf8'),context);
+ await new Promise(setImmediate);
+ assert.match(elements.version.textContent,/0\.17\.29 \(rail layout\)/);
+ assert.match(elements.status.lastElementChild.textContent,/Older room layout detected/);
+ result.layout={revision:'sidebar-rail-5px-v3',gutter:5,active:true};
+ await vm.runInContext('refreshStatus()',context);
+ assert.equal(elements.status.lastElementChild.textContent,'Running in this room.');
+ result.layout.overlap=true;
+ await vm.runInContext('refreshStatus()',context);
+ assert.match(elements.status.lastElementChild.textContent,/Room layout mismatch/);
+ result.layout.overlap=false;
+ result.layout.gutter=-10;
+ await vm.runInContext('refreshStatus()',context);
+ assert.match(elements.status.lastElementChild.textContent,/Room layout mismatch/);
+ result={running:true,customView:false,layout:null};
+ await vm.runInContext('refreshStatus()',context);
+ assert.equal(elements.status.lastElementChild.textContent,'Running in this room.');
+});

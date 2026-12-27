@@ -1,9 +1,9 @@
 // DOM model test: uses real controller + pure layout; no browser/RTC service needed.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-function fixture(){
- const cleanup=[],frames=new Map(),events=new Map(),volumes=new Map();let seq=0,discoveries=0;
+function fixture(storage=new Map()){
+ const cleanup=[],frames=new Map(),events=new Map(),volumes=new Map(),timers=new Map();let seq=0,discoveries=0;
  class Element {
-   constructor(tag){this.tag=tag;this.children=[];this.attributes=new Map();this.dataset={};this.hidden=false;this.style={setProperty:(k,v)=>this.style[k]=v};this.classes=new Set();this.classList={toggle:(c,on)=>on?this.classes.add(c):this.classes.delete(c),contains:c=>this.classes.has(c)};this.listeners={};}
+   constructor(tag){this.tag=tag;this.children=[];this.attributes=new Map();this.dataset={};this.hidden=false;this.style={setProperty:(k,v)=>this.style[k]=v};this.classes=new Set();this.classList={toggle:(c,on)=>on?this.classes.add(c):this.classes.delete(c),contains:c=>this.classes.has(c),add:(...names)=>names.forEach(n=>this.classes.add(n)),remove:(...names)=>names.forEach(n=>this.classes.delete(n))};this.listeners={};this.captures=new Set();}
    get isConnected(){return this===body||this===canvas||!!this.parentNode?.isConnected;}
    get parentElement(){return this.parentNode;}
    getAttribute(n){return this.attributes.get(n)??null;}
@@ -14,6 +14,13 @@ function fixture(){
    replaceWith(n){this.parentNode.insertBefore(n,this);this.remove();}
    remove(){if(this.parentNode){this.parentNode.children.splice(this.parentNode.children.indexOf(this),1);this.parentNode=null;}}
    addEventListener(n,fn){this.listeners[n]=fn;}
+   replaceChildren(...children){this.children.slice().forEach(n=>n.remove());this.append(...children);}
+   closest(selector){const sel=selector.split(',');for(let n=this;n;n=n.parentNode){if(sel.some(s=>s.startsWith('.')?(n.className||'').split(' ').includes(s.slice(1))||n.classes.has(s.slice(1)):s===n.tag))return n;}return null;}
+   getBoundingClientRect(){return {left:0,top:0};}
+   setPointerCapture(id){this.captures.add(id);}
+   hasPointerCapture(id){return this.captures.has(id);}
+   releasePointerCapture(id){this.captures.delete(id);}
+
  }
  const body=new Element('body'),canvas=new Element('div');canvas.clientWidth=1280;canvas.clientHeight=800;
  let sources=[];const track={readyState:'live'};
@@ -26,19 +33,20 @@ function fixture(){
  const document={body,hidden:false,createComment:()=>new Element('comment'),querySelectorAll(sel){
    assert.equal(sel,'video');discoveries++;return sources.filter(x=>x.video.parentNode===x.wrapper).map(x=>x.video);
  }};
- const users=new Map(sources.map((_,i)=>[String(i),{nick:'User '+i,username:'user'+i}]));
+ const users=new Map(sources.map((_,i)=>[String(i),{nick:'User '+i,username:'user'+i,guest:0}]));
  const ctx={users,cams:new Map(),order:[...users.keys()],usersVersion:1,ui:{cams:canvas},cameraQuality:'performance',selfHandle:'0',cameraVotes:new Map(),hiddenUsers:new Set(),
    F:()=>({gamePrefix:'$'}),nameOf:h=>users.get(h)?.nick,roleOf:()=>null,statsOf:()=>null,scoreOf:()=>0,
-   el:(t,c,txt)=>Object.assign(new Element(t),{className:c,textContent:txt??''}),node:()=>new Element('div'),
+   el:(t,c,txt)=>Object.assign(new Element(t),{className:c,textContent:txt??''}),node:(tag,cls)=>Object.assign(new Element(tag),{className:cls}),
    icon:()=>new Element('svg'),iconButton:()=>new Element('button'),setIcon:(el,icon)=>el.dataset.icon=icon,setLabel:(el,label)=>el.title=label,
    userVolume:h=>volumes.get(String(h))??100,canModerateUser:()=>true,native:{selfHandle:()=>ctx.selfHandle},
-   subscribe:(k,f)=>events.set(k,f),emit:k=>events.get(k)?.(),listen(){},onCleanup:f=>cleanup.push(f),
+   subscribe:(k,f)=>events.set(k,f),emit:(k,...args)=>events.get(k)?.(...args),listen:(target,n,fn)=>target.addEventListener?.(n,fn),onCleanup:f=>cleanup.push(f),
+   createAvatar:()=>new Element('span'),store:{json:(k,d)=>storage.has(k)?JSON.parse(storage.get(k)):d,set:(k,v)=>storage.set(k,v)},roomPath:'/room/test',timeout:(fn)=>{timers.set(++seq,fn);return seq;},clear:id=>timers.delete(id),
    gamePresence:new Map(),privateMessage:h=>ctx.lastPm=h
  };
  const window={__SUI_CTX:ctx,devicePixelRatio:2};const sandbox={window,document,requestAnimationFrame:fn=>{frames.set(++seq,fn);return seq;},cancelAnimationFrame:id=>frames.delete(id),getComputedStyle:()=>({}),console};
- for(const name of ['camera-layout.js','camera-presence.js','cams.js'])vm.runInNewContext(fs.readFileSync(require.resolve('../'+name),'utf8'),sandbox);
+ for(const name of ['camera-layout.js','camera-presence.js','fluid-layout.js','fluid-cams.js','cams.js'])vm.runInNewContext(fs.readFileSync(require.resolve('../'+name),'utf8'),sandbox);
  const flush=()=>{const pending=[...frames];frames.clear();pending.forEach(([,f])=>f());};
- return {ctx,window,document,sources,canvas,volumes,cleanup,frames,flush,discoveries:()=>discoveries};
+ return {ctx,window,document,sources,canvas,volumes,cleanup,frames,flush,storage,timers,discoveries:()=>discoveries};
 }
 test('adopt exactly one native video, coalesce layouts, respect hidden users, restore on cleanup',()=>{
  const {ctx,sources,canvas,cleanup,frames,flush,discoveries}=fixture();
@@ -120,4 +128,81 @@ test('camera disconnect while inactive releases the orphan and resumes with a va
  assert.equal(ctx.cams.size,11);
  for(const cam of ctx.cams.values())assert.ok(cam.node.style.width.endsWith('px'));
  cleanup.forEach(fn=>fn());
+});
+
+function fluidFixture(storage=new Map()){
+ const f=fixture(storage),{ctx,window,flush}=f;window.devicePixelRatio=1;ctx.cameraQuality='full';ctx.pinchMode=true;
+ const rects=[[0,0,8,6],[8,0,8,4],[8,4,8,4],[0,6,4,3],[4,6,4,3],[0,9,4,3],...[1,2,3,4,5,6].map(n=>[n,0,1,1])];
+ const key=window.DZVFluidLayout.storageKey(ctx.roomPath);
+ if(!storage.has(key))storage.set(key,JSON.stringify(rects.map(([x,y,w,h],i)=>['u:user'+i,{x,y,w,h}])));
+ ctx.users.get('11').guest=1;ctx.users.get('11').username='guest';
+ ctx.syncCams(Date.now());flush();
+ const cam=i=>ctx.cams.get(f.sources[i].video),rect=c=>['left','top','width','height'].map(k=>parseFloat(c.node.style[k]));
+ const center=c=>{const [x,y,w,h]=rect(c);return{x:x+w/2,y:y+h/2};};
+ const e=(c,p,id=1,type='mouse',t=c.video)=>({target:t,clientX:p.x,clientY:p.y,pointerId:id,pointerType:type,button:0,preventDefault(){},stopPropagation(){}});
+ const fire=(n,event)=>f.canvas.listeners[n]?.(event);
+ const drag=(from,to)=>{fire('pointerdown',e(from,center(from)));fire('pointermove',e(from,to));flush();fire('pointerup',e(from,to));flush();};
+ return {...f,cam,rect,center,e,fire,drag,key};
+}
+test('fluid gestures swap the exact slots, drop into free grid space, and ignore ranking and hover buttons',()=>{
+ const f=fluidFixture(),{ctx,cam,rect,center,e,fire,drag,flush,canvas,cleanup}=f;
+ const a=cam(0),b=cam(1),r0=rect(a),r1=rect(b);
+ assert.equal(canvas.classList.contains('fluid-mode'),true);
+ fire('pointerdown',e(a,center(a),1,'mouse',a.pmButton));assert.equal(canvas.captures.size,0);
+ fire('pointerdown',e(a,center(a)));assert.equal(a.node.classList.contains('fluid-held'),true);
+ fire('pointermove',e(a,center(b)));flush();assert.equal(b.node.classList.contains('fluid-target'),true);assert.match(a.node.style.transform,/translate3d/);
+ fire('pointerup',e(a,center(b)));assert.deepEqual(rect(a),r1);assert.deepEqual(rect(b),r0);assert.equal(a.node.style.transform,'');
+ const c=cam(5),old=rect(c);drag(c,{x:1000,y:700});assert.notDeepEqual(rect(c),old);assert.ok(rect(c)[0]>600);
+ const stable=[...ctx.cams.values()].filter(c=>!c.fluidAvatar).map(c=>[c.seq,rect(c)]);ctx.order.reverse();ctx.layoutCams();flush();assert.deepEqual([...ctx.cams.values()].filter(c=>!c.fluidAvatar).map(c=>[c.seq,rect(c)]),stable);
+ assert.equal(f.sources.every(({video,stream})=>video.srcObject===stream&&ctx.cams.get(video).video===video),true);
+ cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('pinch in place resizes and collapses video without pausing audio, avatar restores, disabling returns native smart grid',()=>{
+ const f=fluidFixture(),{ctx,cam,rect,center,e,fire,flush,canvas,cleanup}=f;
+ const a=cam(0),initial=rect(a);const p=center(a);const p1={x:p.x-40,y:p.y},p2={x:p.x+40,y:p.y};
+ const count=()=>[...ctx.cams.values()].filter(c=>c.fluidAvatar).length;
+ const before=count();fire('pointerdown',e(a,p1,1,'touch'));fire('pointerdown',e(a,p2,2,'touch'));fire('pointermove',e(a,{x:p.x-75,y:p.y},1,'touch'));fire('pointermove',e(a,{x:p.x+75,y:p.y},2,'touch'));flush();assert.ok(rect(a)[2]>initial[2]);assert.ok(count()>before);
+ fire('pointercancel',e(a,p1,1,'touch'));assert.deepEqual(rect(a),initial);assert.equal(count(),before);
+ // Shrink selected very far, then recover using the visible avatar button.
+ fire('pointerdown',e(a,p1,1,'touch'));fire('pointerdown',e(a,p2,2,'touch'));fire('pointermove',e(a,{x:p.x-3,y:p.y},1,'touch'));fire('pointermove',e(a,{x:p.x+3,y:p.y},2,'touch'));flush();
+ fire('pointerup',e(a,{x:p.x-3,y:p.y},1,'touch'));fire('pointerup',e(a,{x:p.x+3,y:p.y},2,'touch'));assert.equal(a.fluidAvatar,true);assert.equal(a.video.style.display,'none');assert.equal(a.video.srcObject,f.sources[0].stream);
+ // The analyser still samples the avatar even though its camera node is hidden.
+ let sampled=0;a.analyser={getByteTimeDomainData:levels=>{sampled++;levels.fill(255);}};a.levels=new Uint8Array(32);ctx.sampleVoice(Date.now());assert.equal(sampled,1);assert.equal(a.speaking,true);
+ const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');const button=rail.children[0].children.find(n=>n.title==='Restore camera: User 0');assert.ok(button);button.listeners.click();assert.equal(a.fluidAvatar,false);assert.equal(a.video.style.display,'block');
+ ctx.pinchMode=false;ctx.layoutCams();flush();assert.equal(rail.hidden,true);assert.equal(canvas.classList.contains('fluid-mode'),false);assert.ok([...ctx.cams.values()].every(c=>!c.node.hidden&&!c.fluidAvatar));
+ cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('custom positions persist per room, guest layout stays session-only, hide/disconnect and reset clean up',()=>{
+ const f=fluidFixture(),{ctx,cam,rect,center,drag,flush,storage,key,cleanup,canvas}=f;
+ drag(cam(0),center(cam(1)));const a=rect(cam(0)),b=rect(cam(1));const saved=JSON.parse(storage.get(key));assert.ok(saved.slots.length);assert.ok(saved.preferences.every(([id])=>id.startsWith('u:')&&id!=='u:guest'));
+ const g=fluidFixture(storage);assert.deepEqual(g.rect(g.cam(0)),a);assert.deepEqual(g.rect(g.cam(1)),b);
+ ctx.hiddenUsers.add('0');ctx.emit('people');flush();assert.equal(cam(0).node.hidden,true);ctx.hiddenUsers.delete('0');ctx.emit('people');flush();assert.equal(cam(0).node.hidden,false);
+ // An avatar disconnects, and the original stream/anchor is released (no leaked chip).
+ const victim=cam(6);assert.equal(victim.fluidAvatar,true);f.sources[6].wrapper.remove();ctx.syncCams(Date.now()+5000);flush();assert.equal(ctx.cams.has(victim.video),false);assert.equal(victim.video.srcObject,null);
+ const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');assert.ok(!rail.children[0].children.some(n=>n.title==='Restore camera: User 6'));
+ ctx.fluidCamera.reset();flush();assert.equal(storage.get(key),'[]');assert.notDeepEqual(rect(cam(0)),a);
+ g.cleanup.slice().reverse().forEach(fn=>fn());cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('fluid desktop resizing, keyboard swap, inactive cancellation and width/profile change are safe',()=>{
+ const f=fluidFixture(),{ctx,cam,rect,center,e,fire,flush,canvas,document,cleanup}=f;
+ const a=cam(0),b=cam(1),ar=rect(a),br=rect(b);let prevented=false;
+ fire('wheel',{...e(a,center(a)),shiftKey:false,deltaY:-100,preventDefault(){prevented=true;}});assert.equal(prevented,false);assert.deepEqual(rect(a),ar);
+ fire('keydown',{...e(a,center(a),1,'mouse',a.node),key:'ArrowRight',preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.deepEqual(rect(a),br);assert.deepEqual(rect(b),ar);
+ fire('wheel',{...e(a,center(a)),shiftKey:true,deltaY:-100});assert.ok(rect(a)[2]*rect(a)[3]>br[2]*br[3]);
+ const before=rect(a),p=center(a);fire('pointerdown',e(a,{x:p.x-20,y:p.y},1,'touch'));fire('pointerdown',e(a,{x:p.x+20,y:p.y},2,'touch'));fire('pointermove',e(a,{x:p.x+70,y:p.y},2,'touch'));flush();
+ document.hidden=true;ctx.fluidCamera.cancel();document.hidden=false;ctx.layoutCams();flush();assert.deepEqual(rect(a),before,'tab hide rolls back uncommitted pinch');
+ canvas.clientWidth=350;canvas.clientHeight=250;ctx.cameraQuality='performance';ctx.layoutCams();flush();assert.ok([...ctx.cams.values()].some(c=>c.fluidAvatar));
+ const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');
+ assert.equal(rail.hidden,false);assert.ok(!rail.style.left&&!rail.style.top&&!rail.style.width,'avatar rail has CSS anchors rather than stale pixel positions');
+ assert.equal(rail.style.height,'56px');
+ for(const c of ctx.cams.values())if(!c.fluidAvatar){const [x,y,w,h]=rect(c);assert.ok(x>=0&&y>=0&&x+w<=350&&y+h<=250);}
+ ctx.pinchMode=false;ctx.layoutCams();flush();ctx.pinchMode=true;ctx.layoutCams();flush();assert.ok(canvas.classList.contains('fluid-mode'));cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('precision touchpad pinch coalesces small ctrl-wheel deltas and persists only after idle',()=>{
+ const f=fluidFixture(),{ctx,cam,rect,center,e,fire,flush,frames,timers,storage,key,cleanup}=f;
+ const a=cam(0),old=rect(a),saved=storage.get(key),p=center(a);
+ for(let i=0;i<12;i++)fire('wheel',{...e(a,p),ctrlKey:true,deltaY:-5,deltaMode:0});
+ assert.equal(frames.size,1);assert.equal(timers.size,1);flush();assert.ok(rect(a)[2]>old[2]);assert.equal(storage.get(key),saved);
+ const pending=[...timers.values()];timers.clear();pending.forEach(fn=>fn());assert.notEqual(storage.get(key),saved);
+ assert.equal(ctx.cams.size,12);cleanup.slice().reverse().forEach(fn=>fn());
 });

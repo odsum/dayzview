@@ -197,7 +197,19 @@
     ctx.subscribe('cameraInfo',syncCameraInfo);
     syncCameraInfo();
     settingsRow.append(background,notificationSetting,cameraInfoSetting);
-    settings.append(settingsRow,camWidth,qualitySetting);
+    const pinchSetting=el('div','pinch-setting');
+    const pinchLabel=el('label','pinch-label');
+    const pinchToggle=el('input','pinch-toggle');pinchToggle.type='checkbox';
+    pinchToggle.setAttribute('aria-label','Pinch & Squeeze Mode');
+    pinchLabel.append(el('span','','Pinch & Squeeze Mode'),pinchToggle);
+    const pinchHint=el('small','pinch-hint','Hold and drag to swap or move. Pinch or Shift + scroll to resize.');
+    const pinchReset=el('button','pinch-reset','Reset camera layout');pinchReset.type='button';
+    const syncPinch=()=>{pinchToggle.checked=ctx.pinchMode===true;pinchReset.hidden=!pinchToggle.checked;pinchHint.hidden=!pinchToggle.checked;};
+    pinchToggle.addEventListener('change',()=>ctx.applyPinchMode?.(pinchToggle.checked));
+    pinchReset.onclick=()=>ctx.resetPinchLayout?.();
+    ctx.subscribe('pinchMode',syncPinch);syncPinch();
+    pinchSetting.append(pinchLabel,pinchHint,pinchReset);
+    settings.append(settingsRow,pinchSetting,camWidth,qualitySetting);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
       const enabled=ctx.gameNotifications===true;
@@ -300,17 +312,21 @@
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
-    const open = () => { collapsedByUser=false;ctx.clear(leaveTimer); side.classList.add('expanded'); inboxUI.refreshVisibility(); };
+    const setExpanded=value=>{
+      if(side.classList.contains('expanded')===value)return;
+      side.classList.toggle('expanded',value);
+    };
+    const open = () => { collapsedByUser=false;ctx.clear(leaveTimer);setExpanded(true);inboxUI.refreshVisibility(); };
     const collapseNow=()=>{
       collapsedByUser=true;ctx.clear(leaveTimer);
       const focused=side.getRootNode().activeElement;if(side.contains(focused))focused.blur();
-      side.classList.remove('expanded');inboxUI.closePicker();inboxUI.refreshVisibility();
+      setExpanded(false);inboxUI.closePicker();inboxUI.refreshVisibility();
     };
     const close = () => {
       ctx.clear(leaveTimer);
       leaveTimer = ctx.timeout(() => {
         if (pressing || side.matches(':hover') || side.matches(':focus-within')) return;
-        side.classList.remove('expanded');
+        setExpanded(false);
         inboxUI.closePicker();inboxUI.refreshVisibility();
         members.scrollTop = 0;
       }, COLLAPSE_DELAY_MS);

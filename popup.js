@@ -4,7 +4,8 @@
 const $ = (id) => document.getElementById(id);
 const ROOM_URL = /^https:\/\/stumblechat\.com\/room\//;
 
-$('version').textContent = $('version').textContent.replace('%ver%', chrome.runtime.getManifest().version);
+const release = chrome.runtime.getManifest();
+$('version').textContent = $('version').textContent.replace('%ver%', release.version_name || release.version);
 
 function setStatus(state, text) {
   $('status').dataset.state = state;
@@ -18,10 +19,15 @@ async function refreshStatus() {
     const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
     if(!ROOM_URL.test(tab?.url??''))return setStatus(enabled?'idle':'off',enabled?'Ready. Open a StumbleChat room.':'Off. Rooms look like the original site.');
     const [{result}] = await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:()=>({
-      needsReload:!!window.DZV_NEEDS_NATIVE_RELOAD,running:!!(window.SUI||window.DZV_LITE||window.DZV_BOT),lite:window.DZV_LITE?.snapshot?.()??null
+      needsReload:!!window.DZV_NEEDS_NATIVE_RELOAD,running:!!(window.SUI||window.DZV_LITE||window.DZV_BOT),lite:window.DZV_LITE?.snapshot?.()??null,
+      customView:!!window.SUI,layout:window.__SUI_CTX?.layoutDiagnostics?.()??null
     })});
     if(result?.needsReload)return setStatus('reload','Mode saved · reload current room for clean native chat.');
     if(!enabled)return setStatus(result?.running?'reload':'off',result?.running?'Off requested, but scripts remain. Reload the room.':'Off in this room.');
+    if(result?.customView && result.layout?.revision !== 'sidebar-rail-5px-v3')
+      return setStatus('reload','Older room layout detected · reload current room to apply the sidebar fix.');
+    if(result?.layout?.active && (Math.abs(result.layout.gutter-5)>0.5||result.layout.overlap))
+      return setStatus('reload','Room layout mismatch · reload current room and check diagnostics.');
     if(result?.lite){
       const l=result.lite;
       if(!l.settingsReady||!l.playerMode)return setStatus('reload','Native chat · waiting for player settings');
@@ -151,11 +157,11 @@ $('chat-diagnostics')?.addEventListener('click',async()=>{
         tag:e.tagName,id:e.id||undefined,classes:typeof e.className==='string'?e.className.slice(0,100):undefined,
         publicComposer:window.DZVNativeComposer?.isPublicComposer(e)??undefined
       }));
-      return {customView:!!window.SUI,player:window.DZV_LITE?.snapshot?.()??null,operator:window.DZV_BOT?.snapshot?.()??null,
+      return {customView:!!window.SUI,layout:window.__SUI_CTX?.layoutDiagnostics?.()??null,player:window.DZV_LITE?.snapshot?.()??null,operator:window.DZV_BOT?.snapshot?.()??null,
         needsReload:!!window.DZV_NEEDS_NATIVE_RELOAD,siteGlobal:!!site,selfHandlePresent:site?.Self?.handle!=null,
         socketState:ws?.readyState??null,nativePrototypeSend:nativeSend,fields};
     }});
-    report.value=JSON.stringify({version:chrome.runtime.getManifest().version,settings:cfg,...result},null,2);
+    report.value=JSON.stringify({version:release.version,build:release.version_name||release.version,settings:cfg,...result},null,2);
     report.focus();report.select();
   }catch(e){report.value='Could not inspect room: '+String(e.message??e).slice(0,160);}
 });
