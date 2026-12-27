@@ -15,7 +15,7 @@
     if (art && art.kind !== 'district') ctx.gameFocus = art;
     if(next || art) ctx.emit('gameScene');
   };
-  const clearScene = () => { ctx.gameLevels=new Map();ctx.emit('gameLevels');ctx.gameDistrict = ctx.gameFocus = null; ctx.emit('gameScene'); };
+  const clearScene = () => { window.DZVCameraPresence?.update(ctx,[]);ctx.gameDistrict = ctx.gameFocus = null; ctx.emit('gameScene'); };
   const look = async () => {
     if (!entered) return;
     const user = entered;
@@ -122,10 +122,13 @@
       }
       const levelUsers=[...(ctx.users?.values?.()??[])].filter(u=>Number(u.guest)!==1&&typeof u.username==='string'&&u.username!=='guest').map(u=>u.username).slice(0,100);
       const res = await ask('events', { username: entered, after: cursor,levelUsers });
+      if(res.off){entered=null;clearScene();retryAt=Date.now()+10000;return;}
       if (res.error) return failed(res);
       cursor = res.cursor;
-      ctx.gameLevels=new Map((Array.isArray(res.players)?res.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));ctx.emit('gameLevels');
-      if (ctx.gameNotifications) for (const e of res.events) if(!e.private||e.type==='home.raid.alert') notice(ctx.wire.labelOf(e.type), e.text);
+      window.DZVCameraPresence?.update(ctx,res.players);
+      const mine=ctx.gamePresence?.get(entered);
+      if(mine?.district&&mine.district.slug!==ctx.gameDistrict?.slug){ctx.gameDistrict=mine.district;ctx.gameFocus=null;ctx.emit('gameScene');}
+      if (ctx.gameNotifications) for (const e of res.events??[]) if(!e.private||e.type==='home.raid.alert') notice(ctx.wire.labelOf(e.type), e.text);
     } finally { busy = false; }
   }
 

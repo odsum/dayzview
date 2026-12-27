@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.25.** Use the matching
+**Current version: 0.17.26.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `016_home_market_raids.sql`.
 
@@ -549,3 +549,14 @@ Select a suggested account from the active custom room or enter the name manuall
 ordinary public bubbles immediately, excludes them from message-based rankings and bot analytics,
 without changing which users may send game commands to the relay. It does not suppress
 private inbox conversations or hide cameras. Native room view is not modified by this popup filter.
+
+
+### 0.17.26 — Kingpins, camera HUD & arsenal
+
+![Rafael El Rey Varela](assets/npcs/rafael-el-rey-varela.webp)
+![Dante The Crown Moretti](assets/npcs/dante-the-crown-moretti.webp)
+
+* Rafael (LV 25, The Docks) leads Reyes International; Dante (LV 22, Little Italy) leads The Crown Syndicate. Both are original fictional NPCs, rival gang leaders with recruitable crews and rotating district gigs.
+* Four additional residents and four original fictional weapons use the existing amber/teal item artwork palette. Use shop shortcuts 26–29; live prices and eligibility come from the engine.
+* Camera HUD: subtle level, green/red health bar, compact fictional district marker. The center hover row offers private messages, eligible player fights/mugs, and separate up/down camera votes. Controls are local to the room and respect game mode and district availability.
+* Authenticated player and operator event polling carries city-scoped level, health percentage and district updates. No private balances or real-world location information is in the camera payload. Update the engine before the extension.

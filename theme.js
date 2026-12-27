@@ -464,11 +464,14 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .nick.role-super { --role-color: #c084fc; }
 .nick.role-mod { --role-color: #60a5fa; }
 .nick.role-operator { --role-color: #34d399; }
-.cam-vote { position: absolute; z-index: 1; top: 10px; right: 10px; width: 38px; height: 38px; font-size: 20px; opacity: 0; pointer-events: none; transform: scale(.9);
-  transition: opacity var(--fast), transform var(--med) var(--ease), background var(--fast), color var(--fast); }
-.cam-vote .icon { opacity: .65; transition: opacity var(--fast), transform var(--med) var(--ease); }
-.cam-vote.downvote { color: #fca5a5; }
-.cam-vote.downvote .icon { transform: rotate(180deg); }
+.cam-center-actions {position:absolute;z-index:6;top:50%;left:50%;transform:translate(-50%,-50%) scale(.96);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;max-width:95%;padding:4px;border-radius:9px;background:#0e1218b8;opacity:0;pointer-events:none;transition:opacity var(--fast),transform var(--fast)}
+.cam-center-actions[hidden],.cam-center-actions button[hidden]{display:none!important}
+.cam-center-actions .ibtn.glass{width:30px;height:30px;font-size:16px;border-width:1px}
+.cam-center-actions .cam-game-action{color:#f2ca7e}
+.cam-center-actions .downvote{color:#fca5a5}
+.cam-center-actions button:disabled{opacity:.35;cursor:not-allowed}
+.cam:hover .cam-center-actions,.cam:focus-within .cam-center-actions{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+@media (hover:none){.cam-center-actions{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}}
 .cam-hover-controls { position: absolute; z-index: 4; right: 8px; bottom: 8px; display: flex; flex: none; align-items: center; gap: 5px; opacity: 0; pointer-events: none;
   transform: translateY(4px); transition: opacity var(--fast), transform var(--med) var(--ease); }
 .cam-hover-controls[hidden] { display: none; }
@@ -481,7 +484,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .cam:hover .cam-moderation-actions, .cam:focus-within .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
 .cam-hover-volume { display: flex; align-items: center; width: 72px; height: 28px; padding: 0 7px; border: 1px solid #ffffff99; border-radius: 999px;
   background: #101522ee; }
-.cam:hover .cam-vote, .cam:focus-within .cam-vote { opacity: 1; pointer-events: auto; transform: none; }
+
 .cam:hover .cam-hover-controls, .cam:focus-within .cam-hover-controls { opacity: 1; pointer-events: auto; transform: none; }
 
 /* ===== Narrow windows ===== */
@@ -491,7 +494,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   :host { --panel: 280px; }
 }
 @media (hover: none) {
-  .cam-vote, .cam-hover-controls, .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
+  .cam-hover-controls, .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
   .member-actions { width: 74px; opacity: 1; }
 }
 /* Short motion only: people who ask for less motion get state changes without the travel. */
@@ -558,8 +561,8 @@ window.__SUI_THEME += `
 .game-scene-top .game-scene-location{flex:1;min-width:0}
 .game-wordmark img{width:86px;height:auto;display:block;border-radius:2px;mask-image:linear-gradient(90deg,transparent,#000 5% 95%,transparent)}
 .game-wordmark{flex:none;color:#efc477;text-shadow:0 1px 2px #000;font:900 13px/1 system-ui,sans-serif;letter-spacing:-.035em}
-.game-scene-art{width:31px;height:31px;border:1px solid #7b8d93;border-radius:2px}
-.game-scene-location b{color:#f2ca7e;letter-spacing:.08em;font-size:12px;font-weight:850}
+.game-scene-art{width:25px;height:25px;border:1px solid #7b8d93;border-radius:2px}
+.game-scene-location b{color:#f2ca7e;letter-spacing:.06em;font-size:11px;font-weight:850}
 .game-scene-location small{color:#b5c6cc;font-size:10px}
 .game-deck{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
 .game-deck-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:32px;padding:3px 1px;border:1px solid #516573;border-radius:2px;background:#152832;color:#e8cf9f;font:700 9px/1.1 system-ui,sans-serif}
@@ -582,7 +585,16 @@ window.__SUI_THEME += `
 .side.expanded .member{height:32px;gap:6px}
 .side.expanded .member-avatar{width:28px;height:28px}
 .side.expanded .member-name{padding:2px 6px;font-size:11px}
-.cam-level{position:absolute;top:7px;right:8px;z-index:3;padding:2px 7px;border-radius:4px;border:1px solid #ffffff50;background:#1118;color:#ffffffc9;font-size:11px;font-weight:800;letter-spacing:.045em;text-shadow:0 1px 4px #000;pointer-events:none}
-.cam-level[hidden]{display:none!important}
+.cam-level{position:absolute;top:6px;right:7px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding:3px 5px;border-radius:4px;background:#1119;color:#fff;font-size:10px;font-weight:800;letter-spacing:.035em;text-shadow:0 1px 4px #000;pointer-events:none;opacity:.32;transition:opacity var(--fast)}
+.cam:hover .cam-level,.cam:focus-within .cam-level{opacity:1}
+.cam-level-row{display:flex;align-items:center;gap:5px}
+.cam-health{display:block;width:38px;height:4px;border-radius:2px;background:#aa3338;overflow:hidden}
+.cam-health-fill{display:block;height:100%;background:#62d88b}
+.cam-location{display:flex;align-items:center;gap:2px;font-size:9px;font-weight:500;max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam-location .icon{width:9px;height:9px;flex:none}
+.cam-location span{overflow:hidden;text-overflow:ellipsis}
+.cam-level[hidden],.cam-health[hidden],.cam-location[hidden]{display:none!important}
+@media(hover:none){.cam-level{opacity:.85}}
+
 .side.expanded .rail-section-button{display:none}
 `;

@@ -21,6 +21,8 @@
     screen: '<rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16.5V20"/>',
     folder: '<path d="M3 6.5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    fight: '<path d="m5 4 15 15m-1-15L4 19M3 3l5 1-4 4zM21 3l-5 1 4 4zM3 16l5 5M16 21l5-5"/>',
+    'arrow-down': '<path d="M12 5v14m-6.5-6.5L12 19l6.5-6.5"/>',
     'arrow-up': '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>',
     'arrow-left': '<path d="M19 12H5M11.5 5.5L5 12l6.5 6.5"/>',
     play: '<path class="f" d="M8 5.5v13a1 1 0 0 0 1.5.9l10.5-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/>',

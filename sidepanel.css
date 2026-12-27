@@ -198,3 +198,10 @@ nav .icon{width:22px;height:22px}
 .security-option b,.security-option small{display:block}
 .security-option small{font-size:10px;opacity:.75;margin-top:3px;line-height:1.35}
 .security-option button{flex-shrink:0}
+
+/* Compact district HUD and travel control */
+#where{font-size:clamp(18px,5.6vw,25px)}
+.travel-toggle .icon{width:15px;height:15px}
+
+.person-row.kingpin{border-color:#b38b45;background:linear-gradient(120deg,#32291c,#172229)}
+.person-row.kingpin .person-info b{color:#f1ca81}

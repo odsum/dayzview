@@ -316,6 +316,62 @@ window.DZV = {
         "rarity": "everyday",
         "kit": "shiftline"
       }
+    },
+    {
+      "shortcut": 26,
+      "key": "brass-regent",
+      "name": "Brass Regent",
+      "emoji": "🔫",
+      "price": 550,
+      "meta": {
+        "slot": "weapon",
+        "attack": 9,
+        "level": 3,
+        "firearm": true,
+        "licence": true
+      }
+    },
+    {
+      "shortcut": 27,
+      "key": "midnight-compact",
+      "name": "Midnight Compact",
+      "emoji": "🔫",
+      "price": 850,
+      "meta": {
+        "slot": "weapon",
+        "attack": 11,
+        "level": 5,
+        "firearm": true,
+        "licence": true
+      }
+    },
+    {
+      "shortcut": 28,
+      "key": "iron-sentinel",
+      "name": "Iron Sentinel",
+      "emoji": "🔫",
+      "price": 1180,
+      "meta": {
+        "slot": "weapon",
+        "attack": 12,
+        "level": 6,
+        "firearm": true,
+        "licence": true
+      }
+    },
+    {
+      "shortcut": 29,
+      "key": "nightwatch-carbine",
+      "name": "Nightwatch Carbine",
+      "emoji": "🔫",
+      "price": 2100,
+      "meta": {
+        "slot": "weapon",
+        "attack": 15,
+        "level": 8,
+        "firearm": true,
+        "illegal": true
+      }
     }
   ],
   "BUSINESSES": [
@@ -401,7 +457,11 @@ window.DZV = {
         "shotgun",
         "vest",
         "blockguard-coat",
-        "blockguard-wraps"
+        "blockguard-wraps",
+        "brass-regent",
+        "midnight-compact",
+        "iron-sentinel",
+        "nightwatch-carbine"
       ]
     }
   ],
@@ -745,6 +805,38 @@ window.DZV = {
       "level": 3,
       "minutes": 20,
       "heat": 28
+    },
+    {
+      "key": "crown_audience",
+      "title": "The Crown’s Audience",
+      "emoji": "♛",
+      "boss": "Dante \"The Crown\" Moretti",
+      "item": null,
+      "quantity": 1,
+      "to": "grocery",
+      "reward": 220,
+      "xp": 115,
+      "rep": 4,
+      "level": 5,
+      "minutes": 15,
+      "heat": 0,
+      "skill": "communication"
+    },
+    {
+      "key": "rey_accord",
+      "title": "El Rey’s Accord",
+      "emoji": "👑",
+      "boss": "Rafael \"El Rey\" Varela",
+      "item": null,
+      "quantity": 1,
+      "to": "garage",
+      "reward": 300,
+      "xp": 150,
+      "rep": 5,
+      "level": 7,
+      "minutes": 15,
+      "heat": 0,
+      "skill": "communication"
     }
   ],
   "NPCS": [
@@ -840,6 +932,63 @@ window.DZV = {
       "district": "downtown",
       "level": 4,
       "weapon": "pistol"
+    },
+    {
+      "name": "Celeste \"The Ledger\"",
+      "emoji": "📊",
+      "role": "boss",
+      "district": "downtown",
+      "level": 8,
+      "job": "entrepreneur",
+      "artKey": "celeste-the-ledger"
+    },
+    {
+      "name": "Elias Park",
+      "emoji": "📰",
+      "role": "worker",
+      "district": "market",
+      "level": 3,
+      "job": "reporter",
+      "artKey": "elias-park"
+    },
+    {
+      "name": "Captain Vega",
+      "emoji": "👮",
+      "role": "police",
+      "district": "industrial",
+      "level": 6,
+      "job": "police",
+      "weapon": "baton",
+      "artKey": "captain-vega"
+    },
+    {
+      "name": "Rico \"Lucky\"",
+      "emoji": "🎲",
+      "role": "criminal",
+      "district": "docks",
+      "level": 4,
+      "weapon": "brass-regent",
+      "artKey": "rico-lucky"
+    },
+    {
+      "name": "Dante \"The Crown\" Moretti",
+      "emoji": "♛",
+      "role": "kingpin",
+      "district": "market",
+      "level": 22,
+      "weapon": "iron-sentinel",
+      "artKey": "dante-the-crown-moretti",
+      "crew": "The Crown Syndicate"
+    },
+    {
+      "name": "Rafael \"El Rey\" Varela",
+      "emoji": "👑",
+      "role": "kingpin",
+      "district": "docks",
+      "level": 25,
+      "weapon": "nightwatch-carbine",
+      "artKey": "rafael-el-rey-varela",
+      "crew": "Reyes International"
     }
   ],
   "PROPERTIES": [

@@ -41,7 +41,7 @@
   const handleFor=name=>{for(const [h,u] of users)if(h!==self&&account(u)===name)return h;return null;};
   function reset(){
     epoch++;active=false;outbound.clear();inbox.length=0;lastPoll=-Infinity;
-    const view=window.__SUI_CTX;if(view){view.gameLevels=new Map();view.emit?.('gameLevels');}
+    const view=window.__SUI_CTX;if(view){window.DZVCameraPresence?.update(view,[]);}
   }
   const clear=()=>{reset();chat?.reset();users.clear();activity.clear();activitySince=Date.now();commandCount=ignoredCount=0;self=null;recent.clear();naming.clear();frameIds.clear();};
   function onMessage(e){
@@ -291,14 +291,14 @@
     for(const [n,t] of recent)if(now-t>120000)recent.delete(n);
     for(const [n,t] of naming)if(now-t>120000)naming.delete(n);
     for(const [id,t] of frameIds)if(now-t>120000)frameIds.delete(id);
-    if(!busy&&now-lastPoll>=10000){
+    if(!busy&&now-lastPoll>=5000){
       lastPoll=now;busy=true;
       try{
         const result=await ask(active?'events':'start',active?{after:cursor,online:privateReady()?[...users.values()].map(account).filter(Boolean).slice(0,100):[],homeAlerts:privateReady(),levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
         if(dead||generation!==epoch||paused)return;
-        if(result.off||result.error){const view=window.__SUI_CTX;if(view){view.gameLevels=new Map();view.emit?.('gameLevels');}active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
+        if(result.off||result.error){const view=window.__SUI_CTX;if(view){window.DZVCameraPresence?.update(view,[]);}active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
         cursor=result.cursor;
-        const view=window.__SUI_CTX;if(view){view.gameLevels=new Map((Array.isArray(result.players)?result.players:[]).filter(p=>typeof p.username==='string'&&Number.isSafeInteger(p.level)&&p.level>0).map(p=>[p.username.toLowerCase(),p.level]));view.emit?.('gameLevels');}
+        const view=window.__SUI_CTX;if(view){window.DZVCameraPresence?.update(view,result.players);}
         if(!active){if(typeof result.city==='string'&&result.city.trim())cityName=result.city;active=true;tell(state());}
         // The toggle applies to scheduled news, never command replies. No PM fallback.
         // Victim alerts are explicitly addressed private events, never a fallback for city news.

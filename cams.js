@@ -12,25 +12,6 @@
   const UNMATCHED_RETRY_MS = 2000;
 
   let audioContext = null, camSeq = 0, lastSync = Date.now(), lastVoice = Date.now(), layoutKey = '';
-  let shiftHeld = false;
-
-  function updateVoteButton(cam) {
-    const down = shiftHeld;
-    cam.voteButton.classList.toggle('downvote', down);
-    cam.voteButton.setAttribute('aria-label', `${down ? 'Downvote' : 'Upvote'} ${cam.owner ? ctx.nameOf(cam.owner) : 'camera'}`);
-    cam.voteButton.title = down ? 'Downvote camera' : 'Upvote camera (hold Shift to downvote)';
-  }
-
-  function setShiftHeld(held) {
-    if (shiftHeld === held) return;
-    shiftHeld = held;
-    for (const cam of cams.values()) updateVoteButton(cam);
-  }
-
-  ctx.listen(window, 'keydown', (event) => setShiftHeld(event.shiftKey));
-  ctx.listen(window, 'keyup', (event) => setShiftHeld(event.shiftKey));
-  ctx.listen(window, 'blur', () => setShiftHeld(false));
-
   // ---- Matching a <video> to a user (best-effort, from the markup around it) ----
   function ownerOf(source, anchor = null) {
     // Build the lookup once, then walk nodes without allocating arrays for every ancestor.
@@ -308,21 +289,44 @@
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
-    cam.voteButton.hidden = owner == null;
+    cam.centerActions.hidden = owner == null;
     cam.hoverControls.hidden = owner == null;
     cam.muted.hidden = owner == null;
-    updateVoteButton(cam);
+
     syncActions(cam);
     syncLevel(cam);
   }
 
+  const presence=()=>window.DZVCameraPresence;
   function syncLevel(cam){
-    const user=cam.owner==null?null:ctx.users.get(String(cam.owner));
-    const level=typeof user?.username==='string'&&Number(user.guest)!==1&&user.username.toLowerCase()!=='guest'?ctx.gameLevels?.get(String(user.username).toLowerCase()):null;
-    const label=Number.isSafeInteger(level)&&level>0?'LV '+level:'';
-    cam.levelBadge.hidden=!label;if(cam.levelBadge.textContent!==label)cam.levelBadge.textContent=label;
+    const own=cam.owner==null?null:ctx.users.get(String(cam.owner));
+    const p=presence()?.player(ctx.gamePresence,own);
+    const me=presence()?.player(ctx.gamePresence,ctx.users.get(String(ctx.selfHandle)));
+    const other=cam.owner!=null&&String(cam.owner)!==String(ctx.selfHandle);
+    const label=p?'LV '+p.level:'';
+    cam.levelBadge.hidden=!label;
+    if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
+    cam.health.hidden=p?.health==null;
+    if(p?.health!=null){cam.healthFill.style.width=p.health+'%';cam.health.title='Health '+p.health+'%';cam.health.setAttribute('aria-label',cam.health.title);}
+    cam.location.hidden=!p?.district;
+    if(cam.locationText.textContent!==(p?.district?.name??''))cam.locationText.textContent=p?.district?.name??'';
+    cam.pmButton.hidden=!other;
+    const gameActions=other&&!!p&&!!me&&typeof ctx.play==='function';
+    const reason=presence()?.availability(me,p)??'Game not available';
+    for(const [button,action] of [[cam.fightButton,'Fight'],[cam.mugButton,'Mug']]){
+      const disabledReason=reason||(action==='Fight'&&((me?.health??100)<20||(p?.health??100)<20)?'Player is too hurt':'');
+      button.hidden=!gameActions;button.disabled=!!disabledReason;
+      ctx.setLabel(button,disabledReason||action+' '+(p?.name??'player'));
+    }
   }
   ctx.subscribe('gameLevels',()=>{for(const cam of cams.values())syncLevel(cam);});
+  function gameAction(cam,command){
+    const p=presence()?.player(ctx.gamePresence,ctx.users.get(String(cam.owner)));
+    const me=presence()?.player(ctx.gamePresence,ctx.users.get(String(ctx.selfHandle)));
+    if(String(cam.owner)===String(ctx.selfHandle)||presence()?.availability(me,p)!=='')return;
+    if(command==='fight'&&((me?.health??100)<20||(p?.health??100)<20))return;
+    ctx.play?.(String(ctx.F().gamePrefix||'?')+command+' '+p.name);
+  }
 
   ctx.syncCams = (now) => {
     const ui = ctx.ui;
@@ -373,7 +377,14 @@
         video.style.setProperty('object-fit', 'cover', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');
-        const levelBadge=el('span','cam-level');levelBadge.hidden=true;
+        const levelBadge=el('div','cam-level');levelBadge.hidden=true;
+        const levelText=el('span','cam-level-text');
+        const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');
+        const healthFill=el('span','cam-health-fill');health.append(healthFill);
+        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health);
+        const location=el('span','cam-location');location.hidden=true;
+        const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
+        levelBadge.append(levelRow,location);
         const muted = el('span', 'cam-muted');
         muted.append(ctx.icon('volume-x'));
         muted.hidden = true;
@@ -404,10 +415,16 @@
         moderationActions.hidden = true;
         const bottomControls = el('div', 'cam-bottom-controls');
         bottomControls.append(label);
-        const voteButton = ctx.iconButton('arrow-up', 'Upvote camera', 'ibtn glass cam-vote');
-        box.append(video, levelBadge, bottomControls, moderationActions, hoverControls, voteButton);
+        const centerActions=el('div','cam-center-actions');centerActions.hidden=true;
+        const pmButton=ctx.iconButton('message','Private message','ibtn glass');
+        const fightButton=ctx.iconButton('fight','Fight player','ibtn glass cam-game-action');
+        const mugButton=ctx.iconButton('coin','Mug player','ibtn glass cam-game-action');
+        const voteUp=ctx.iconButton('arrow-up','Upvote camera','ibtn glass cam-vote');
+        const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
+        centerActions.append(pmButton,fightButton,mugButton,voteUp,voteDown);
+        box.append(video, levelBadge, bottomControls, moderationActions, hoverControls, centerActions);
         ui.cams.append(box);
-        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, voteButton, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,healthFill,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();
@@ -431,17 +448,17 @@
             if (cam.owner != null) ctx.native.moderationAction(cam.owner, action);
           });
         }
-        voteButton.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (cam.owner == null) return;
-          const handle = String(cam.owner);
-          const delta = event.shiftKey || shiftHeld ? -1 : 1;
-          ctx.cameraVotes.set(handle, (ctx.cameraVotes.get(handle) || 0) + delta);
-          ctx.updateOrder(Date.now(), true);
-          ctx.layoutCams();
-          ctx.emit('people');
-        });
+        for(const [button,action] of [[pmButton,'pm'],[fightButton,'fight'],[mugButton,'mug'],[voteUp,'up'],[voteDown,'down']]){
+          button.addEventListener('click',event=>{
+            event.preventDefault();event.stopPropagation();
+            if(cam.owner==null)return;
+            if(action==='pm'){ctx.privateMessage?.(String(cam.owner));return;}
+            if(action==='fight'||action==='mug'){gameAction(cam,action);return;}
+            const handle=String(cam.owner);
+            ctx.cameraVotes.set(handle,(ctx.cameraVotes.get(handle)||0)+(action==='up'?1:-1));
+            ctx.updateOrder(Date.now(),true);ctx.layoutCams();ctx.emit('people');
+          });
+        }
         cams.set(source, cam);
         changed = true;
       }

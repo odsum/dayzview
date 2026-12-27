@@ -128,7 +128,14 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       const visible=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100);
       const suffix=visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
       const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}`,{token});
-      return DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled']))?result:{off:true};
+      const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+      const current=(await chrome.storage.session.get(seatKey))[seatKey];
+      if(!DZVMode.playerAllowed(latest)||latest.serverUrl!==serverUrl||!matchesSeat(current)||current.token!==token||current.enteredAt!==stored.enteredAt)return {off:true};
+      const district=(Array.isArray(result.players)?result.players:[]).find(p=>p.username===username)?.district;
+      if(typeof district?.slug==='string'&&typeof district?.name==='string'&&(district.slug!==current.district?.slug||district.name!==current.district?.name)){
+        await chrome.storage.session.set({[seatKey]:{...current,district:{slug:district.slug,name:district.name}}});
+      }
+      return result;
     }
     if (op === 'leave') return await call(`${url}/leave`, { token, body: {} });
     return { error: 'unknown request' };

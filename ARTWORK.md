@@ -67,3 +67,7 @@ Blockguard Coat, Blockguard Wrist Wraps, Shiftline Messenger Bag and Shiftline
 Work Boots are cropped to individual square WebP cards in assets/items.
 Estate cards deliberately reuse the original district artwork. All six new
 items are mapped by engine item key, not by user-supplied external URLs.
+
+## 0.17.26 expansion
+
+Original generated portraits matched to the existing amber/teal cinematic game art: Celeste, Elias, Captain Vega, Rico, Dante and Rafael. Rafael is the featured kingpin; Dante is his rival. Four new original weapon item tiles use metallic warm highlights, teal rims and dark backgrounds consistent with the existing inventory. All portraits 320×320 and weapon tiles 240×240 WebP. No external art URLs required.

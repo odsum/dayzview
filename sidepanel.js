@@ -156,7 +156,7 @@ function peoplePanel(){
     const buttons=n.npc?[act('Talk','talk '+name)]:[];
     if(playerSummary?.availability?.officer)buttons.push(act('Search','search '+name),act('Arrest','arrest '+name));else buttons.push(act('Fight','fight '+name),act('Mug','mug '+name),...(!n.npc?[act('Raid home','heist house '+name)]:[]));
     const art=n.npc?(A.ref('npc',n.artKey)??A.find('npc',n.name)):null;
-    const entry=el('article','person-row',el('div','person-avatar',image(art,icon('user'))),el('div','person-info',el('b','',n.name),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null),row(...buttons));
+    const entry=el('article','person-row'+(n.role==='kingpin'?' kingpin':''),el('div','person-avatar',image(art,icon('user'))),el('div','person-info',el('b','',n.name),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null),row(...buttons));
     return entry;
   });
   return [el('div','people-heading',el('div','',el('h2','','People in '+districtName(district)),el('small','',count+' nearby')),filter,act('Refresh','look')),el('div','people-list',...entries),...(!entries.length?[text('No matching people in this district.')]:[])];
@@ -362,6 +362,8 @@ async function refresh(){
     if(res?.events && seatKey===k){cursor=res.cursor??cursor;events=[...events,...res.events].slice(-60);renderWire();}
     const stats=await summary;
     if(seatKey===k){
+      const mine=(Array.isArray(res?.players)?res.players:[]).find(p=>p.username===seat.username);
+      if(mine?.district?.slug&&mine.district.name)setDistrict(mine.district);
       if(stats?.profile){
         const estateChanged=JSON.stringify(stats.estate)!==JSON.stringify(playerSummary?.estate)||JSON.stringify(stats.home)!==JSON.stringify(playerSummary?.home);
         playerSummary=stats;

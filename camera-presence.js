@@ -1,0 +1,26 @@
+// One narrow public DTO for both the player and operator event feed.
+(() => {
+  'use strict';
+  function read(players) {
+    const result=new Map();
+    for(const p of Array.isArray(players)?players:[]){
+      if(typeof p?.username!=='string'||! /^[a-z0-9_.-]{2,32}$/i.test(p.username)||!Number.isSafeInteger(p.level)||p.level<1)continue;
+      const district=typeof p.district?.slug==='string'&&typeof p.district?.name==='string'?{slug:p.district.slug,name:p.district.name}:null;
+      result.set(p.username.toLowerCase(),{level:p.level,name:typeof p.name==='string'?p.name:null,health:Number.isInteger(p.health)?Math.max(0,Math.min(100,p.health)):null,district,status:p.status??null});
+    }
+    return result;
+  }
+  function player(map,user){return user&&Number(user.guest)!==1&&typeof user.username==='string'&&user.username.toLowerCase()!=='guest'?map?.get(user.username.toLowerCase()):null;}
+  function availability(me,target){
+    if(!me||!target?.name||!me.district||!target.district)return 'Game player not available';
+    if(me.status!=='active'||target.status!=='active')return 'Player unavailable';
+    if(me.district.slug!==target.district.slug)return 'Travel to '+target.district.name+' first';
+    return '';
+  }
+  function update(ctx,players){
+    ctx.gamePresence=read(players);
+    ctx.gameLevels=new Map([...ctx.gamePresence].map(([u,p])=>[u,p.level]));
+    ctx.emit?.('gameLevels');
+  }
+  window.DZVCameraPresence={read,player,availability,update};
+})();

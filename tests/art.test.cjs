@@ -11,7 +11,7 @@ const context = vm.createContext({window:win,document,URL,location:{protocol:'ch
 for(const f of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),context,{filename:f});
 const {DZV:C,DZVArt:A,__SUI_CTX:ctx}=win;
 const same = (got,want)=>assert.deepEqual(JSON.parse(JSON.stringify(got)),want);
-test('all 51 art files and job/mission mappings resolve to shipped WebP assets',()=>{
+test('all 61 art files and job/mission mappings resolve to shipped WebP assets',()=>{
   const maps={district:C.DISTRICTS,item:C.ITEMS,business:C.BUSINESSES,npc:C.NPCS,job:C.JOBS,mission:C.MISSIONS};
   const unique=new Set();
   for(const [kind,list] of Object.entries(maps))for(const e of list){
@@ -20,7 +20,7 @@ test('all 51 art files and job/mission mappings resolve to shipped WebP assets',
     assert.ok(fs.existsSync(path.join(root,'assets',p)),p);
     unique.add(p);
   }
-  assert.equal(unique.size,51);
+  assert.equal(unique.size,61);
 });
 test('server IDs take precedence over text; never accept a URL or unknown kind',()=>{
   same(A.primary({rows:['Coffee'],visual:{primary:{kind:'item',key:'medkit'}}}),{kind:'item',key:'medkit'});
