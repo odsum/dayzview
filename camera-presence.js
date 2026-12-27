@@ -18,7 +18,13 @@
     return '';
   }
   function update(ctx,players){
-    ctx.gamePresence=read(players);
+    const next=read(players), old=ctx.gamePresence;
+    if(old && old.size===next.size && [...next].every(([key,p])=>{
+      const before=old.get(key);
+      return before && before.level===p.level && before.name===p.name && before.health===p.health &&
+        before.status===p.status && before.district?.slug===p.district?.slug && before.district?.name===p.district?.name;
+    }))return;
+    ctx.gamePresence=next;
     ctx.gameLevels=new Map([...ctx.gamePresence].map(([u,p])=>[u,p.level]));
     ctx.emit?.('gameLevels');
   }

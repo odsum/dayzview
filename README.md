@@ -1,9 +1,9 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.26.** Use the matching
+**Current version: 0.17.27.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
-`016_home_market_raids.sql`.
+`017_kingpins_and_arsenal.sql`.
 
 ![HU$TLE City — NSS Presents: Mo’ Money Mo’ Problems](assets/ui/title-screen.png)
 
@@ -435,7 +435,7 @@ The engine's carried-cash risk is capped; savings in the bank are unaffected.
 ## 0.17.20 — HU$TLE City
 
 The updated title and sidebar wordmark share the same art. The title splash
-lasts six seconds after loading, fades in/out, appears only once per successful
+lasts two seconds after loading, fades in/out, appears only once per successful
 player room session, and never blocks chat or appears in Operator mode.
 Reduced-motion users get the same duration without animation.
 
@@ -560,3 +560,27 @@ private inbox conversations or hide cameras. Native room view is not modified by
 * Four additional residents and four original fictional weapons use the existing amber/teal item artwork palette. Use shop shortcuts 26–29; live prices and eligibility come from the engine.
 * Camera HUD: subtle level, green/red health bar, compact fictional district marker. The center hover row offers private messages, eligible player fights/mugs, and separate up/down camera votes. Controls are local to the room and respect game mode and district availability.
 * Authenticated player and operator event polling carries city-scoped level, health percentage and district updates. No private balances or real-world location information is in the camera payload. Update the engine before the extension.
+
+
+### 0.17.27 — Camera performance and responsive actions
+
+* **Settings → Camera rendering:** Performance (default) limits total displayed
+  camera pixels to 1.44 million physical pixels, with a 960px physical-width cap
+  per largest tile; Balanced uses 2.07 million and 1280px; Full size uses the
+  previous ranked layout and 1920 CSS-pixel largest tile cap. The existing
+  container-width slider still works. Performance and Balanced preserve the
+  full camera frame instead of cropping it. These are display budgets, not
+  WebRTC resolution or bandwidth settings; performance depends on browser,
+  hardware, source streams, DPR and room activity.
+* Ranked positions are cached and snapped to whole pixels. Small and tiny
+  cameras show smaller controls and an overflow-safe action deck for messaging,
+  voting, game actions, volume, hide and moderation.
+* Video discovery and native controls reconcile less often; the existing native
+  video is still adopted once, never cloned, and there is no additional
+  MediaStream attachment. The separate voice analyser is suspended while
+  the tab is hidden or native settings are displayed. Audio playback continues.
+* Camera/player presence only updates the HUD when the public data changes.
+  Decorative compositing effects are reduced in Performance mode.
+* The splash uses a smaller WebP and fades in/out over two seconds after
+  loading. The original PNG remains in the repository for artwork and docs.
+* No engine/schema update is required from 0.17.26. No new permissions.

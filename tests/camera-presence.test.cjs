@@ -15,3 +15,13 @@ test('fight and mug are available only with current district data and active cha
  assert.match(api.availability(null,p),/not available/);
  const legacy=api.read([{username:'player',level:3}]).get('player');assert.equal(legacy.health,null);assert.ok(api.availability(p,legacy));
 });
+test('identical player snapshots do not trigger unnecessary HUD writes',()=>{
+ let emissions=0;
+ const ctx={emit:()=>emissions++};
+ const player={username:'Alice',level:4,name:'Alice',health:90,district:{slug:'docks',name:'Docks'},status:'active'};
+ api.update(ctx,[player]);const first=ctx.gamePresence;
+ api.update(ctx,[{...player,district:{...player.district}}]);assert.equal(emissions,1);assert.equal(ctx.gamePresence,first);
+ api.update(ctx,[{...player,health:80}]);assert.equal(emissions,2);
+ api.update(ctx,[{...player,health:80,district:{slug:'market',name:'Market'}}]);assert.equal(emissions,3);
+ api.update(ctx,[]);api.update(ctx,[]);assert.equal(emissions,4);
+});

@@ -598,3 +598,59 @@ window.__SUI_THEME += `
 
 .side.expanded .rail-section-button{display:none}
 `;
+
+// Pixel-budget profiles and tile-relative controls (no compositor transforms).
+window.__SUI_THEME += `
+.camera-quality-setting{display:grid;gap:6px;padding:9px 10px;border:1px solid #ffffff19;border-radius:10px;background:#ffffff08;color:var(--ink)}
+.camera-quality{width:100%;min-width:0;color:var(--ink);background:#11151b;border:1px solid var(--line);border-radius:5px;padding:6px;font:inherit}
+.app{animation:none}
+.app[data-cameras-hidden=true] .cams{visibility:hidden}
+.app[data-camera-quality=performance]{--cam-fit:contain;--cam-radius:0px}
+.app[data-camera-quality=balanced]{--cam-fit:contain;--cam-radius:0px}
+.app[data-camera-quality=performance] :is(.side,.dock,.msg-body,.note-card,.speaking-pill,.ibtn.on,.media-btn.on){box-shadow:none}
+.app[data-camera-quality=performance] :is(.side,.side.expanded){transition:none}
+.app[data-camera-quality=performance] :is(.msg,.note-card,.speaking-pill,.yt-item,.media-self){animation:none}
+.app[data-camera-quality=performance] .note-track i.drain{animation-timing-function:steps(20,end)}
+.cam{--cam-btn:30px;--cam-icon:16px;--cam-gap:4px;--cam-inset:7px;--cam-volume:72px;--cam-font:11px;--cam-loc:9px;--cam-health:38px;--cam-pad:4px;contain:layout style paint;transition:none;padding:1px}
+.cam[data-size=compact]{--cam-btn:24px;--cam-icon:13px;--cam-gap:3px;--cam-inset:4px;--cam-volume:56px;--cam-font:10px;--cam-loc:8px;--cam-health:28px;--cam-pad:3px}
+.cam[data-size=small]{--cam-btn:19px;--cam-icon:11px;--cam-gap:2px;--cam-inset:3px;--cam-volume:42px;--cam-font:9px;--cam-loc:8px;--cam-health:22px;--cam-pad:2px}
+.cam[data-size=tiny]{--cam-btn:15px;--cam-icon:9px;--cam-gap:2px;--cam-inset:2px;--cam-volume:33px;--cam-font:8px;--cam-loc:7px;--cam-health:15px;--cam-pad:1px}
+.cam .nick{padding:var(--cam-pad) calc(var(--cam-pad)*2);font-size:var(--cam-font);gap:3px;transition:none;background:#101318dc;overflow:hidden}
+.cam-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cam-muted .icon{width:var(--cam-icon);height:var(--cam-icon)}
+.cam-bottom-controls{right:var(--cam-inset);bottom:var(--cam-inset);max-width:calc(100% - 2 * var(--cam-inset))}
+.cam:hover .nick,.cam:focus-within .nick{visibility:hidden;opacity:1}
+.cam-tools{position:absolute;inset:0;z-index:5;pointer-events:none}
+.cam-center-actions,.cam-hover-controls,.cam-moderation-actions{visibility:hidden;opacity:1;transform:none;transition:none;gap:var(--cam-gap);pointer-events:none}
+.cam-center-actions{inset:0;margin:auto;width:max-content;height:max-content;max-width:calc(100% - 2 * var(--cam-inset));padding:var(--cam-pad);background:#11151df2;border-radius:5px}
+.cam-hover-actions{gap:var(--cam-gap)}
+.cam-hover-controls{right:var(--cam-inset);bottom:var(--cam-inset);max-width:calc(100% - 2 * var(--cam-inset))}
+.cam-moderation-actions{right:var(--cam-inset);bottom:calc(var(--cam-btn) + var(--cam-inset) + var(--cam-gap));max-width:calc(100% - 2 * var(--cam-inset))}
+.cam :is(.cam-center-actions,.cam-hover-actions,.cam-moderation-actions) .ibtn.glass{width:var(--cam-btn);height:var(--cam-btn);font-size:var(--cam-icon);border-radius:4px;background:#151a23;color:#fff;box-shadow:none;transition:none;transform:none}
+.cam .cam-center-actions .cam-game-action{color:#f2ca7e}.cam .cam-center-actions .downvote{color:#fca5a5}
+.cam .ibtn.glass:hover{background:#354153}.cam .ibtn.glass.on{background:#991b1b}
+.cam .ibtn.glass:focus-visible{outline-offset:-2px}
+.cam-hover-volume{width:var(--cam-volume);height:var(--cam-btn);padding:0 var(--cam-pad);border-radius:4px;flex:none;background:#151a23}
+.cam-hover-volume-range::-webkit-slider-thumb{width:8px;height:8px;margin-top:-2.5px;transition:none;transform:none!important}
+.cam:hover :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions),.cam:focus-within :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){visibility:visible;pointer-events:auto;transform:none}
+.cam-level{top:var(--cam-inset);right:var(--cam-inset);font-size:var(--cam-font);padding:var(--cam-pad);background:#1114;color:#ffffff80;text-shadow:none;opacity:1;transition:none;max-width:calc(100% - 2 * var(--cam-inset))}
+.cam-level-row{gap:var(--cam-gap)}
+.cam-health{width:var(--cam-health);height:3px;background:#a9444880}
+.cam-health-fill{background:#62d88b80}
+.cam-location{font-size:var(--cam-loc);max-width:100%}
+.cam-location .icon{width:var(--cam-loc);height:var(--cam-loc)}
+.cam:hover .cam-level,.cam:focus-within .cam-level{color:#fff;background:#111e}
+.cam:hover .cam-health,.cam:focus-within .cam-health{background:#aa3338}
+.cam:hover .cam-health-fill,.cam:focus-within .cam-health-fill{background:#62d88b}
+ /* Tiny cameras use one compact, scrollable action deck, so no overlapping buttons
+    even in a narrow grid. Full-sized cameras retain the original center/bottom layout. */
+.cam:is([data-size=small],[data-size=tiny]) .cam-tools{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:var(--cam-gap);padding:var(--cam-inset);overflow:auto;scrollbar-width:thin;visibility:hidden}
+.cam:is([data-size=small],[data-size=tiny]):is(:hover,:focus-within) .cam-tools{visibility:visible;pointer-events:auto;background:#10131bd9}
+.cam:is([data-size=small],[data-size=tiny]) :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){position:static;inset:auto;margin:0;padding:0;max-width:100%;flex:none;flex-wrap:wrap;justify-content:center;background:none}
+.cam:is([data-size=small],[data-size=tiny]):is(:hover,:focus-within) .cam-level{visibility:hidden}
+@media(hover:none){
+ .cam-tools,.cam:is([data-size=small],[data-size=tiny]) .cam-tools{visibility:visible;pointer-events:auto}
+ .cam :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){visibility:visible;pointer-events:auto;transform:none}
+ .cam-level{color:#fff;background:#1119}
+}
+`;

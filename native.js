@@ -112,6 +112,16 @@
   const volumeKey = (handle) => (volumeUsername(handle) || String(handle)).toUpperCase();
   const isGuest = (handle) => !!(N.member(handle) || users.get(String(handle)))?.guest;
 
+  let volumeRaw, volumeCache={};
+  function savedVolumes(){
+    const raw=store.get('BroadcastVolume');
+    if(raw!==volumeRaw){
+      volumeRaw=raw;
+      try{volumeCache=JSON.parse(raw)||{};}catch{volumeCache={};}
+      if(typeof volumeCache!=='object')volumeCache={};
+    }
+    return volumeCache;
+  }
   ctx.userVolume = (handle) => {
     const settings = site()?.Chat?.Settings;
     const key = volumeKey(handle);
@@ -125,12 +135,13 @@
     }
     if (live != null) return clamp(live);
     if (!guest) {
-      const saved = store.json('BroadcastVolume')[key];
-      if (saved != null) return clamp(saved);
+      const volumes=savedVolumes();
+      const saved=volumes[key];
+      if(saved!=null)return clamp(saved);
       if (key !== fallbackKey) {
-        const fallbackSaved = store.json('BroadcastVolume')[fallbackKey];
+        const fallbackSaved=volumes[fallbackKey];
         if (fallbackSaved != null) {
-          const saved = store.json('BroadcastVolume');
+          const saved={...volumes};
           saved[key] = fallbackSaved;
           store.set('BroadcastVolume', JSON.stringify(saved));
           return clamp(fallbackSaved);
@@ -168,9 +179,11 @@
         if (element instanceof HTMLMediaElement) elements.add(element);
       }
     }
+    const escaped=CSS.escape(String(handle));
+    const selector=`[video-id="${escaped}"],[data-user="${escaped}"]`;
     const associatedNodes = [
-      ...document.querySelectorAll('[video-id],[data-user]'),
-      ...((ctx.ui?.cams?.querySelectorAll('[data-user]') || [])),
+      ...document.querySelectorAll(selector),
+      ...((ctx.ui?.cams?.querySelectorAll(selector) || [])),
     ];
     for (const node of associatedNodes) {
       const id = node.getAttribute('video-id');

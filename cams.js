@@ -6,57 +6,62 @@
   const ctx = window.__SUI_CTX;
   const { users, cams, el, node } = ctx;
 
-  const RATIO = 16 / 9;
+  const geometry = window.DZVCameraLayout;
+  const { RATIO } = geometry;
   const SPEAK_HOLD_MS = 600;   // glow stays on this long after the last loud sample, so it doesn't flicker
-  const OWNER_TTL_MS = 5000;   // how long a camera→user match is trusted before re-checking the markup
+  const OWNER_TTL_MS = 30000;   // how long a camera→user match is trusted before re-checking the markup
   const UNMATCHED_RETRY_MS = 2000;
 
   let audioContext = null, camSeq = 0, lastSync = Date.now(), lastVoice = Date.now(), layoutKey = '';
-  // ---- Matching a <video> to a user (best-effort, from the markup around it) ----
-  function ownerOf(source, anchor = null) {
-    // Build the lookup once, then walk nodes without allocating arrays for every ancestor.
-    const handlesByName = new Map();
-    for (const handle of users.keys()) {
-      const name = ctx.nameOf(handle);
-      if (name && !handlesByName.has(name)) handlesByName.set(name, handle);
+  let rosterVersion = -1, handlesByName = new Map(), discoveryAt = 0, candidates = [];
+  let gridKey = '', cachedGrid = null, frame = 0;
+  // Native StumbleChat videos carry video-id; use it before walking wrapper markup.
+  function explicitOwner(element) {
+    if(!element) return null;
+    for(const key of ['video-id','user-id','data-user','data-handle','id']){
+      const handle=element.getAttribute(key);
+      if(handle!=null && users.has(handle))return handle;
     }
-
-    // Use the original DOM location: source itself is temporarily hosted in our shadow UI.
-    for (let parent = anchor?.parentElement || source.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-      if (parent.querySelectorAll('video').length > 1) break;
-
-      // Check the ancestor itself, then inspect descendants once. Attribute values are
-      // compared directly; only leaf text nodes are considered for display-name matches.
-      const inspectElement = (element) => {
-        for (const attr of element.attributes) {
-          if (attr.name === 'id' || attr.name.startsWith('data-')) {
-            const handle = attr.value;
-            if (users.has(handle)) return handle;
-          }
-        }
-        return null;
-      };
-
-      const ownMatch = inspectElement(parent);
-      if (ownMatch != null) return ownMatch;
-
-      const walker = document.createTreeWalker(
-        parent,
-        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-      );
-      let current;
-      while ((current = walker.nextNode())) {
-        if (current.nodeType === Node.ELEMENT_NODE) {
-          const handle = inspectElement(current);
-          if (handle != null) return handle;
-        } else if (current.parentElement?.children.length === 0) {
-          const handle = handlesByName.get(current.nodeValue.trim());
-          if (handle != null) return handle;
+    return null;
+  }
+  function ownerOf(source, anchor = null) {
+    const direct = explicitOwner(source);
+    if(direct!=null)return direct;
+    if(rosterVersion !== ctx.usersVersion){
+      rosterVersion=ctx.usersVersion;
+      handlesByName=new Map();
+      for(const handle of users.keys()){
+        const name=ctx.nameOf(handle);
+        if(name&&!handlesByName.has(name))handlesByName.set(name,handle);
+      }
+    }
+    // Avoid examining the entire video grid or page when an unmatched camera appears.
+    let parent=anchor?.parentElement || source.parentElement;
+    for(let depth=0;parent&&parent!==document.body&&depth<5;depth++,parent=parent.parentElement){
+      if(parent.matches('#regularvideos,#embeddedvideos,#videos,sc-videolist'))break;
+      const own=explicitOwner(parent);
+      if(own!=null)return own;
+      if(parent.querySelectorAll('video').length>1||parent.querySelectorAll('.video-wrapper').length>1)break;
+      for(const label of parent.querySelectorAll('.nickname,.nick,[data-handle],[user-id]')){
+        const handle=explicitOwner(label)??handlesByName.get(label.textContent.trim());
+        if(handle!=null)return handle;
+      }
+      // Legacy wrappers may identify owners with arbitrary data attributes or
+      // leaf labels. Bound this fallback to a small subtree.
+      const walker=document.createTreeWalker(parent,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+      for(let i=0,current; i<64&&(current=walker.nextNode()); i++){
+        if(current.nodeType===Node.ELEMENT_NODE){
+          for(const attr of current.attributes)if((attr.name==='id'||attr.name.startsWith('data-'))&&users.has(attr.value))return attr.value;
+        }else if(current.parentElement?.children.length===0){
+          const handle=handlesByName.get(current.nodeValue.trim());
+          if(handle!=null)return handle;
         }
       }
     }
     return null;
   }
+  // New metadata can arrive after insertion; periodic reconciliation remains the fallback.
+  ctx.listen(document,'loadedmetadata',()=>{discoveryAt=0;},true);
 
   // ---- Audio: an analyser only, never routed to the speakers (the site's own player keeps the sound) ----
   function releaseAudio(cam) {
@@ -74,7 +79,7 @@
     if (!tracks) return;
     try {
       audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      if (!document.hidden && !ctx.nativeView && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
       cam.source = audioContext.createMediaStreamSource(stream);
       cam.analyser = audioContext.createAnalyser();
       // 256 samples are sufficient for RMS voice activity and halve per-sample work.
@@ -86,7 +91,7 @@
   }
 
   // Browsers keep audio analysis paused until the page has had a click or key press.
-  const wake = () => { if (audioContext?.state === 'suspended') audioContext.resume().catch(() => {}); };
+  const wake = () => { if (!document.hidden && !ctx.nativeView && audioContext?.state === 'suspended') audioContext.resume().catch(() => {}); };
   ctx.listen(window, 'pointerdown', wake, true);
   ctx.listen(window, 'keydown', wake, true);
 
@@ -106,6 +111,13 @@
     cam.node.remove();
   }
 
+  ctx.setCameraAnalysisActive = (active) => {
+    lastVoice = Date.now();
+    if (!audioContext) return;
+    if (active && audioContext.state === 'suspended') audioContext.resume().catch(()=>{});
+    else if (!active && audioContext.state === 'running') audioContext.suspend().catch(()=>{});
+  };
+
   // ---- Voice activity (called every 500 ms by the scheduler) ----
   ctx.sampleVoice = (now) => {
     const dt = Math.min((now - lastVoice) / 1000, 1);
@@ -113,11 +125,11 @@
     const threshold = ctx.F().voiceThreshold ?? 0.02;
     for (const cam of cams.values()) {
       let loud = false;
-      if (cam.analyser) {
+      if (cam.analyser && !cam.node.hidden) {
         cam.analyser.getByteTimeDomainData(cam.levels);
         let sum = 0;
-        for (const level of cam.levels) { const v = (level - 128) / 128; sum += v * v; }
-        loud = Math.sqrt(sum / cam.levels.length) >= threshold;
+        for (const level of cam.levels) { const v = level - 128; sum += v * v; }
+        loud = sum >= threshold * threshold * 16384 * cam.levels.length;
       }
       if (loud) cam.lastLoud = now;
       const speaking = now - cam.lastLoud < SPEAK_HOLD_MS;
@@ -168,54 +180,6 @@
   };
 
   // ---- Layout ----
-  // Packs 16:9 tiles of span 1..3 into the largest grid that fits the box. Pure, so it is easy to test.
-  function fitGrid(w, h, spans) {
-    const cells = spans.reduce((sum, s) => sum + s * s, 0);
-    const big = spans.some((s) => s > 1);
-    const minDim = big ? 3 : 1;
-    const maxColumns = Math.max(minDim, Math.ceil(Math.sqrt(cells * w / h / RATIO)) + 4);
-    const maxRows = Math.max(minDim, Math.ceil(Math.sqrt(cells * h / w * RATIO)) + 4);
-    // Keep the largest custom tile from growing beyond 1920px wide. Remote stream
-    // resolution cannot be changed safely here, but display/scaling/compositing cost
-    // can be bounded, especially on 4K/full-screen windows.
-    const maxLargestSpan = Math.max(1, ...spans);
-    const maxCellWidth = 1920 / maxLargestSpan;
-    let best = null;
-
-    for (let rows = minDim; rows <= maxRows; rows++) {
-      for (let columns = minDim; columns <= maxColumns; columns++) {
-        if (rows * columns < cells) continue;
-        const cellWidth = Math.min(w / columns, h * RATIO / rows, maxCellWidth);
-        if (cellWidth <= 0) continue;
-        const taken = Array.from({ length: rows }, () => Array(columns).fill(false));
-        const positions = [];
-        let fits = true;
-        for (const span of spans) {
-          let spot = null;
-          for (let row = 0; row <= rows - span && !spot; row++) {
-            for (let column = 0; column <= columns - span && !spot; column++) {
-              let free = true;
-              for (let dy = 0; dy < span && free; dy++) {
-                for (let dx = 0; dx < span; dx++) if (taken[row + dy][column + dx]) { free = false; break; }
-              }
-              if (free) spot = { row, column, span };
-            }
-          }
-          if (!spot) { fits = false; break; }
-          for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) taken[spot.row + dy][spot.column + dx] = true;
-          positions.push(spot);
-        }
-        if (!fits) continue;
-        const unused = rows * columns - cells;
-        const score = cellWidth * cellWidth * cells / RATIO;
-        if (!best || score > best.score || (score === best.score && unused < best.unused)) {
-          best = { score, unused, rows, columns, cellWidth, positions };
-        }
-      }
-    }
-    return best;
-  }
-
   function orderedCams() {
     const pos = new Map(ctx.order.map((h, i) => [h, i]));
     const rank = (c) => (c.owner != null && pos.has(String(c.owner)) ? pos.get(String(c.owner)) : Infinity);
@@ -228,13 +192,16 @@
   }
 
   // Safe to call as often as you like: it only does work when size, order or the number of tiles changed.
-  ctx.layoutCams = () => {
+  function layoutCams() {
+    frame = 0;
+    if (document.hidden || ctx.nativeView) return;
     const ui = ctx.ui;
     if (!ui) return;
     const selfHandle = ctx.native.selfHandle();
     for (const tile of cams.values()) {
-      tile.node.hidden = !!(ctx.hideSelf && selfHandle != null && tile.owner != null &&
-        String(tile.owner) === String(selfHandle));
+      const hidden = (ctx.hideSelf && selfHandle != null && tile.owner != null &&
+        String(tile.owner) === String(selfHandle)) || (tile.owner != null && ctx.hiddenUsers?.has(String(tile.owner)));
+      if(tile.node.hidden !== !!hidden)tile.node.hidden=!!hidden;
     }
     const tiles = orderedCams();
     if (!tiles.length) { layoutKey = ''; return; }
@@ -248,38 +215,45 @@
 
     // Sizes belong to primary layout slots, not individual cameras. orderedCams() follows
     // ctx.order (speaking, camera time and messages), so the leading users receive the larger slots.
-    const spans = tiles.map((_, i) => [3, 2, 2, 2][i] || 1);
-
-    const key = `${w}x${h}|${ctx.hideSelf ? 'hide-self|' : ''}${tiles.map((t, i) => `${t.seq}:${t.owner ?? 'unknown'}:${spans[i]}`).join(',')}`;
+    const mode = geometry.quality(ctx.cameraQuality);
+    const dpr = window.devicePixelRatio || 1;
+    const spans = geometry.spansFor(tiles.length, mode);
+    const nextGridKey = `${w}x${h}|${mode}|${dpr}|${spans.join(',')}`;
+    const key = `${nextGridKey}|${tiles.map(t => t.seq).join(',')}`;
     if (key === layoutKey) return;
-    const best = fitGrid(w, h, spans);
-    if (!best) return;
-    layoutKey = key;
-
-    const cellHeight = best.cellWidth / RATIO;
-    const left = x;
-    const top = y + h - best.rows * cellHeight;
-    const px = (v) => `${Math.round(v * 100) / 100}px`;
-    ui.cams.classList.add('relayout');
-    tiles.forEach((tile, i) => {
-      const { row, column, span } = best.positions[i];
-      const s = tile.node.style;
-      const tileWidth = span * best.cellWidth;
-      const tileHeight = span * cellHeight;
-      s.left = px(Math.max(x, Math.min(x + w - tileWidth, left + column * best.cellWidth)));
-      s.top = px(Math.max(y, Math.min(y + h - tileHeight, top + row * cellHeight)));
-      s.width = px(Math.min(w, tileWidth));
-      s.height = px(Math.min(h, tileHeight));
+    if(nextGridKey!==gridKey){
+      cachedGrid=geometry.fitGrid(w,h,spans,mode,dpr);
+      gridKey=nextGridKey;
+    }
+    const best=cachedGrid;
+    if(!best)return;
+    layoutKey=key;
+    const cellHeight=best.cellWidth/RATIO;
+    const left=x+Math.floor((w-best.columns*best.cellWidth)/2);
+    const top=y+h-best.rows*cellHeight;
+    tiles.forEach((tile,i)=>{
+      const {row,column,span}=best.positions[i];
+      const tileWidth=span*best.cellWidth;
+      const tileHeight=Math.floor(span*cellHeight);
+      const style=tile.node.style;
+      const next={
+        left:`${left+column*best.cellWidth}px`,
+        top:`${Math.floor(top+row*cellHeight)}px`,
+        width:`${tileWidth}px`,
+        height:`${tileHeight}px`,
+      };
+      for(const [prop,value] of Object.entries(next))if(style[prop]!==value)style[prop]=value;
+      const size=geometry.tileSize(tileWidth,tileHeight);
+      if(tile.node.dataset.size!==size)tile.node.dataset.size=size;
     });
-    // Disable geometry transitions while applying a ranked layout. CSS transitions can otherwise
-    // interpolate multiple properties from old positions and temporarily overlap/float tiles.
-    void ui.cams.offsetWidth;
-    requestAnimationFrame(() => ui.cams.classList.remove('relayout'));
-  };
+  }
+  // Coalesce resize, roster, rank, and settings changes into a single layout per frame.
+  ctx.layoutCams = () => { if(!frame)frame=requestAnimationFrame(layoutCams); };
 
   // ---- Keeping tiles in step with the site's <video> elements (called every 1000 ms) ----
   function applyOwner(cam, source) {
     const owner = ownerOf(source, cam.anchor);
+    if(cam.owner!==owner){cam.actionKey=null;cam.levelKey=null;}
     cam.owner = owner;
     const id = owner ?? source.srcObject.id;
     cam.node.dataset.id = `cam:${id}`;
@@ -303,6 +277,9 @@
     const p=presence()?.player(ctx.gamePresence,own);
     const me=presence()?.player(ctx.gamePresence,ctx.users.get(String(ctx.selfHandle)));
     const other=cam.owner!=null&&String(cam.owner)!==String(ctx.selfHandle);
+    const stateKey=JSON.stringify([cam.owner,ctx.selfHandle,p,me,typeof ctx.play]);
+    if(cam.levelKey===stateKey)return;
+    cam.levelKey=stateKey;
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
@@ -328,23 +305,34 @@
     ctx.play?.(String(ctx.F().gamePrefix||'?')+command+' '+p.name);
   }
 
-  ctx.syncCams = (now) => {
-    const ui = ctx.ui;
-    if (!ui) return;
-    const dt = Math.min((now - lastSync) / 1000, 2);
-    lastSync = now;
-
-    const hasLiveStream = (video) => {
+  const hasLiveStream = (video) => {
       const stream = video.srcObject;
       if (!stream || typeof stream.getTracks !== 'function') return false;
       if (stream.active === false) return false;
       const tracks = stream.getTracks();
       return tracks.length > 0 && tracks.some((track) => track.readyState !== 'ended');
-    };
-
+  };
+  ctx.reconcileInactiveCams = () => {
+    for(const [source,cam] of cams){
+      if(cam.anchor?.isConnected&&hasLiveStream(source))continue;
+      disposeCam(cam);
+      cams.delete(source);
+      ctx.speakersDirty=true;
+      layoutKey='';
+    }
+  };
+  ctx.syncCams = (now) => {
+    const ui = ctx.ui;
+    if (!ui) return;
+    const dt = Math.max(0,Math.min((now - lastSync) / 1000, 12));
+    lastSync = now;
     const live = new Set();
-    for (const video of document.querySelectorAll('video')) {
-      if (hasLiveStream(video)) live.add(video);
+    if(!discoveryAt || now-discoveryAt>=3000){
+      candidates=[...document.querySelectorAll('video')];
+      discoveryAt=now;
+    }
+    for(const video of candidates){
+      if(video.isConnected && !cams.has(video) && hasLiveStream(video))live.add(video);
     }
     // Existing camera videos live inside DAYZVIEW's shadow root after adoption,
     // so retain them from our registry rather than cloning their MediaStreams.
@@ -364,6 +352,7 @@
       let cam = cams.get(source);
       if (!cam) {
         const box = node('div', 'cam', '');
+        box.tabIndex=0;
         // Reuse the site's actual video element. A comment preserves its exact DOM slot
         // so it can be restored when the extension is disabled or the stream disappears.
         const anchor = document.createComment('dayzview-video-slot');
@@ -374,7 +363,7 @@
         video.style.setProperty('display', 'block', 'important');
         video.style.setProperty('width', '100%', 'important');
         video.style.setProperty('height', '100%', 'important');
-        video.style.setProperty('object-fit', 'cover', 'important');
+        video.style.setProperty('object-fit', 'var(--cam-fit, cover)', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;
@@ -422,7 +411,9 @@
         const voteUp=ctx.iconButton('arrow-up','Upvote camera','ibtn glass cam-vote');
         const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
         centerActions.append(pmButton,fightButton,mugButton,voteUp,voteDown);
-        box.append(video, levelBadge, bottomControls, moderationActions, hoverControls, centerActions);
+        const tools=el('div','cam-tools');
+        tools.append(centerActions,moderationActions,hoverControls);
+        box.append(video,levelBadge,bottomControls,tools);
         ui.cams.append(box);
         cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,healthFill,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
@@ -467,7 +458,8 @@
       // and no extra play() call that could disturb the page's playback state.
       watchAudio(cam, stream);
 
-      const stale = cam.ownerVersion !== ctx.usersVersion ||
+      const nativeOwner=explicitOwner(source);
+      const stale = (nativeOwner!=null && nativeOwner!==cam.owner) || cam.ownerVersion !== ctx.usersVersion ||
         now - cam.ownerAt > (cam.owner == null ? UNMATCHED_RETRY_MS : OWNER_TTL_MS);
       if (stale) {
         const before = cam.owner;
@@ -486,9 +478,14 @@
 
   // Mute / hide / volume controls follow the same state the member list shows.
   function syncActions(cam) {
-    if (cam.owner == null) { cam.muted.hidden = true; cam.moderationActions.hidden = true; return; }
+    if (cam.owner == null) { cam.actionKey=null; cam.muted.hidden = true; cam.moderationActions.hidden = true; return; }
     const volume = ctx.userVolume(cam.owner);
     const hidden = ctx.hiddenUsers.has(String(cam.owner));
+    const selfHandle = ctx.native.selfHandle();
+    const canModerate=ctx.canModerateUser(cam.owner) && String(cam.owner)!==String(selfHandle);
+    const key=`${cam.owner}|${volume}|${hidden}|${canModerate}`;
+    if(cam.actionKey===key)return;
+    cam.actionKey=key;
     cam.muted.hidden = volume !== 0;
     cam.hoverControls.hidden = false;
     cam.hoverActions.hidden = false;
@@ -498,12 +495,12 @@
     ctx.setIcon(cam.muteButton, volume === 0 ? 'volume-x' : 'volume-2');
     ctx.setLabel(cam.muteButton, volume === 0 ? 'Unmute user' : 'Mute user');
     cam.hideButton.classList.toggle('on', hidden);
-    const selfHandle = ctx.native.selfHandle();
-    cam.moderationActions.hidden = !ctx.canModerateUser(cam.owner) || String(cam.owner) === String(selfHandle);
+    cam.moderationActions.hidden = !canModerate;
   }
-  ctx.subscribe('people', () => { for (const cam of cams.values()) syncActions(cam); });
+  ctx.subscribe('people', () => { for (const cam of cams.values()) {syncActions(cam);syncLevel(cam);} ctx.layoutCams(); });
 
   ctx.onCleanup(() => {
+    if(frame)cancelAnimationFrame(frame);
     cams.forEach(disposeCam);
     cams.clear();
     audioContext?.close().catch(() => {});

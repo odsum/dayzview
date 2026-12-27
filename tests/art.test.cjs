@@ -88,7 +88,7 @@ test('power cards use the configured prefix, with a one-click candidate ballot a
 });
 
 test('title and the matching original wordmark are packaged and resolve from the extension',()=>{
- for(const [file,url] of [['title-screen.png',A.titleUrl()],['hustle-wordmark.webp',A.wordmarkUrl()]]) {
+ for(const [file,url] of [['title-screen.webp',A.titleUrl()],['hustle-wordmark.webp',A.wordmarkUrl()]]) {
   assert.ok(fs.existsSync(path.join(root,'assets/ui',file)));
   assert.ok(url.endsWith('/assets/ui/'+file));
  }

@@ -161,9 +161,22 @@
     camWidthRange.addEventListener('input', () => {
       const width = Math.max(0, Math.min(100, Number(camWidthRange.value)));
       camWidthValue.value = `${width}%`;
-      ctx.store.set('dayzview.camWidth', width);
       ctx.applyCamsWidth?.(width);
     });
+    camWidthRange.addEventListener('change',()=>ctx.store.set('dayzview.camWidth',camWidthRange.value));
+    const qualitySetting=el('label','setting camera-quality-setting');
+    qualitySetting.append(el('span','','Camera rendering'));
+    const qualitySelect=el('select','camera-quality');
+    for(const [key,label] of [['performance','Performance'],['balanced','Balanced'],['full','Full size']]){
+      const option=el('option','',label);option.value=key;qualitySelect.append(option);
+    }
+    qualitySelect.value=window.DZVCameraLayout.quality(ctx.store.get('dayzview.cameraQuality'));
+    qualitySelect.title='Limit displayed camera pixels; incoming stream quality is unchanged';
+    qualitySelect.addEventListener('change',()=>{
+      ctx.store.set('dayzview.cameraQuality',qualitySelect.value);
+      ctx.applyCameraQuality?.(qualitySelect.value);
+    });
+    qualitySetting.append(qualitySelect);
     // Appearance-only settings. The command prefix, connection and host
     // settings live in the extension popup.
     const notificationButton=ctx.iconButton('bell','Game notifications','setting-icon');
@@ -171,7 +184,7 @@
     notificationSetting.append(notificationButton,el('span','','City news'));
     const settingsRow=el('div','settings-row');
     settingsRow.append(background,notificationSetting);
-    settings.append(settingsRow,camWidth);
+    settings.append(settingsRow,camWidth,qualitySetting);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
       const enabled=ctx.gameNotifications===true;
@@ -382,25 +395,31 @@
 
         const member = N.member(handle);
         const nameBg = N.color(member, 'backgroundcolor');
-        item.label.style.backgroundColor = nameBg;
-        item.label.style.color = N.color(member, 'messagetextcolor');
-        item.avatar.style.borderColor = nameBg || N.color(member, 'namebackgroundcolor');
-        const level = String(ctx.userVolume(handle));
-        if (item.slider.value !== level) item.slider.value = level;
-        item.value.textContent = `${level}%`;
-        item.volume.hidden = N.isSelf(handle);
-        item.pm.hidden=N.isSelf(handle);
-        item.entry.style.order = i;
-        item.entry.classList.toggle('extra', i >= RAIL_AVATARS);
-        for (const r of [1, 2, 3]) item.entry.classList.toggle(`rank-${r}`, ranks.get(handle) === r - 1);
+        const nameColor=N.color(member,'messagetextcolor');
+        const avatarColor=nameBg||N.color(member,'namebackgroundcolor');
+        const level=String(ctx.userVolume(handle));
+        const self=N.isSelf(handle),rank=ranks.get(handle);
+        const isHidden=ctx.hiddenUsers.has(handle),isIgnored=ctx.ignoredUsers.has(handle);
+        const key=JSON.stringify([nameBg,nameColor,avatarColor,level,self,rank,i,isHidden,isIgnored]);
+        if(item.renderKey===key)return;
+        item.renderKey=key;
+        item.label.style.backgroundColor=nameBg;
+        item.label.style.color=nameColor;
+        item.avatar.style.borderColor=avatarColor;
+        if(item.slider.value!==level)item.slider.value=level;
+        item.value.textContent=`${level}%`;
+        item.volume.hidden=self;
+        item.pm.hidden=self;
+        item.entry.style.order=i;
+        item.entry.classList.toggle('extra',i>=RAIL_AVATARS);
+        for(const r of [1,2,3])item.entry.classList.toggle(`rank-${r}`,rank===r-1);
         item.entry.classList.toggle('first-visible',i===0);
-        item.avatar.title = `#${ranks.get(handle) + 1} · ${name}`;
-        const isHidden = ctx.hiddenUsers.has(handle), isIgnored = ctx.ignoredUsers.has(handle);
-        item.hide.classList.toggle('on', isHidden);
-        ctx.setIcon(item.hide, isHidden ? 'eye' : 'eye-off');
-        ctx.setLabel(item.hide, `${isHidden ? 'Show' : 'Hide'} ${name}`);
-        item.ignore.classList.toggle('on', isIgnored);
-        ctx.setLabel(item.ignore, `${isIgnored ? 'Unignore' : 'Ignore'} ${name}`);
+        item.avatar.title=`#${rank+1} · ${name}`;
+        item.hide.classList.toggle('on',isHidden);
+        ctx.setIcon(item.hide,isHidden?'eye':'eye-off');
+        ctx.setLabel(item.hide,`${isHidden?'Show':'Hide'} ${name}`);
+        item.ignore.classList.toggle('on',isIgnored);
+        ctx.setLabel(item.ignore,`${isIgnored?'Unignore':'Ignore'} ${name}`);
       });
       membersCount.textContent = choice==='ranked'?String(list.length):`${list.length}/${ranked.length}`;
       membersEmpty.hidden=list.length!==0;

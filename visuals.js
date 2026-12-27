@@ -74,7 +74,8 @@
     const src = url(r);
     if (!src) return fallback;
     const img = document.createElement('img');
-    img.src = src; img.className = cls; img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    img.loading = 'lazy'; img.className = cls; img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    img.src = src;
     img.onerror = () => fallback ? img.replaceWith(fallback) : img.remove();
     return img;
   };
@@ -126,7 +127,7 @@
     else target.style.removeProperty('--district-art');
     target.dataset.district = district?.slug ?? '';
   };
-  const titleUrl = () => base ? base + 'ui/title-screen.png' : null;
+  const titleUrl = () => base ? base + 'ui/title-screen.webp' : null;
   const wordmarkUrl = () => base ? base + 'ui/hustle-wordmark.webp' : null;
   window.DZVArt = { titleUrl, wordmarkUrl, ref, find, match, entry, path, url, image, primary, districtFrom, scene, stop, slug };
 })();
