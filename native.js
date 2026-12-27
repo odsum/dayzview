@@ -9,10 +9,6 @@
   const mapGet = (map, key) => (typeof map?.get === 'function'
     ? (map.get(key) ?? map.get(String(key)))
     : (map?.[key] ?? map?.[String(key)]));
-  const setIn = (map, key, value) => {
-    if (!map) return;
-    if (typeof map.set === 'function') map.set(key, value); else map[key] = value;
-  };
   const ROLE_WORDS = {
     owner: 'owner', roomowner: 'owner', creator: 'owner',
     super: 'super', superuser: 'super', superadmin: 'super',
@@ -42,7 +38,7 @@
       const direct = mapGet(broadcasts, handle);
       if (direct) return direct;
       const username = volumeUsername(handle);
-      return username ? mapGet(broadcasts, username) || mapGet(broadcasts, username.toUpperCase()) : null;
+      return username&&username.toUpperCase()!=='GUEST' ? mapGet(broadcasts, username) || mapGet(broadcasts, username.toUpperCase()) : null;
     },
     selfHandle: () => site()?.Self?.handle ?? ctx.selfHandle ?? null,
     isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
@@ -109,95 +105,149 @@
     }
     return null;
   };
-  const volumeKey = (handle) => (volumeUsername(handle) || String(handle)).toUpperCase();
-  const isGuest = (handle) => !!(N.member(handle) || users.get(String(handle)))?.guest;
+  const memberOf = (handle) => N.member(String(handle)) || users.get(String(handle));
+  const isGuest = (handle) => {
+    const user=memberOf(handle);
+    return Number(user?.guest)===1 || user?.guest===true ||
+      String(user?.username||'').toLowerCase()==='guest';
+  };
+  // StumbleChat's native volume settings use upper-case usernames. A guest
+  // with a generic/missing username must never share another guest's volume.
+  const identityOf=(handle)=>{
+    const username=volumeUsername(handle);
+    const named=username&&username.toUpperCase()!=='GUEST';
+    const guest=isGuest(handle);
+    return {key:named?username.toUpperCase():String(handle),guest, persistent:!!named&&!guest,
+      token:`${guest?'guest':'user'}:${username||''}`, nativeKey:!!named};
+  };
+  const volumeNumber=(value)=>{
+    if(typeof value!=='number'&&(typeof value!=='string'||!value.trim()))return null;
+    const n=Number(value);
+    return Number.isFinite(n)&&n>=0&&n<=100?n:null;
+  };
+  // Some room versions use Map as a plain object (map[USERNAME]), others use
+  // Map.set(). Prefer native own properties so native menu changes are read.
+  const nativeVolume=(map,key)=>map && Object.hasOwn(map,key)?map[key]:mapGet(map,key);
+  function writeNativeVolume(map,key,value){
+    if(!map)return;
+    if(typeof map.set==='function')map.set(key,value);
+    map[key]=value;
+  }
 
   let volumeRaw, volumeCache={};
+  const sessionVolumes=new Map();
   function savedVolumes(){
     const raw=store.get('BroadcastVolume');
     if(raw!==volumeRaw){
       volumeRaw=raw;
       try{volumeCache=JSON.parse(raw)||{};}catch{volumeCache={};}
-      if(typeof volumeCache!=='object')volumeCache={};
+      if(typeof volumeCache!=='object'||Array.isArray(volumeCache))volumeCache={};
     }
     return volumeCache;
   }
-  ctx.userVolume = (handle) => {
-    const settings = site()?.Chat?.Settings;
-    const key = volumeKey(handle);
-    const guest = isGuest(handle);
-    const liveMap = guest ? settings?.TempBroadcastVolume : settings?.BroadcastVolume;
-    const fallbackKey = String(handle).toUpperCase();
-    let live = mapGet(liveMap, key);
-    if (live == null && key !== fallbackKey) {
-      live = mapGet(liveMap, fallbackKey);
-      if (live != null) setIn(liveMap, key, live);
+  function configuredVolume(handle){
+    handle=String(handle);
+    const id=identityOf(handle),settings=site()?.Chat?.Settings;
+    const liveMap=id.guest?settings?.TempBroadcastVolume:settings?.BroadcastVolume;
+    const live=id.nativeKey?volumeNumber(nativeVolume(liveMap,id.key)):null;
+    if(live!=null)return live;
+    const session=sessionVolumes.get(handle);
+    if(id.persistent){
+      const saved=volumeNumber(savedVolumes()[id.key]);
+      // A failed storage write still works for this session. Fresh external
+      // storage changes supersede it. Never migrate stale transient handle
+      // aliases into a different account.
+      if(session?.token===id.token&&session.raw===volumeRaw)return session.level;
+      return saved;
     }
-    if (live != null) return clamp(live);
-    if (!guest) {
-      const volumes=savedVolumes();
-      const saved=volumes[key];
-      if(saved!=null)return clamp(saved);
-      if (key !== fallbackKey) {
-        const fallbackSaved=volumes[fallbackKey];
-        if (fallbackSaved != null) {
-          const saved={...volumes};
-          saved[key] = fallbackSaved;
-          store.set('BroadcastVolume', JSON.stringify(saved));
-          return clamp(fallbackSaved);
-        }
-      }
+    return session?.token===id.token?session.level:null;
+  }
+  ctx.userVolume = (handle) => configuredVolume(handle) ?? 100;
+  function roomVolume(){
+    return volumeNumber(site()?.Chat?.Settings?.RoomVolume)
+      ?? volumeNumber(document.querySelector('.RoomVolume')?.value)
+      ?? volumeNumber(store.get('RoomVolume',100)) ?? 100;
+  }
+  function applyVolume(element,level,room){
+    const value=level*room/10000;
+    if(element.volume!==value)element.volume=value;
+  }
+  // Remember the listening level before our first override. If a video is
+  // recycled to another owner, do not leave the former user's mute on it.
+  const managedVolumes=new WeakMap();
+  function restoreManagedVolume(element,room){
+    const old=managedVolumes.get(element);
+    if(!old)return;
+    // If the native room already changed this element, keep its new value.
+    if(element.volume===old.applied)applyVolume(element,old.original,room);
+    managedVolumes.delete(element);
+  }
+  function manageVolume(element,handle,level,room,before=element.volume){
+    let old=managedVolumes.get(element);
+    if(old&&old.handle!==handle){
+      restoreManagedVolume(element,room);
+      old=null;
+      before=element.volume;
     }
-    return 100;
+    if(level==null){restoreManagedVolume(element,room);return;}
+    if(!old){
+      const baseline=room>0?Math.min(100,before*10000/room):100;
+      old={handle,original:Number.isFinite(baseline)&&baseline>0?baseline:100,applied:element.volume};
+      managedVolumes.set(element,old);
+    }
+    applyVolume(element,level,room);
+    old.applied=element.volume;
+  }
+  // Reapply only explicitly configured levels to adopted remote cameras.
+  // The native room still owns default levels, self mute and stream lifetime.
+  ctx.applyCameraVolumes=()=>{
+    const room=roomVolume();
+    for(const cam of ctx.cams?.values()||[]){
+      if(cam.owner==null||N.isSelf(cam.owner))continue;
+      manageVolume(cam.video,String(cam.owner),configuredVolume(cam.owner),room);
+    }
   };
 
   ctx.setUserVolume = (handle, level) => {
-    const value = clamp(level);
-    if (!Number.isFinite(value)) return;
-    const s = site();
-    const key = volumeKey(handle);
-    const fallbackKey = String(handle).toUpperCase();
-    if (!isGuest(handle)) {
-      setIn(s?.Chat?.Settings?.BroadcastVolume, key, value);
-      if (key !== fallbackKey) setIn(s?.Chat?.Settings?.BroadcastVolume, fallbackKey, value);
-      const saved = store.json('BroadcastVolume');
-      saved[key] = value;
-      if (key !== fallbackKey) saved[fallbackKey] = value;
-      store.set('BroadcastVolume', JSON.stringify(saved));
-    } else {
-      setIn(s?.Chat?.Settings?.TempBroadcastVolume, key, value);
-      if (key !== fallbackKey) setIn(s?.Chat?.Settings?.TempBroadcastVolume, fallbackKey, value);
+    const value=volumeNumber(level);
+    if(value==null)return;
+    handle=String(handle);
+    const s=site(),id=identityOf(handle);
+    const settings=s?.Chat?.Settings;
+    if(id.nativeKey)writeNativeVolume(id.guest?settings?.TempBroadcastVolume:settings?.BroadcastVolume,id.key,value);
+    if(id.persistent){
+      const saved={...savedVolumes(),[id.key]:value};
+      store.set('BroadcastVolume',JSON.stringify(saved));
+      savedVolumes();
     }
-    const room = Number(s?.Chat?.Settings?.RoomVolume);
-    const roomLevel = Number.isFinite(room) ? room : Number(store.get('RoomVolume', 100));
-    const mediaVolume = (value / 100) * (roomLevel / 100);
-    const elements = new Set();
-    let broadcast = N.broadcast(handle);
-    if (broadcast) {
-      broadcast.volume = value;
-      for (const element of [broadcast.element, broadcast.audio, broadcast.video]) {
-        if (element instanceof HTMLMediaElement) elements.add(element);
+    sessionVolumes.set(handle,{token:id.token,level:value,raw:volumeRaw});
+    const room=roomVolume(),elements=new Set();
+    const broadcast=N.broadcast(handle);
+    if(broadcast){
+      broadcast.volume=value;
+      for(const element of [broadcast.element,broadcast.audio,broadcast.video]){
+        if(element instanceof HTMLMediaElement)elements.add(element);
       }
     }
-    const escaped=CSS.escape(String(handle));
+    // Adopted media is in a shadow root, so also use the camera registry.
+    for(const cam of ctx.cams?.values()||[])if(String(cam.owner)===handle)elements.add(cam.video);
+    const escaped=CSS.escape(handle);
     const selector=`[video-id="${escaped}"],[data-user="${escaped}"]`;
-    const associatedNodes = [
+    const associatedNodes=[
       ...document.querySelectorAll(selector),
-      ...((ctx.ui?.cams?.querySelectorAll(selector) || [])),
+      ...((ctx.ui?.cams?.querySelectorAll(selector)||[])),
     ];
-    for (const node of associatedNodes) {
-      const id = node.getAttribute('video-id');
-      const user = node.dataset.user;
-      const matchesId = id != null && String(id) === String(handle);
-      const matchesUser = user != null && String(user) === String(handle);
-      if (!matchesId && !matchesUser) continue;
-      for (const element of node.matches('audio,video') ? [node] : node.querySelectorAll('audio,video')) {
-        elements.add(element);
-      }
+    for(const node of associatedNodes){
+      if(node.getAttribute('video-id')!==handle&&node.dataset.user!==handle)continue;
+      for(const element of node.matches('audio,video')?[node]:node.querySelectorAll('audio,video'))elements.add(element);
     }
-    for (const element of elements) element.volume = mediaVolume;
-    s?.Videos?.Menu?.Item?.volume?.(handle, String(value));
-    for (const element of elements) element.volume = mediaVolume;
+    const before=new Map([...elements].map(element=>[element,element.volume]));
+    // Keep native broadcast cache in step if the site exposes it; avoid
+    // sending a generic guest username to a shared native volume key.
+    if(id.nativeKey){
+      try{s?.Videos?.Menu?.Item?.volume?.(handle,String(value));}catch{}
+    }
+    for(const element of elements)manageVolume(element,handle,value,room,before.get(element));
     ctx.emit('people');
   };
 
@@ -205,6 +255,13 @@
   const hidden = ctx.hiddenUsers = new Set();
   const ignored = ctx.ignoredUsers = new Set();
   const mutedLevels = new Map();
+
+  ctx.subscribe('roster',()=>{
+    for(const h of sessionVolumes.keys())if(!users.has(h))sessionVolumes.delete(h);
+    for(const h of mutedLevels.keys())if(!users.has(h))mutedLevels.delete(h);
+    for(const set of [hidden,ignored])for(const h of set)if(!users.has(h))set.delete(h);
+  });
+  ctx.subscribe('reset',()=>{sessionVolumes.clear();mutedLevels.clear();hidden.clear();ignored.clear();});
 
   ctx.toggleUserMuted = (handle) => {
     const key = String(handle);
@@ -269,5 +326,5 @@
     modalObserver?.disconnect();
     discoveryObserver?.disconnect();
   });
-  ctx.onCleanup(() => { hidden.clear(); ignored.clear(); mutedLevels.clear(); });
+  ctx.onCleanup(() => { hidden.clear(); ignored.clear(); mutedLevels.clear(); sessionVolumes.clear(); });
 })();

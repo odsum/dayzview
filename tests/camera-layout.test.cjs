@@ -38,6 +38,8 @@ test('quality defaults safely and profiles bound surfaces without changing media
 test('hover action tiers follow actual tile dimensions, not window size',()=>{
   assert.equal(g.tileSize(400,225),'normal');
   assert.equal(g.tileSize(200,112),'compact');
+  assert.equal(g.tileSize(260,146),'compact');
+  assert.equal(g.tileSize(330,185),'compact');
   assert.equal(g.tileSize(155,85),'small');
   assert.equal(g.tileSize(100,55),'tiny');
   assert.equal(g.tileSize(500,50),'tiny');

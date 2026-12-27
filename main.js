@@ -27,6 +27,13 @@
 
     let app;
     ctx.cameraQuality = window.DZVCameraLayout.quality(ctx.store.get('dayzview.cameraQuality'));
+    ctx.cameraInfo=ctx.store.get('dayzview.cameraInfo','true')!=='false';
+    ctx.applyCameraInfo=(enabled)=>{
+      ctx.cameraInfo=enabled===true;
+      if(app)app.dataset.cameraInfo=String(ctx.cameraInfo);
+      ctx.store.set('dayzview.cameraInfo',String(ctx.cameraInfo));
+      ctx.emit('cameraInfo',ctx.cameraInfo);
+    };
     ctx.applyCameraQuality = (value) => {
       ctx.cameraQuality = window.DZVCameraLayout.quality(value);
       if(app)app.dataset.cameraQuality=ctx.cameraQuality;
@@ -51,6 +58,7 @@
     chat.append(log);
     app = el('div', 'app');
     app.dataset.cameraQuality=ctx.cameraQuality;
+    app.dataset.cameraInfo=String(ctx.cameraInfo);
     ctx.applyPageBackground?.(ctx.store.get('dayzview.backgroundColor', '#0b0d12'), app);
     app.append(sidebar.side, sidebar.speakerOverlay, cams, chat, dock);
     const savedCamWidth = Number(ctx.store.get('dayzview.camWidth', 100));

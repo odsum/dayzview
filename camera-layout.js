@@ -62,7 +62,7 @@
   }
   function tileSize(w,h) {
     const size=Math.min(w,h*RATIO);
-    return size>=240?'normal':size>=180?'compact':size>=120?'small':'tiny';
+    return size>=340?'normal':size>=180?'compact':size>=120?'small':'tiny';
   }
   window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,tileSize};
 })();

@@ -183,7 +183,20 @@
     const notificationSetting=el('div','notification-setting');
     notificationSetting.append(notificationButton,el('span','','City news'));
     const settingsRow=el('div','settings-row');
-    settingsRow.append(background,notificationSetting);
+    const cameraInfoSetting=el('div','camera-info-setting');
+    const cameraInfoButton=ctx.iconButton('eye','Camera info','setting-icon');
+    cameraInfoSetting.append(cameraInfoButton,el('span','','Camera info'));
+    const syncCameraInfo=()=>{
+      const enabled=ctx.cameraInfo!==false;
+      cameraInfoButton.classList.toggle('on',enabled);
+      cameraInfoButton.setAttribute('aria-pressed',String(enabled));
+      ctx.setIcon(cameraInfoButton,enabled?'eye':'eye-off');
+      ctx.setLabel(cameraInfoButton,enabled?'Hide camera information':'Show camera information');
+    };
+    cameraInfoButton.onclick=()=>ctx.applyCameraInfo?.(ctx.cameraInfo===false);
+    ctx.subscribe('cameraInfo',syncCameraInfo);
+    syncCameraInfo();
+    settingsRow.append(background,notificationSetting,cameraInfoSetting);
     settings.append(settingsRow,camWidth,qualitySetting);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
@@ -333,6 +346,9 @@
       for (const b of (window.StumbleChat?.Userlist?.Broadcast?.values?.() || [])) {
         if (b.element) b.element.volume = (Number(b.volume ?? 100) / 100) * (value / 100);
       }
+      // The native room keeps its own broadcast cache; restore custom
+      // per-user volume overrides after the native master-volume event.
+      ctx.applyCameraVolumes?.();
       roomRange.value = String(value);
       roomMute.classList.toggle('on', value === 0);
       ctx.setIcon(roomMute, value === 0 ? 'volume-x' : 'volume-2');

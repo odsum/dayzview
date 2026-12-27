@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.27.** Use the matching
+**Current version: 0.17.28.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `017_kingpins_and_arsenal.sql`.
 
@@ -584,3 +584,22 @@ private inbox conversations or hide cameras. Native room view is not modified by
 * The splash uses a smaller WebP and fades in/out over two seconds after
   loading. The original PNG remains in the repository for artwork and docs.
 * No engine/schema update is required from 0.17.26. No new permissions.
+
+### 0.17.28 — Camera mute and control regression fixes
+
+* Corrected a false mute badge on every camera after a roster or owner refresh.
+  Camera mute, volume slider and button state share one cached render path.
+  Native volume changes are reconciled even without a custom UI event.
+* Guest listening volumes are isolated by session handle; authenticated
+  accounts use their native username preference. Legacy handle-only aliases
+  are no longer applied to other accounts. Changing the master room volume
+  preserves explicit per-user levels. Invalid volume values are ignored.
+* An explicit native video ID is authoritative; unknown/disconnected users
+  cannot inherit another camera's PM, game or moderation controls.
+* **Settings → Camera info:** toggle nickname, level, health, district, mute badge and speaking outline off/on. Mouseover actions stay available and the choice is remembered.
+* Compact tiles now use the same non-overlapping action deck as small/tiny
+  tiles; the 0% camera width setting hides the entire camera region.
+* Regression tests reproduce the old false-badge failure and check long-running
+  refreshes, isolated volume settings, ownership changes, inactive cleanup,
+  camera budgets and the existing extension features. No new permissions or
+  engine/database update.

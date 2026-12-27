@@ -25,6 +25,10 @@
     return null;
   }
   function ownerOf(source, anchor = null) {
+    // Native video-id is authoritative, including when its user has not joined
+    // yet or has just left. Never attach another member's actions to that video.
+    const nativeId=source.getAttribute('video-id');
+    if(nativeId!=null)return users.has(nativeId)?nativeId:null;
     const direct = explicitOwner(source);
     if(direct!=null)return direct;
     if(rosterVersion !== ctx.usersVersion){
@@ -250,7 +254,7 @@
   // Coalesce resize, roster, rank, and settings changes into a single layout per frame.
   ctx.layoutCams = () => { if(!frame)frame=requestAnimationFrame(layoutCams); };
 
-  // ---- Keeping tiles in step with the site's <video> elements (called every 1000 ms) ----
+  // ---- Keeping tiles in step with the site's <video> elements (reconciled every 2000 ms) ----
   function applyOwner(cam, source) {
     const owner = ownerOf(source, cam.anchor);
     if(cam.owner!==owner){cam.actionKey=null;cam.levelKey=null;}
@@ -263,10 +267,8 @@
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
-    cam.centerActions.hidden = owner == null;
-    cam.hoverControls.hidden = owner == null;
-    cam.muted.hidden = owner == null;
-
+    // syncActions is the sole writer of mute/control visibility. A roster
+    // refresh must not undo its cached state when the owner is unchanged.
     syncActions(cam);
     syncLevel(cam);
   }
@@ -458,27 +460,42 @@
       // and no extra play() call that could disturb the page's playback state.
       watchAudio(cam, stream);
 
-      const nativeOwner=explicitOwner(source);
-      const stale = (nativeOwner!=null && nativeOwner!==cam.owner) || cam.ownerVersion !== ctx.usersVersion ||
+      const wireId=source.getAttribute('video-id');
+      const stale = wireId!==cam.ownerWireId || cam.ownerVersion !== ctx.usersVersion ||
         now - cam.ownerAt > (cam.owner == null ? UNMATCHED_RETRY_MS : OWNER_TTL_MS);
       if (stale) {
         const before = cam.owner;
         applyOwner(cam, source);
         cam.ownerAt = now;
+        cam.ownerWireId=wireId;
         cam.ownerVersion = ctx.usersVersion;
         if (before !== cam.owner) {
           changed = true;
           ctx.speakersDirty = true;
         }
+      } else {
+        // Native controls/storage can change without a DAYZVIEW 'people'
+        // event. Keep the badge current on reconciliation; cached writes
+        // still avoid rebuilding icons or touching the DOM unnecessarily.
+        syncActions(cam);
       }
       if (cam.owner != null) { const s = ctx.statsOf(cam.owner); if (s) s.camSec += dt; }
     }
+    ctx.applyCameraVolumes?.();
     if (changed) { ctx.updateOrder(now); ctx.layoutCams(); }
   };
 
   // Mute / hide / volume controls follow the same state the member list shows.
   function syncActions(cam) {
-    if (cam.owner == null) { cam.actionKey=null; cam.muted.hidden = true; cam.moderationActions.hidden = true; return; }
+    if (cam.owner == null) {
+      if(cam.actionKey==='unmatched')return;
+      cam.actionKey='unmatched';
+      cam.muted.hidden=true;
+      cam.centerActions.hidden=true;
+      cam.hoverControls.hidden=true;
+      cam.moderationActions.hidden=true;
+      return;
+    }
     const volume = ctx.userVolume(cam.owner);
     const hidden = ctx.hiddenUsers.has(String(cam.owner));
     const selfHandle = ctx.native.selfHandle();
@@ -487,6 +504,7 @@
     if(cam.actionKey===key)return;
     cam.actionKey=key;
     cam.muted.hidden = volume !== 0;
+    cam.centerActions.hidden = false;
     cam.hoverControls.hidden = false;
     cam.hoverActions.hidden = false;
     cam.volume.hidden = false;
