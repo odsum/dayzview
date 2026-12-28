@@ -105,8 +105,8 @@
     const syncYoutubeAccess = () => {
       const selfHandle = N.selfHandle();
       const role = ctx.selfRole || ctx.roleOf(String(selfHandle));
-      const allowed = selfHandle != null && operatorRoles.has(role || nativeRoleOf(String(selfHandle)));
-      yt.addForm.hidden = !allowed;
+      const allowed = selfHandle != null && (operatorRoles.has(role || nativeRoleOf(String(selfHandle))) || Number(users.get(String(selfHandle))?.mod ?? N.member(String(selfHandle))?.mod) >= 1);
+      yt.setAccess(allowed);
     };
     syncYoutubeAccess();
     ctx.subscribe('roster', syncYoutubeAccess);
@@ -186,14 +186,21 @@
     const cameraInfoSetting=el('div','camera-info-setting');
     const cameraInfoButton=ctx.iconButton('eye','Camera info','setting-icon');
     cameraInfoSetting.append(cameraInfoButton,el('span','','Camera info'));
+    const quickSettings=el('div','rail-quick-settings');
+    const railNews=ctx.iconButton('bell','City news','setting-icon');
+    const railCamera=ctx.iconButton('eye','Camera info','setting-icon');
+    quickSettings.append(railNews,railCamera);
     const syncCameraInfo=()=>{
       const enabled=ctx.cameraInfo!==false;
-      cameraInfoButton.classList.toggle('on',enabled);
-      cameraInfoButton.setAttribute('aria-pressed',String(enabled));
-      ctx.setIcon(cameraInfoButton,enabled?'eye':'eye-off');
-      ctx.setLabel(cameraInfoButton,enabled?'Hide camera information':'Show camera information');
+      for(const button of [cameraInfoButton,railCamera]){
+        button.classList.toggle('on',enabled);
+        button.setAttribute('aria-pressed',String(enabled));
+        ctx.setIcon(button,enabled?'eye':'eye-off');
+        ctx.setLabel(button,enabled?'Hide camera information':'Show camera information');
+      }
     };
     cameraInfoButton.onclick=()=>ctx.applyCameraInfo?.(ctx.cameraInfo===false);
+    railCamera.onclick=cameraInfoButton.onclick;
     ctx.subscribe('cameraInfo',syncCameraInfo);
     syncCameraInfo();
     settingsRow.append(background,notificationSetting,cameraInfoSetting);
@@ -222,10 +229,10 @@
       ctx.store.set('dayzview.gameNotifications',String(ctx.gameNotifications));
       ctx.emit('gameNotifications',ctx.gameNotifications);
     };
-    notificationButton.onclick=toggleNotifications;
-    syncNotificationButton(notificationButton);
-    ctx.subscribe('gameNotifications',()=>syncNotificationButton(notificationButton));
-    notificationSetting.hidden=!!window.DZV_HOST_VIEW;
+    notificationButton.onclick=railNews.onclick=toggleNotifications;
+    const syncNews=()=>{syncNotificationButton(notificationButton);syncNotificationButton(railNews);};
+    syncNews();ctx.subscribe('gameNotifications',syncNews);
+    notificationSetting.hidden=railNews.hidden=!!window.DZV_HOST_VIEW;
 
     // ---- Private inbox and panel state ----
     const side=el('aside','side');
@@ -254,6 +261,7 @@
     const sections = { room: membersWrap, settings, private: privateWrap };
     const selectSection = (name) => {
       currentSection=name;side.dataset.section=name;
+      yt.closeFly();yt.hideNotice();
       if(name!=='private')inboxUI.closePicker();
       for (const [key, section] of Object.entries(sections)) {
         const active = key === name;
@@ -308,13 +316,13 @@
     ctx.subscribe('gameScene',renderGameScene);
     ctx.subscribe('artBase',renderGameScene);
     renderGameScene();
-    side.append(heading, inboxUI.rail, gameScene, yt.rail, yt.section, sectionNav, membersWrap, settings, privateWrap);
+    side.append(heading, yt.rail, quickSettings, inboxUI.rail, gameScene, yt.section, sectionNav, membersWrap, settings, privateWrap);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
     const setExpanded=value=>{
       if(side.classList.contains('expanded')===value)return;
-      side.classList.toggle('expanded',value);
+      side.classList.toggle('expanded',value);yt.setExpanded(value);
     };
     const open = () => { collapsedByUser=false;ctx.clear(leaveTimer);setExpanded(true);inboxUI.refreshVisibility(); };
     const collapseNow=()=>{
@@ -488,6 +496,6 @@
     };
 
     ctx.onCleanup(() => { entries.clear(); pills.clear(); });
-    return { side, speakerOverlay, renderMembers, renderSpeakers };
+    return { side, speakerOverlay, renderMembers, renderSpeakers, flyouts:yt.flyouts };
   };
 })();

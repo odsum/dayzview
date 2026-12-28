@@ -53,9 +53,13 @@
         ctx.roomAccentSecondary = roomBackgroundColor || userBackgroundColor || roomNameColor || userNameColor || '';
         ctx.emit('topic', ctx.roomTopic);
         // The README documents joined.room.youtube; older notes had it at the top level, so accept both.
-        const playing = m.room?.youtube || m.youtube;
-        if (playing?.id) ctx.emit('youtube', { type: 'play', ...playing, initial: true });
-        const queue = m.room?.playlist || m.room?.youtube?.playlist || m.playlist;
+        const playing = m.youtube?.id ? m.youtube : m.room?.youtube;
+        if (playing?.id) {
+          const started=Date.parse(playing.started);
+          const elapsed=Number.isFinite(started)?Math.max(0,(Date.now()-started)/1000):0;
+          ctx.emit('youtube', { ...playing, type:'play', time:(Number(playing.time)||0)+elapsed, initial:true });
+        }
+        const queue = m.room?.playlist || playing?.playlist || m.playlist;
         if (Array.isArray(queue)) ctx.emit('youtube', { type: 'playlist', tracks: queue });
         break;
       }
@@ -244,6 +248,12 @@
         if(ws===ctx.roomSocket&&ctx.selfHandle!=null)ctx.pm?.receive(m);
         return;
       }
+      // In the supplied room.js, a playlist response does nothing except
+      // Modal.Create(7, tracks). DAYZVIEW renders those tracks itself. Prevent
+      // that *one* native handler from opening a search modal in custom view.
+      // Never consume playback, notifications, or playlist replies in native view.
+      if(ws===ctx.roomSocket && ctx.youtube && !ctx.nativeView &&
+        m.stumble==='youtube' && m.type==='playlist') e.stopImmediatePropagation?.();
       SUI.frames.push(m);
       if (SUI.frames.length > 300) SUI.frames.shift();
       ctx.listeners.forEach((fn) => { try { fn(m); } catch {} });

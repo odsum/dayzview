@@ -66,6 +66,7 @@
     sidebar.side.append(media.box);
     const railSlot = el('div', 'rail-slot');
     railSlot.append(sidebar.side);
+    if(sidebar.flyouts)railSlot.append(sidebar.flyouts);
     const stage = el('div', 'room-stage');
     const { dock } = ctx.buildDock();
 
@@ -172,6 +173,7 @@
       if(document.hidden||ctx.nativeView)return;
       const now=Date.now();
       ctx.syncCams(now);
+      ctx.tickYoutube?.(now);
       ctx.updateOrder(now);
       sidebar.renderMembers();
       media.sync();
@@ -195,6 +197,7 @@
         if(now-lastInactive>=5000){
           lastInactive=now;
           ctx.sweepExpiry(now);
+          ctx.youtubeVolume?.reconcile();
           media.sync();
           ctx.reconcileInactiveCams?.();
         }

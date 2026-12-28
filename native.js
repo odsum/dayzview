@@ -289,11 +289,26 @@
     const rect = modal.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   };
-  let nativeModalOpen = false;
+  let nativeModalOpen = false, dismissedYoutubeSearch = false;
   let modal = document.getElementById('modal');
   let modalObserver = null;
   let discoveryObserver = null;
   const syncNativeModal = () => {
+    // On late injection, the site's onmessage callback can run before our
+    // socket tap. Close its exact playlist modal before revealing native
+    // view. Do not touch a deliberately opened native modal or other dialogs.
+    if(ctx.youtube && !ctx.nativeView &&
+      /^youtube search$/i.test(document.querySelector('#modal > #title > p')?.textContent?.trim() || '') &&
+      document.getElementById('modal-back')?.classList.contains('visible')){
+      const close=document.getElementById('modal-exit');
+      if(close && !dismissedYoutubeSearch){
+        dismissedYoutubeSearch=true;
+        try{close.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true}));}catch{}
+      }
+      nativeModalOpen=false;
+      return;
+    }
+    dismissedYoutubeSearch=false;
     const open = modalVisible(modal);
     if (open === nativeModalOpen) return;
     nativeModalOpen = open;

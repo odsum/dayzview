@@ -452,8 +452,14 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 
 .youtube-card { --tone: #ff4d5e; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
   gap: 10px; max-width: min(100%, 284px); padding: 9px 12px 9px 14px; }
+.youtube-card[data-type=remove] { --tone: #f59e7c; }
+.youtube-actor-tile { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; }
+.youtube-avatar { position: relative; width: 36px; height: 36px; border: 1px solid #ffffff30; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 15px; font-weight: 700; background: #2c2632; color: #fff; }
+.youtube-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.youtube-avatar.has-image .youtube-avatar-fallback { display: none; }
+.youtube-action-badge { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; display: grid; place-items: center; border: 2px solid #12151d; border-radius: 50%; background: var(--tone); color: #15151b; font-size: 10px; }
 .youtube-text { display: flex; flex-direction: column; min-width: 0; }
-.youtube-text b { font-size: 13px; }
+.youtube-text b { font-size: 13px; overflow-wrap: anywhere; }
 .youtube-text small { color: #c3c9d8; font-size: 11.5px; overflow-wrap: anywhere; }
 .youtube-link { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 14px; text-decoration: none; transition: background var(--fast); }
 .youtube-link:hover { background: #ffffff22; }
@@ -718,4 +724,36 @@ window.__SUI_THEME += `
   .game-deck{grid-template-columns:repeat(2,minmax(0,1fr))}
   .side.expanded .game-scene{max-height:none}
 }
+`;
+
+// Compact YouTube controls extend from the fixed rail without resizing the stage.
+window.__SUI_THEME += `
+.yt-rail{cursor:pointer;flex:none;max-width:100%;border-radius:7px}
+.yt-rail.inactive{filter:none;opacity:.82}
+.yt-rail:hover,.yt-rail:focus-visible{opacity:1;filter:brightness(1.12)}
+.side.expanded .yt-rail{display:none}
+.side:not(.expanded)[data-section="private"] .yt-rail{display:grid!important}
+.yt-flyouts{position:absolute;inset:0;z-index:42;pointer-events:none}
+.yt-rail-popover,.yt-rail-notice{position:absolute;left:calc(100% + var(--room-gap));width:min(250px,calc(100vw - var(--rail) - 15px));pointer-events:auto;color:#f4f5f7;background:#14171e;border:1px solid #ffffff30;box-shadow:0 3px 12px #0005}
+.yt-rail-popover{padding:7px;border-radius:18px;display:flex;flex-direction:column;gap:7px}
+.yt-volume-pill{display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px}
+.yt-volume-pill .ibtn{border:0;background:transparent;box-shadow:none;color:#fff}
+.yt-volume-pill .ibtn.on{color:#fca5a5}
+.yt-rail-volume{min-width:0;flex:1}
+.yt-level{font-size:10px;color:#cbd5e1;min-width:29px;text-align:right;font-variant-numeric:tabular-nums}
+.yt-quick-add{min-width:0;align-items:center}
+.yt-permission{font-size:11px;color:var(--ink-dim);padding:3px 5px}
+.yt-rail-notice{display:grid;grid-template-columns:70px minmax(0,1fr);gap:9px;padding:8px;border-radius:12px;align-items:center;pointer-events:none;animation:fade 140ms ease}
+.yt-notice-meta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.yt-notice-meta b{font-size:12px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.yt-notice-meta small,.yt-requester{font-size:10px;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt-notice-meta .yt-notice-kicker{font-size:9px;letter-spacing:.08em;color:#ff8795;font-weight:700}
+.yt-queue-head>span:first-child{flex:1}
+.yt-item{display:flex;align-items:center;min-width:0}.yt-item-link{flex:1;min-width:0}.yt-remove{flex:none;color:var(--ink-dim)}
+.yt-item-meta small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rail-quick-settings{display:none}
+.side:not(.expanded)[data-section="settings"] .rail-quick-settings{display:flex;flex-direction:column;align-items:center;gap:7px;width:44px;max-width:100%}
+.rail-quick-settings .setting-icon{width:35px;height:35px;flex:none;border-radius:11px}
+@media(max-height:510px){.side:not(.expanded){gap:5px;padding-top:5px;padding-bottom:5px}.side:not(.expanded) .rail-quick-settings{gap:4px}.side:not(.expanded) .rail-quick-settings .setting-icon{height:29px;width:29px}}
+@media(max-width:300px){.yt-rail-notice{grid-template-columns:42px minmax(0,1fr);gap:5px}.yt-volume-pill{gap:3px;padding:0}.yt-rail-popover{padding:5px}}
 `;

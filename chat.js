@@ -21,8 +21,7 @@
   const rpgCards = [];    // open actions, oldest first, awaiting a reply from the game bot
   const expiry = new Map(); // node -> {at, removeAt, onExpire}; one sweeper replaces a timer per item
   let seq = 0, rpgSeq = 0;
-  let lastYoutubeAdd = '';
-  let lastYoutubeAddAt = 0;
+  const recentYoutube = []; // bounded, cross-source notification dedupe
   ctx.expiry = expiry;
 
   // ---- Filtering (filters.js decides; this just applies it) ----
@@ -75,8 +74,8 @@
     avatar.append(el('span', `${cls}-fallback`, name.trim().charAt(0).toUpperCase() || '?'));
     const value = user?.avatar;
     const username = typeof user?.username === 'string' ? user.username.trim() : '';
-    const raw = typeof value === 'string' && value.trim() ? value.trim()
-      : username ? `/profile/${encodeURIComponent(username)}/cached/small_avatar.webp` : null;
+    const raw = typeof value === 'string' && value.trim() && !/^[01]$/.test(value.trim()) ? value.trim()
+      : username && value!==0 && value!=='0' && value!==false ? `/profile/${encodeURIComponent(username.toLowerCase())}/cached/small_avatar.webp` : null;
     if (!raw) return avatar;
     try {
       const url = new URL(raw, location.origin);
@@ -252,50 +251,153 @@
   // News that nobody here asked for.
   ctx.showNotice = (parsed) => pushCard(newCard({ parsed }));
 
-  // ---- Join / exit cards ----
-  function mountYoutubeCard(m) {
-    if (!ctx.ui) { pendingYoutube.push(m); return; }
-    if (m.type === 'add') {
-      const notification = String(m.text || '').trim();
-      const title = String(m.title || notification.split(/\r?\n/).pop() || '').trim();
-      const now = Date.now();
-      if (title && title === lastYoutubeAdd && now - lastYoutubeAddAt < 2000) return;
-      if (title) { lastYoutubeAdd = title; lastYoutubeAddAt = now; }
+  // ---- YouTube playlist notifications ----
+  const ytText = value => String(value ?? '').trim();
+  const ytKey = value => ytText(value).toLowerCase();
+  // Native room.js exposes notifications through sysmsg and youtube/stop.text.
+  // Only parse server-authored YouTube messages, never ordinary user chat.
+  function youtubeSystemAction(value, youtubeFrame=false) {
+    const line = ytText(value);
+    let match = line.match(/^(.+?)\s+(?:has\s+)?(added|removed|deleted)\s+(?:(?:a|the|current|the current)\s+)?(?:YouTube\s+(?:(?:playlist|queue)\s+)?(?:track|video|song)(?:\s+(?:to|from)\s+(?:the\s+)?(?:YouTube\s+)?(?:playlist|queue))?|(?:track|video|song)\s+(?:to|from)\s+(?:the\s+)?YouTube\s+(?:playlist|queue))\s*(?::\s*|\n\s*|\.?$)([\s\S]*)$/i);
+    if (!match) {
+      // Some servers put the track title before "from the YouTube playlist".
+      match = line.match(/^(.+?)\s+(?:has\s+)?(added|removed|deleted)\s+(.+?)\s+(?:to|from)\s+(?:the\s+)?YouTube\s+(?:playlist|queue)(?:[.!])?(?:\s*:\s*([\s\S]+))?$/is);
+      if (match) match = [match[0],match[1],match[2],match[4] || match[3]];
     }
-    const play = m.type === 'play';
-    const add = m.type === 'add';
-    const id = String(m.id || '').trim();
-    const title = play ? String(m.title || 'YouTube video').trim()
-      : add ? String(m.text || m.title || 'YouTube track').trim()
-      : String(m.text || 'Playback stopped').trim();
-    const card = node('section', 'youtube-card', `youtube:${++seq}`);
-    card.dataset.type = play ? 'play' : add ? 'add' : 'stop';
-    const icon = el('span', 'youtube-icon');
-    icon.append(ctx.icon(play ? 'play' : add ? 'plus' : 'stop'));
-    const text = el('div', 'youtube-text');
-    text.append(el('b', '', play ? 'YouTube' : add ? 'YouTube playlist' : 'YouTube stopped'), el('small', '', title));
-    card.append(icon, text);
-    if (play && id) {
-      const link = el('a', 'youtube-link');
-      link.append(ctx.icon('external'));
-      link.title = 'Watch on YouTube';
-      link.setAttribute('aria-label', 'Watch on YouTube');
-      link.href = `https://youtube.com/watch?v=${encodeURIComponent(id)}`;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      card.append(link);
+    if (!match) {
+      // A few variants omit "track" or put it after the playlist label.
+      const direct=line.match(/^(.+?)\s+(?:has\s+)?(added|removed|deleted)\s+(?:(?:a|the)\s+)?(?:YouTube(?:\s+(?:playlist|queue))?(?:\s+(?:track|video|song|item))?|(?:a\s+)?(?:track|video|song|item))\s+(?:to|from)\s+(?:the\s+)?((?:YouTube\s+)?(?:playlist|queue))\s*(?::\s*([\s\S]+)|\.?$)/i);
+      if(direct && (youtubeFrame || /youtube/i.test(direct[0].split(':')[0])))match=[direct[0],direct[1],direct[2],direct[4]||''];
     }
-    place(card, CARD_LIFETIME);
+    if (!match && youtubeFrame) {
+      const contextual=line.match(/^(.+?)\s+(?:has\s+)?(removed|deleted)\s+(.+?)\s+from\s+(?:the\s+)?(?:playlist|queue)(?:[.!])?(?:\s*:\s*([\s\S]+))?$/is);
+      if(contextual)match=[contextual[0],contextual[1],contextual[2],contextual[4]||contextual[3]];
+    }
+    if (!match) {
+      const reverse=line.match(/^YouTube\s+(?:track|video|song)\s+(added|removed|deleted)\s+by\s+([^:\n]+)(?::\s*([\s\S]+))?$/i);
+      if(reverse)match=[reverse[0],reverse[2],reverse[1],reverse[3]||''];
+    }
+    if (!match) return null;
+    const actor = ytText(match[1]), hint = actor.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    let title = ytText(match[3]).replace(/^["“']|["”']$/g,'');
+    if (/^(?:(?:a|the|current|the current)\s+)?(?:track|video|song|item)$/i.test(title)) title='';
+    return { type: /^added$/i.test(match[2])?'add':'remove', name:ytText(hint?.[1] || actor),
+      hint:ytText(hint?.[2]), title, source:'system' };
+  }
+  ctx.youtubeSystemAction = youtubeSystemAction;
+
+  // Handles are authoritative; names are resolved only when unique in the
+  // roster. Never mistake a removed track's original requester for the remover.
+  function youtubeActor({handle, name, hint, username}={}) {
+    const h=ytText(handle), n=ytText(name), u=ytText(username), detail=ytText(hint);
+    let user = h ? users.get(h) : null, resolvedHandle=user?h:'';
+    if(!user && detail){
+      const parts=detail.split(':');
+      const candidate=parts.at(-1);
+      if(users.has(candidate)){user=users.get(candidate);resolvedHandle=candidate;}
+    }
+    if(!user){
+      for(const value of [u,detail.includes(':')?detail.split(':')[0]:detail,n]){
+        if(!value || /^guest$/i.test(value))continue;
+        const key=ytKey(value);
+        const matches=[...users].filter(([,entry])=>[entry.nick,entry.username].some(v=>ytKey(v)===key));
+        if(matches.length===1){[resolvedHandle,user]=matches[0];break;}
+      }
+    }
+    return { handle:resolvedHandle || h, name:ytText(user?.nick || user?.username || n || u), user:user || (u?{username:u}:null) };
   }
 
-  function youtubeAddFromSystem(text) {
-    const match = String(text ?? '').match(/^(.+?)(?:\s*\(([^)]*)\))?\s+has added YouTube track:\s*\n?\s*(.+)$/is);
-    if (!match) return false;
-    const name = match[1].trim();
-    const handle = match[2] ? match[2].trim() : '';
-    const title = match[3].trim();
-    const notification = handle && handle !== name ? `${name} (${handle}) has added YouTube track:\n${title}` : `${name} has added YouTube track:\n${title}`;
-    mountYoutubeCard({ type: 'add', text: notification });
+  function youtubeFrameAction(m) {
+    const parsed = youtubeSystemAction(m.text,true);
+    if(parsed){
+      const actor=youtubeActor({...parsed,handle:m.handle,username:m.username});
+      return {...parsed,actor, source:'frame', queueid:ytText(m.queueid ?? m.queueId ?? (m.type==='remove'?m.id:''))};
+    }
+    if(m.type==='stop'){
+      const stopped=ytText(m.text).match(/^(.+?)\s+(?:has\s+)?(?:stopped|ended)\s+(?:(?:the|current|the current)\s+)?YouTube(?:\s+(?:video|track|playback))?[.!]?$/i);
+      const reverse=ytText(m.text).match(/^YouTube(?:\s+(?:video|track|playback))?\s+(?:was\s+)?stopped\s+by\s+(.+?)[.!]?$/i);
+      const name=stopped?.[1] || reverse?.[1] || '';
+      if(name || m.handle!=null || m.username || m.nick){
+        const hint=name.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+        return {type:'stop',actor:youtubeActor({handle:m.handle,name:hint?.[1] || name || m.nick,hint:hint?.[2],username:m.username}),title:'Playback stopped',source:'frame'};
+      }
+      return null;
+    }
+    if(m.type!=='add' && m.type!=='remove')return null;
+    const track = [m.track,m.item,m.video,m.entry,m.queueItem,m.trackInfo].find(v=>v && typeof v==='object') || m;
+    const queueid=ytText(m.queueid ?? m.queueId ?? track.queueid ?? track.queueId ?? (m.type==='remove'?m.id:''));
+    // chat.js is subscribed before youtube.js, so the old queue still contains
+    // the metadata of a just-removed item. Use it for title only, not attribution.
+    const cached = queueid ? [ctx.youtube?.current,...(ctx.youtube?.queue || [])].find(t=>t && ytText(t.queueid)===queueid) : null;
+    const actorValue = m.actor ?? (m.type==='remove'?(m.removedBy ?? m.removedby ?? m.removed_by):(m.addedBy ?? m.addedby ?? m.added_by)) ?? m.user ?? m.person;
+    const actorObject = actorValue && typeof actorValue==='object' ? actorValue : {};
+    const actor=youtubeActor({
+      handle:m.handle ?? m.actorHandle ?? actorObject.handle ?? (typeof actorValue==='string' && users.has(actorValue)?actorValue:null),
+      name:typeof actorValue==='string' && !users.has(actorValue)?actorValue : m.nick || actorObject.nick || actorObject.name || (m.type==='add' ? track.nick : ''),
+      username:actorObject.username || (m.type==='add' || track!==m || !m.thumbnail && !m.duration ? m.username : '') || (m.type==='add' ? track.username : ''),
+    });
+    return {type:m.type,actor,queueid,title:ytText(track.title || track.name || m.title || cached?.title || m.text),source:'frame'};
+  }
+
+  function drawYoutubeAction(record) {
+    const {action,card}=record;
+    const actor=action.actor;
+    const iconName=action.type==='add'?'plus':action.type==='remove'?'x':'stop';
+    const icon=el('span','youtube-actor-tile');
+    if(actor?.name){
+      icon.append(ctx.createAvatar(actor.name,actor.user,'youtube-avatar'));
+      const badge=el('span','youtube-action-badge');
+      badge.append(ctx.icon(iconName));icon.append(badge);
+    }else{
+      const generic=el('span','youtube-icon');generic.append(ctx.icon(iconName));icon.append(generic);
+    }
+    const body=el('div','youtube-text');
+    const verb=action.type==='add'?'added a video':action.type==='remove'?'removed a video':'stopped YouTube';
+    body.append(el('b','',actor?.name?`${actor.name} ${verb}`:action.type==='add'?'Added to YouTube playlist':action.type==='remove'?'Removed from YouTube playlist':'YouTube stopped'));
+    body.append(el('small','',action.title || (action.type==='stop'?'Playback stopped':'YouTube track')));
+    card.replaceChildren(icon,body);
+    if(actor?.handle)card.dataset.user=actor.handle;
+  }
+
+  function mountYoutubeCard(action) {
+    if(!ctx.ui){pendingYoutube.push(action);if(pendingYoutube.length>MAX_PENDING)pendingYoutube.shift();return;}
+    const now=Date.now();
+    while(recentYoutube.length && now-recentYoutube[0].at>2500)recentYoutube.shift();
+    // Same event may arrive as a structured frame AND a system message.
+    // Merge only matching cross-source events or identical queue IDs, never
+    // swallow two distinct requests just because their song titles match.
+    const matches=recentYoutube.filter(r=>{
+      const a=r.action;
+      if(a.type!==action.type)return false;
+      if(a.queueid && action.queueid && a.queueid!==action.queueid)return false;
+      if(a.actor?.name && action.actor?.name && ytKey(a.actor.name)!==ytKey(action.actor.name) &&
+        !(a.actor.handle && action.actor.handle && a.actor.handle===action.actor.handle))return false;
+      if(a.queueid && a.queueid===action.queueid)return true;
+      if(r.sources.has(action.source))return false;
+      return a.title && action.title ? ytKey(a.title)===ytKey(action.title) : true;
+    });
+    const record=matches.length===1?matches[0]:null;
+    if(record && record.card.isConnected){
+      const a=record.action;
+      a.title=a.title||action.title;
+      a.queueid=a.queueid||action.queueid;
+      // A named system confirmation can upgrade an anonymous frame.
+      if(action.actor?.name && (!a.actor?.name || (!a.actor.user && action.actor.user)))a.actor=action.actor;
+      record.sources.add(action.source);
+      drawYoutubeAction(record);
+      return;
+    }
+    const card=node('section','youtube-card',`youtube:${++seq}`);
+    card.dataset.type=action.type;
+    const entry={action,card,at:now,sources:new Set([action.source])};
+    drawYoutubeAction(entry);place(card,CARD_LIFETIME);
+    if(action.type==='add'||action.type==='remove'){recentYoutube.push(entry);if(recentYoutube.length>MAX_CARDS)recentYoutube.shift();}
+  }
+
+  function youtubeFromSystem(m) {
+    const parsed=youtubeSystemAction(m.text);
+    if(!parsed)return false;
+    mountYoutubeCard({...parsed,actor:youtubeActor({...parsed,handle:m.handle,username:m.username})});
     return true;
   }
 
@@ -378,28 +480,18 @@
     const policy=window.DZVCommandText;
     if(isMsg&&ctx.chatNameIgnored?.(m.handle,who))return;
     const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix);
-    if (!isMsg && (youtubeAddFromSystem(text) || roomFromSystem(text))) return;
+    if (!isMsg && (youtubeFromSystem(m) || roomFromSystem(text))) return;
     const shown = filter(m, who);
     if (shown) addMessage(isMsg ? String(m.handle) : 'system', who, shown.text);
     if (countsForChatPoints) ctx.statsOf(m.handle, true).msgs++;
   });
 
-  // A card for playback, stop, and playlist additions. The playlist itself lives in youtube.js.
-  // The state replay on joining is not announced.
+  // Live playback notices stay on the collapsed YouTube rail. Queue
+  // actions (including stop frames with a removal message) get chat cards.
   ctx.subscribe('youtube', (m) => {
-    if ((m.type === 'play' && !m.initial) || m.type === 'stop') mountYoutubeCard(m);
-    if (m.type === 'add') {
-      const track = m.track || m.item || m.video || m.entry || m.queueItem || m;
-      const title = String(track.title || track.name || m.title || m.name || 'YouTube track').trim();
-      const actorValue = m.actor || m.user || m.person || m.addedBy;
-      const actorObject = actorValue && typeof actorValue === 'object' ? actorValue : {};
-      const actor = String(typeof actorValue === 'string' ? actorValue
-        : m.nick || m.username || actorObject.name || actorObject.nick || actorObject.username || '').trim();
-      const handle = String(m.handle || actorObject.handle || '').trim();
-      const notification = actor ? (handle && handle !== actor ? `${actor} (${handle}) has added YouTube track:\n${title}` : `${actor} has added YouTube track:\n${title}`)
-        : title;
-      mountYoutubeCard({ type: 'add', text: notification, title });
-    }
+    const action=youtubeFrameAction(m);
+    if(action)mountYoutubeCard(action);
+    else if(m.type==='stop')mountYoutubeCard({type:'stop',title:ytText(m.text)||'Playback stopped',source:'frame'});
   });
   ctx.subscribe('ignore-list',()=>{
     // Apply live to past bubbles still on screen as well as future messages.
@@ -413,6 +505,7 @@
   ctx.subscribe('reset', () => {
     for (const action of rpgCards.splice(0)) if (action.refs) drop(action.refs.card);
     recentRoom.clear();
+    recentYoutube.length=0;pendingYoutube.length=0;
     lastRoom = null;
   });
 
@@ -423,5 +516,5 @@
     rpgCards.forEach(mountCard);
   };
 
-  ctx.onCleanup(() => { expiry.clear(); pending.length = 0; rpgCards.length = 0; recentRoom.clear(); lastRoom = null; });
+  ctx.onCleanup(() => { expiry.clear(); pending.length = 0; pendingYoutube.length=0;recentYoutube.length=0;rpgCards.length = 0; recentRoom.clear(); lastRoom = null; });
 })();

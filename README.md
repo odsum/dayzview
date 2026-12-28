@@ -1,7 +1,7 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.29.** Use the matching
+**Current version: 0.17.31.** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
 `017_kingpins_and_arsenal.sql`.
 
@@ -616,3 +616,20 @@ private inbox conversations or hide cameras. Native room view is not modified by
 * Custom positions are stored on this browser per room using registered usernames, never reused guest handles; guests/unmatched/duplicate camera IDs are session-only. Reset camera layout clears the room's custom preferences; disabling the mode returns to ranked smart scaling without erasing the custom layout.
 * Rendering uses the existing quality display budgets, one animation frame for drag/pinch updates, whole-cell placement and transient transform-only move animations. Voice/rank ticks do not rearrange a manual layout. Reduced-motion settings suppress move animation. Actual GPU savings and hardware touch behaviour require live-room testing.
 * Extension only; no new Chrome permissions, engine migration or backend change.
+
+
+### 0.17.30 — YouTube rail & quick settings
+
+- Hover over the collapsed YouTube icon for a compact volume/mute pill. Click to add a link or search directly (operator permissions are retained).
+- YouTube starts at 20% for a fresh tab session; mute, unmute and volume changes are shared with native playback and both sidebar controls.
+- The queue is now explicitly requested from the joined room socket, using the native `youtube/playlist` response (`tracks`, including queue-only IDs, thumbnail and username). Use the queue refresh icon to retry. Room operators can remove upcoming entries using their native queue ID.
+- New videos display a short artwork/title/requester notice next to the collapsed rail. A join snapshot or expansion does not replay old notices. If the server does not supply a requester, the notice says Room playlist.
+- Collapse the Settings tab for direct City news and Camera info switches. The fixed camera gutter remains unchanged.
+
+
+### 0.17.31 — YouTube popup and playlist notifications
+
+- Native `room.js` handles a playlist response by opening its search modal, so DAYZVIEW no longer requests the playlist when joining/reconnecting, opening the sidebar, adding/removing videos, changing playback or returning from native view.
+- Press the queue refresh button to load the current playlist. Incoming playlist responses are rendered directly in the custom UI, without opening the native modal. Normal native-view playlist handling is preserved. Known queue events are still applied; when a server sends only a system notice rather than complete queue data, the sidebar marks the cache as needing refresh.
+- Add/remove notification cards display the actor's nickname, avatar (or initials), and title. Structured events and matching server messages are deduplicated. A removed track's original requester is never used as the remover unless the server actually identifies them. Missing actor fields fall back to a neutral removal notice.
+- Track-start rail notice, volume, permission checks and camera/sidebar layout are unchanged.
