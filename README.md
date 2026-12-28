@@ -1,9 +1,9 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.31.** Use the matching
+**Current version: 0.17.32 (Street Market).** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
-`017_kingpins_and_arsenal.sql`.
+`018_short_codes_names_trades_armour.sql`.
 
 ![HU$TLE City — NSS Presents: Mo’ Money Mo’ Problems](assets/ui/title-screen.png)
 
@@ -138,7 +138,7 @@ custom view attached. A successful socket send is not a delivery/read receipt.
 3. Keep **Run as game bot** off. Sign in to a room with a normal player account.
 4. Reload the room and try `look`, `help`, and `hustle`.
    DAYZVIEW attempts to enter and create your player automatically. If prompted,
-   use `join YourName`.
+   use `join` or `hustle`. The registered username is the identity, and your current room nickname is your display name.
 5. Use the player sidebar and local command cards to play. The compact header
    shows your level, XP progress and bank balance from the engine. It refreshes
    privately, at most once per 10 seconds per room tab, without chat notifications.
@@ -213,7 +213,7 @@ active signed-in room socket and authenticated lease.
 
 **Test from a second signed-in account**, not the host:
 
-- Type any recognized prefixed command to get the naming prompt, then `join <gamename>` to create a character. `hustle` shows local gigs. Use your configured prefix.
+- Type your configured prefix followed by `join` or `hustle` to enter automatically. `hustle` also shows local gigs.
 - With **Native private replies** on, the operator dashboard automatically
   detects the signed-in room transport; no calibration is required. Test
   private `help full`, `bank`, `me` and `bag` from a second account.
@@ -627,9 +627,22 @@ private inbox conversations or hide cameras. Native room view is not modified by
 - Collapse the Settings tab for direct City news and Camera info switches. The fixed camera gutter remains unchanged.
 
 
-### 0.17.31 — YouTube popup and playlist notifications
+### 0.17.30 — YouTube final (includes the 0.17.31 popup fix)
 
-- Native `room.js` handles a playlist response by opening its search modal, so DAYZVIEW no longer requests the playlist when joining/reconnecting, opening the sidebar, adding/removing videos, changing playback or returning from native view.
-- Press the queue refresh button to load the current playlist. Incoming playlist responses are rendered directly in the custom UI, without opening the native modal. Normal native-view playlist handling is preserved. Known queue events are still applied; when a server sends only a system notice rather than complete queue data, the sidebar marks the cache as needing refresh.
-- Add/remove notification cards display the actor's nickname, avatar (or initials), and title. Structured events and matching server messages are deduplicated. A removed track's original requester is never used as the remover unless the server actually identifies them. Missing actor fields fall back to a neutral removal notice.
-- Track-start rail notice, volume, permission checks and camera/sidebar layout are unchanged.
+- The final build retains the requested manifest version 0.17.30; the popup footer identifies it as **0.17.30 (YouTube final)**.
+- Expand the sidebar to load the native playlist automatically after a short hover grace period. The queue stays synchronized after playback, add/remove frames and server notices while the panel is open. Rapid changes share a refresh, fresh snapshots are reused on reopen, and the refresh icon remains available as a manual retry.
+- Room joins, reconnects, collapsed playback and returning from native settings do not start background playlist requests. The custom socket listener consumes playlist replies before the native search modal handler, including late-mounted clients; other native dialogs and playback events are preserved. A missing reply times out without automatic retries.
+- The current playing card has a top-right close button for room operators. Like the native player, it removes the actual queue ID and lets the server advance or stop playback. The button is disabled while the ID is unavailable or the removal is pending. Upcoming entries use the same permission and removal checks.
+- Playlist snapshots account for the native first-row playing track, including queue-ID-only rows, and do not duplicate it under Up next.
+- Add/remove notification cards display the actor's nickname and avatar (or initials) when the server identifies them, with deduplication across structured events and system messages. The original requester is not presented as the remover without evidence.
+- The collapsed hover volume pill, click-to-add form, fresh-session 20% volume, now-playing artwork notification and Settings shortcuts remain. No engine, database or Chrome permission changes.
+
+### 0.17.32 — Street Market
+
+![Downtown Street Market](assets/businesses/street-market.webp)
+
+- The existing Market tab includes player listings, quantities, seller names, condition, upgrades, and a simple listing form (price and quantity). Travel Downtown to sell or buy. Select a specific listing or Quick buy a grouped item; quick buying picks the lowest price, randomizing tied sellers. The price shown is the quick-buy ceiling. Reserved stock stays in your bag marked ON SALE until purchased or cancelled. Seller payments go directly to the seller; no claim button.
+- In the existing People tab, registered players use their StumbleChat avatar and current nickname, with a fallback icon. NPCs retain their game art. The custom room composer suggests registered usernames and current nicknames after `@`; selections insert the stable username. Native StumbleChat clients without DAYZVIEW do not have this custom mention picker.
+- Type your configured prefix plus `join` or `hustle` to join using the registered account. Bot-only players can receive the welcome and download link by PM. Use `link` to renew a one-time link code for newly bot-created accounts; enter it in the popup's Game server settings. Previously reserved bot accounts may need administrator recovery.
+- The updated engine supports direct gifts and bank transfers, short reusable IDs, equipment condition, and equipped-armour max health. Private game results stay in the player interface; native bot replies follow the public/private policy. Marketplace announcement cards are independent of ambient public city news.
+- Upgrade both repositories together. Reload the extension and room after updating the engine and applying migration 018. The previous YouTube final fixes and existing camera controls are retained. No new browser host permissions are needed.

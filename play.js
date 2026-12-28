@@ -75,7 +75,7 @@
   }
 
   async function send(text, card) {
-    const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text });
+    const res = await ask('command', { username: entered, messageId: crypto.randomUUID(),nickname:nickOf(), text });
     if (res.reply) {
       updateScene(text, res.reply);
       card?.answer({ label: ctx.wire.labelOf(res.reply.action), ok: res.reply.ok, rows: res.reply.private&&!['INVALID_COMMAND','INVALID_ARGUMENT'].includes(res.reply.errorCode)&&res.reply.action!=='help.unknown'?['Personal result — open your game sidebar.']:res.reply.text.split('\n'), visual: res.reply.private?undefined:res.reply.visual });
@@ -91,12 +91,9 @@
 
   // A member of the room becomes a player: nick first, account name if the nick is taken.
   async function join() {
-    for (const name of [nickOf(), entered.replace(/[^a-z0-9_-]/g, '').replace(/^[^a-z]+/, '').slice(0, 20)]) {
-      if (name.length < 2 || !entered) continue;
-      const res = await ask('command', { username: entered, messageId: crypto.randomUUID(), text: `?join ${name}` });
-      if (res.reply?.ok) return notice('Join', res.reply.text);
-    }
-    notice('Join', `Pick a player name with ${ctx.F().gamePrefix || '?'}join <name>`, false);
+    const res=await ask('command',{username:entered,nickname:nickOf(),messageId:crypto.randomUUID(),text:'?join'});
+    if(res.reply?.ok)notice('Join',res.reply.text);
+    else notice('Join',res.reply?.text??res.error??'Unable to join',false);
   }
 
   async function tick() {
@@ -121,14 +118,14 @@
         return;
       }
       const levelUsers=[...(ctx.users?.values?.()??[])].filter(u=>Number(u.guest)!==1&&typeof u.username==='string'&&u.username!=='guest').map(u=>u.username).slice(0,100);
-      const res = await ask('events', { username: entered, after: cursor,levelUsers });
+      const res = await ask('events', { username: entered, after: cursor,levelUsers,nickname:nickOf() });
       if(res.off){entered=null;clearScene();retryAt=Date.now()+10000;return;}
       if (res.error) return failed(res);
       cursor = res.cursor;
       window.DZVCameraPresence?.update(ctx,res.players);
       const mine=ctx.gamePresence?.get(entered);
       if(mine?.district&&mine.district.slug!==ctx.gameDistrict?.slug){ctx.gameDistrict=mine.district;ctx.gameFocus=null;ctx.emit('gameScene');}
-      if (ctx.gameNotifications) for (const e of res.events??[]) if(!e.private||e.type==='home.raid.alert') notice(ctx.wire.labelOf(e.type), e.text);
+      if (ctx.gameNotifications) for (const e of res.events??[]) if(!e.private||['home.raid.alert','trade.received'].includes(e.type)) notice(ctx.wire.labelOf(e.type), e.text);
     } finally { busy = false; }
   }
 
@@ -139,7 +136,7 @@
     const card = ctx.showCommand?.(found);
     if (!entered) { card?.answer({ label: 'Server', ok: false, rows: [blocked] }); return true; }
     let text = `?${found.command}${found.arg ? ` ${found.arg}` : ''}`;
-    if (text === '?join' && nickOf()) text = `?join ${nickOf()}`;
+
     send(text, card);
     return true;
   };

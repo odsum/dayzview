@@ -178,13 +178,10 @@
       cursor=res.cursor??0;entered=current;status='Connected';window.DZVTitle?.show();
       toast('You are in '+res.city);
       if(!res.joined){
-        for(const name of new Set([nameOf(nick),nameOf(current)])){
-          if(name.length<2)continue;
-          const joined=await ask('command',{username:current,messageId:crypto.randomUUID(),text:'?join '+name});
-          if(!still(current,version))return false;
-          if(joined.reply?.ok){toast(joined.reply.text);return true;}
-        }
-        toast(template('Choose a player name with [[join]] <name>'));
+        const joined=await ask('command',{username:current,nickname:nick,messageId:crypto.randomUUID(),text:'?join'});
+        if(!still(current,version))return false;
+        if(joined.reply?.ok){toast(joined.reply.text);return true;}
+        toast(joined.reply?.text??joined.error??'Unable to join');
       }
       return true;
     })();
@@ -197,8 +194,8 @@
     const current=user,version=epoch;
     if(!await ensureEntered()){if(still(current,version))toast(status);return;}
     if(!still(current,version)||!current||entered!==current)return;
-    if(text==='?join')text='?join '+(nameOf(nick)||nameOf(current));
-    const res=await ask('command',{username:current,messageId:crypto.randomUUID(),text});
+
+    const res=await ask('command',{username:current,messageId:crypto.randomUUID(),nickname:nick,text});
     if(!still(current,version))return;
     repliesSeen++;
     if(res.error||res.off){entered=null;retryAt=0;status=res.error??'Game server is not configured.';}
@@ -262,11 +259,11 @@
     busy=true;const current=user,version=epoch;
     try{
       if(!entered||entering){await ensureEntered();return;}
-      const res=await ask('events',{username:current,after:cursor});
+      const res=await ask('events',{username:current,after:cursor,nickname:nick});
       if(!still(current,version))return;
       if(res.error||res.off){entered=null;status=res.error??'Game server is not configured.';retryAt=Date.now()+4000;return;}
       cursor=res.cursor??cursor;
-      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])if(!ev.private||ev.type==='home.raid.alert')toast(ev.text);
+      if(read('localStorage','dayzview.gameNotifications')!=='false')for(const ev of res.events??[])if(!ev.private||['home.raid.alert','trade.received'].includes(ev.type))toast(ev.text);
     }catch{}finally{busy=false;}
   }
   const timer=setInterval(()=>void tick(),4000), startup=setTimeout(()=>void tick(),500);

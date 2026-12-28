@@ -47,19 +47,21 @@
     const showMentions = (query) => {
       const needle = query.toLowerCase();
       const matches = [...users.values()]
+        .filter(u=>Number(u.guest)!==1&&u.username&&u.username!=='guest')
         .map((u) => ({ name: u.nick || u.username || String(u.handle || ''), mention: u.username || u.nick || String(u.handle || '') }))
-        .filter((u) => u.name && u.name.toLowerCase().includes(needle))
+        .filter((u) => u.name && (u.name.toLowerCase().includes(needle)||u.mention.toLowerCase().includes(needle)))
         .slice(0, 12);
       mentions.replaceChildren(...matches.map((u) => {
-        const pill = el('button', 'pill mention', `@${u.name}`);
+        const pill = el('button', 'pill mention', `@${u.name}${u.name!==u.mention?' · '+u.mention:''}`);
         pill.type = 'button';
         pill.onclick = () => {
           const value = input.value;
-          const at = value.search(/(^|\s)@[^\s]*$/);
+          const end=input.selectionStart??value.length;
+          const at = value.slice(0,end).search(/(^|\s)@[^\s]*$/);
           const from = at < 0 ? value.length : at + (value[at] === ' ' ? 1 : 0);
-          input.value = `${value.slice(0, from)}@${u.mention} `;
+          input.value = `${value.slice(0, from)}@${u.mention} ${value.slice(end)}`;
           mentions.hidden = true;
-          caretToEnd();
+          input.focus();input.setSelectionRange(from+u.mention.length+2,from+u.mention.length+2);
         };
         return pill;
       }));
@@ -140,7 +142,7 @@
       if (!dock.classList.contains('active')) position();
       dock.classList.add('active');
       if (initial) input.value += initial;
-      requestAnimationFrame(caretToEnd);
+      requestAnimationFrame(()=>{caretToEnd();input.dispatchEvent(new Event('input'));});
     };
     const closeDock = () => {
       if (dock.classList.contains('active')) savePosition();

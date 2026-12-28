@@ -205,3 +205,5 @@ nav .icon{width:22px;height:22px}
 
 .person-row.kingpin{border-color:#b38b45;background:linear-gradient(120deg,#32291c,#172229)}
 .person-row.kingpin .person-info b{color:#f1ca81}
+
+.market-price{width:85px;min-width:0;background:#12171b;border:1px solid #5c5140;border-radius:5px;color:inherit;padding:6px}.player-avatar{object-fit:cover;width:100%;height:100%;border-radius:50%}

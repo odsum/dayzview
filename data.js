@@ -376,6 +376,13 @@ window.DZV = {
   ],
   "BUSINESSES": [
     {
+      "key": "street-market",
+      "name": "Street Market",
+      "emoji": "🛍️",
+      "district": "downtown",
+      "sells": []
+    },
+    {
       "key": "bank",
       "name": "First Vale Bank",
       "emoji": "🏦",

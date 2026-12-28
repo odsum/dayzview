@@ -99,7 +99,7 @@ test('late layout switch uses confirmed roster, auto-joins once, handles submit 
   const h=harness({late:true,unjoined:true});
   h.submit('!grow',{type:'submit'});h.submit('!skills',{type:'click'});await h.settle();
   assert.deepEqual(h.requests.map(r=>r.op),['enter','command','command','command']);
-  assert.equal(h.requests[1].payload.text,'?join Alice');
+  assert.equal(h.requests[1].payload.text,'?join');
   assert.deepEqual(h.requests.slice(2).map(r=>r.payload.text).sort(),['?grow','?skills']);
   assert.equal(h.sent.length,0);
   h.window.DZV_SWITCH=true;h.window.DZV_LITE.destroy();

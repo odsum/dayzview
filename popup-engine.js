@@ -7,6 +7,16 @@
   byId('server').value = serverUrl;
   say(serverUrl ? 'Connected. Open a room to play.' : 'Not connected.');
 
+  byId('save-player-link')?.addEventListener('click',async()=>{
+    const code=byId('player-link').value.trim().toLowerCase();
+    const {serverUrl:base}=await chrome.storage.local.get('serverUrl');
+    if(!base||!(/^[a-f0-9]{32}$/.test(code)))return say('Connect your game server and enter the code from the bot PM.');
+    await chrome.storage.session.set({playerLink:{base,code}});
+    byId('player-link').value='';
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(/^https:\/\/stumblechat\.com\/room\//i.test(tab?.url??''))await chrome.tabs.reload(tab.id);
+    say('Link code saved for this session. Open or reload your room to link.');
+  });
   byId('engine-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const value = byId('server').value.trim();

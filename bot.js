@@ -150,13 +150,15 @@
     if(privateMsg&&!privateReady())return;
     const generation=epoch;busy=true;
     try{
-      const res=await ask('command',{username:name,text,messageId,publicOnly:!privateReady()});
+      const res=await ask('command',{username:name,nickname:users.get(handleFor(name))?.nick,text,messageId,publicOnly:!privateReady()});
       if(dead||epoch!==generation||!active||!settings.acceptCommands)return;
       if(res.reply){
-        if(res.reply.action==='player.join'&&!res.reply.ok&&/\?join <gamename>/.test(res.reply.text))naming.set(name,Date.now());
+        if(res.reply.action==='player.join'&&!res.reply.ok)naming.set(name,Date.now());
+        if(res.reply.welcome&&privateReady())enqueue(name,res.reply.welcome,true,name);
         // Only an explicitly public server reply can go to the room. PM requests always stay PM.
         const recipient=privateMsg||res.reply.private!==false?name:null;
-        if(recipient===null||privateReady())enqueue(recipient,res.reply.text,true,name);
+        if(res.reply.action==='market.sell'&&res.reply.ok&&recipient===null){/* Public listing is delivered by the event feed. */}
+        else if(recipient===null||privateReady())enqueue(recipient,res.reply.text,true,name);
         else if(!privateMsg)pmNotice();
       }else if(res.status===409&&res.error==='start bot first'){reset();}
       else if(!res.off&&res.error==='private replies unavailable'){if(!privateMsg)pmNotice();}
@@ -294,7 +296,7 @@
     if(!busy&&now-lastPoll>=5000){
       lastPoll=now;busy=true;
       try{
-        const result=await ask(active?'events':'start',active?{after:cursor,online:privateReady()?[...users.values()].map(account).filter(Boolean).slice(0,100):[],homeAlerts:privateReady(),levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
+        const result=await ask(active?'events':'start',active?{after:cursor,online:privateReady()?[...users.values()].map(account).filter(Boolean).slice(0,100):[],homeAlerts:privateReady(),levelUsers:[...users.values()].map(account).filter(Boolean).slice(0,100),roster:[...users.values()].map(u=>({username:account(u),nickname:u.nick})).filter(u=>u.username&&u.nickname).slice(0,100),news:settings.publicNews}:{operator:account(users.get(self))});
         if(dead||generation!==epoch||paused)return;
         if(result.off||result.error){const view=window.__SUI_CTX;if(view){window.DZVCameraPresence?.update(view,[]);}active=false;outbound.clear();tell(result.error||'Not the configured bot room');return;}
         cursor=result.cursor;
@@ -303,12 +305,13 @@
         // The toggle applies to scheduled news, never command replies. No PM fallback.
         // Victim alerts are explicitly addressed private events, never a fallback for city news.
         if(privateReady())for(const ev of (result.events??[])){
-          if(ev.type!=='home.raid.alert'||ev.room!==false||typeof ev.text!=='string')continue;
+          if(!['home.raid.alert','trade.received'].includes(ev.type)||ev.room!==false||typeof ev.text!=='string')continue;
           for(const name of (ev.to??[])){if(!handleFor(name)||outbound.size>=P.MAX_QUEUE-8)continue;
             for(const text of P.pages(ev.text,prefix).slice(0,2))outbound.push({name,text,priority:true,news:false});}
         }
+        for(const ev of (result.events??[]))if(ev.room===true&&ev.type==='market.listed'&&typeof ev.text==='string')enqueue(null,ev.text,true,null);
         if(settings.publicNews){
-          const list=(result.events??[]).filter(ev=>ev.room===true&&typeof ev.text==='string').map(ev=>ev.text);
+          const list=(result.events??[]).filter(ev=>ev.room===true&&ev.type!=='market.listed'&&typeof ev.text==='string').map(ev=>ev.text);
           const pages=P.pages(list.join('\n'),prefix);
           for(const text of pages){if(outbound.size>=8)break;outbound.push({name:null,text,priority:false,news:true});}
         }

@@ -26,9 +26,9 @@
   // First word of a command -> label, so a card can wait for its answer.
   const WORDS = {};
   for (const [label, words] of Object.entries({
-    Help: 'help', Join: 'join', Profile: 'me profile', Bag: 'inv inventory bag bags use', City: 'map look go travel', People:'talk', News:'news', Shop: 'shop buy sell',
+    Help: 'help', Join: 'join', Profile: 'me profile', Bag: 'inv inventory bag bags use', City: 'map look go travel', People:'talk', News:'news', Shop: 'shop buy sell pawn market unsell', Trade: 'gift transfer',
     Bank: 'bank deposit withdraw', Gear: 'weapons gear equip unequip repair upgrade licence license', Street: 'prices deal',
-    Stash: 'stash', Grow:'grow plant harvest', Skills:'skills academy train', Property:'properties property estate', Home:'home vault', Hospital:'hospital treat', Power:'ranks leaderboard career event challenge election campaign vote', Job: 'jobs apply work quit', Hustle: 'hustle accept deliver gig', Crime: 'fight mug steal bail',
+    Stash: 'stash', Grow:'grow plant harvest', Skills:'skills academy train', Property:'properties property estate', Home:'home vault', Hospital:'hospital treat', Power:'ranks leaderboard career event challenge election campaign vote', Job: 'jobs apply work quit', Hustle: 'hustle accept deliver gig', Crime: 'fight mug rob steal bail',
     Heist: 'heist', Police: 'search cases investigate arrest patrol', Court:'court', Crew: 'crew',
   })) for (const word of words.split(' ')) WORDS[word] = label;
 
@@ -72,9 +72,9 @@
       nodes.push(img ? div('note-entity-row', img, rowNode) : rowNode);
     }
     const all = p.rows.join(' · ');
-    const xp = all.match(/(\d+)\/(\d+) XP/), hp = all.match(/❤️ (\d+)(?!\d| lost)/), wait = !p.ok && all.match(/\((\d+)s\)/);
+    const xp = all.match(/(\d+)\/(\d+) XP/), hp = all.match(/❤️ (\d+)(?:\/(\d+))?(?!\d| lost)/), wait = !p.ok && all.match(/\((\d+)s\)/);
     if (p.label === 'Profile' && xp) nodes.push(bar('XP', Number(xp[1]), Number(xp[2]), 'xp'));
-    if ((p.label === 'Profile' || p.label === 'Bag') && hp) nodes.push(bar('HP', Number(hp[1]), 100, 'hp'));
+    if ((p.label === 'Profile' || p.label === 'Bag') && hp) nodes.push(bar('HP', Number(hp[1]), Number(hp[2]??100), 'hp'));
     if (wait) nodes.push(drain(Number(wait[1])));
     return nodes;
   }
@@ -94,8 +94,8 @@
       const verb = { Shop: 'buy', Bag: item?.meta?.slot ? 'equip' : 'use' }[p.label];
       let explicit=false;
       const add=(cmd,label=cmd)=>{found.set(cmd,label);explicit=true;};
-      for(const m of part.matchAll(/\?(property (?:buy|sell|mortgage)|home|grow (?:start|plant|abandon|harvest)|hustle (?:run|accept|complete)|gig|accept|deliver|patrol|investigate|plant|harvest) (\d+)\b/gi))add(m[1].toLowerCase()+' '+m[2],m[1]==='property buy'?'Buy #'+m[2]:m[1]==='property sell'?'Sell #'+m[2]:m[1]+' '+m[2]);
-      for(const m of part.matchAll(/\?(go|travel|buy|sell|use|equip|repair|train|apply|treat|deal|stash put|stash take) ([a-z0-9_-]+)(?: (\d+))?\b/gi))add(m[1].toLowerCase()+' '+m[2]+(m[3]?' '+m[3]:''));
+      for(const m of part.matchAll(/\?(market (?:buy|cancel)|property (?:buy|sell|mortgage)|home|grow (?:start|plant|abandon|harvest)|hustle (?:run|accept|complete)|gig|accept|deliver|patrol|investigate|plant|harvest) (\d+)\b/gi))add(m[1].toLowerCase()+' '+m[2],m[1]==='property buy'?'Buy #'+m[2]:m[1]==='property sell'?'Sell #'+m[2]:m[1]+' '+m[2]);
+      for(const m of part.matchAll(/\?(go|travel|buy|pawn|use|equip|repair|train|apply|treat|deal|stash put|stash take) ([a-z0-9_-]+)(?: (\d+))?\b/gi))add(m[1].toLowerCase()+' '+m[2]+(m[3]?' '+m[3]:''));
       for(const m of part.matchAll(/\?(heist (?:plan|join|go)|property collect|home (?:go|status|security|alarm|police|patrol)|crew (?:leave|info)|help full)\b/gi))add(m[1].toLowerCase());
       for(const m of part.matchAll(/\?(map|jobs|work|skills|academy|properties|vault|ranks|career|event|challenge|election|campaign|court|hospital|bail|look|news|cases|hustle|grow)(?=$|[,.;]|\s+(?:to|for|or|again|and)\b)/gi))add(m[1].toLowerCase());
       const invitation=part.match(/\?crew join (.+)$/i);

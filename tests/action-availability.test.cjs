@@ -56,3 +56,16 @@ test('home security controls check the selected deed, bank and real patrol expir
   s.summary.home.home=null;
   assert.equal(reason('home police',s),'No home base');
 });
+test('street market checks inventory quantity, reservation, funds and location without treating price caps as costs',()=>{
+  const s=state({inventory:[{key:'coffee',name:'Double Espresso 2',code:12,quantity:3}]});
+  s.commands.push({name:'market.sell',aliases:['sell'],allowedStates:['active'],parameters:{item:{type:'string'},price:{type:'integer'},quantity:{type:'integer',optional:true}}},{name:'market.buy',aliases:['market buy'],parameters:{offer_id:{type:'integer'}}},{name:'market.take',aliases:['market take'],parameters:{item:{type:'string'},max_price:{type:'integer',optional:true}}});
+  s.summary.market={listings:[{code:1,key:'coffee',price:20,mine:false},{code:2,key:'coffee',price:80,mine:false},{code:3,key:'coffee',price:15,mine:true}]};
+  assert.equal(reason('sell #12 420.22 3',s),'');
+  assert.equal(reason('sell #12 420.22 4',s),'Not enough in inventory');
+  assert.equal(reason('market buy 2',s),'Insufficient wallet funds');
+  assert.equal(reason('market buy 3',s),'Your listing');
+  assert.equal(reason('market take coffee 100',s),'');
+  s.summary.availability.inventory[0].saleCode=4;
+  assert.equal(reason('sell #12 420.22',s),'Already on sale');
+  s.district='market';assert.equal(reason('market buy 1',s),'Visit Street Market');
+});

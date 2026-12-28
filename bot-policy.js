@@ -58,18 +58,18 @@
       if(bytes(name+char)>64)break;name+=char;
     }
     const place='City of '+(name.trim()||'this room');
-    if(!repeat)return template(place+' — [[join]] <gamename> to join · [[help]] for guide.');
+    if(!repeat)return template(place+' — [[join]] or [[hustle]] to join · [[help]] for guide.');
     const options=[
-      place+' is open! Join the game: [[join]] <gamename> · Quick guide: [[help]]',
-      'New in '+place+'? Type [[join]] <gamename> to start playing. Need help? [[help]]',
-      place+' needs hustlers! Explore, work & build your story. [[join]] <gamename> to join · [[help]] for guide.',
-      'Ready to play in '+place+'? Join with [[join]] <gamename> or learn the basics with [[help]].'
+      place+' is open! Join the game: [[join]] or [[hustle]] · Quick guide: [[help]]',
+      'New in '+place+'? Type [[join]] or [[hustle]] to start playing. Need help? [[help]]',
+      place+' needs hustlers! Explore, work & build your story. [[join]] or [[hustle]] to join · [[help]] for guide.',
+      'Ready to play in '+place+'? Join with [[join]] or [[hustle]] or learn the basics with [[help]].'
     ];
     return template(options[Math.min(options.length-1,Math.floor(random()*options.length))]);
   }
-  const intro=template('NSS City Game: [[join]] <gamename> to join · [[help]] for a quick guide. Explore in public; bank, bag and full help go by PM. The host can read PMs.');
-  const guide=template('Start: [[join]] <gamename> to join · [[jobs]] · [[work]] · [[ranks]] · [[event]] · [[election]]. PM: [[help]] full, [[bank]], [[vote]] NAME.');
-  const publicGuide=template('Start: [[join]] <gamename> to join · [[look]] · [[jobs]] · [[ranks]] · [[election]]. Personal commands need PM transport.');
+  const intro=template('NSS City Game: [[join]] or [[hustle]] to join · [[help]] for a quick guide. Explore in public; bank, bag and full help go by PM. The host can read PMs.');
+  const guide=template('Start: [[join]] or [[hustle]] to join · [[jobs]] · [[work]] · [[ranks]] · [[event]] · [[election]]. PM: [[help]] full, [[bank]], [[vote]] NAME.');
+  const publicGuide=template('Start: [[join]] or [[hustle]] to join · [[look]] · [[jobs]] · [[ranks]] · [[election]]. Personal commands need PM transport.');
   const api={LIMIT,GAP,PER_MINUTE,MAX_QUEUE,bytes,validPrefix,command,pages,queue,intro,guide,publicGuide,template,REMINDER_MIN,REMINDER_MAX,reminderDelay,recruitment};
   if(typeof module!=='undefined' && module.exports)module.exports=api;
   if(typeof window!=='undefined')window.DZVBotPolicy=api;

@@ -27,8 +27,9 @@ function tokenFor(base, username) {
     const { players = {} } = await chrome.storage.local.get('players');
     const key = `${base} ${username}`;
     if (players[key]) return { token: players[key] };
-    const res = await call(`${base}/v1/players`, { body: { username } });
-    if (res.token) await chrome.storage.local.set({ players: { ...players, [key]: res.token } });
+    const {playerLink}=await chrome.storage.session.get('playerLink');
+    const res = await call(`${base}/v1/players`, { body: { username,...(playerLink?.base===base?{claimCode:playerLink.code}:{}) } });
+    if (res.token){await chrome.storage.local.set({ players: { ...players, [key]: res.token } });if(playerLink?.base===base)await chrome.storage.session.remove('playerLink');}
     return res;
   });
   claiming = task.catch(() => {});
@@ -52,7 +53,7 @@ function locationOf(text, reply) {
 
 // Explicit public-safe queries and action completions requested in the player panel.
 // No balances, profiles, bags, skill sheets or full help are mirrored into room cards.
-const PANEL_NOTICES=new Set(['power.challenge','power.campaign','city.news','npc.talk','city.look','city.map','city.travel','shop.list','shop.buy','shop.sell','job.list','job.apply','job.quit','job.work','street.prices','hustle.list','hustle.accept','hustle.complete','hustle.quick','item.use','grow.start','grow.plant','grow.harvest','grow.abandon','street.deal','gear.equip','gear.unequip','gear.repair','gear.upgrade','crime.fight','crime.mug','crime.steal','heist.plan','heist.join','heist.go','heist.target','heist.house','heist.business','police.arrest','police.patrol','police.bail','crew.create','crew.join','crew.leave']);
+const PANEL_NOTICES=new Set(['power.challenge','power.campaign','city.news','npc.talk','city.look','city.map','city.travel','shop.list','shop.buy','shop.sell','market.sell','market.buy','market.take','market.cancel','job.list','job.apply','job.quit','job.work','street.prices','hustle.list','hustle.accept','hustle.complete','hustle.quick','item.use','grow.start','grow.plant','grow.harvest','grow.abandon','street.deal','gear.equip','gear.unequip','gear.repair','gear.upgrade','crime.fight','crime.mug','crime.steal','heist.plan','heist.join','heist.go','heist.target','heist.house','heist.business','police.arrest','police.patrol','police.bail','crew.create','crew.join','crew.leave']);
 const requestQueues=new Map();
 function engineRequest(message,sender){
   const id=sender.tab?.id??message.payload?.tabId;
@@ -96,7 +97,7 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       return res;
     }
     if (op === 'command') {
-      const res = await call(`${url}/commands`, { token, body: { messageId: String(payload.messageId), text: String(payload.text) } });
+      const res = await call(`${url}/commands`, { token, body: { messageId: String(payload.messageId), text: String(payload.text),nickname:payload.nickname } });
       if(!DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled'])))return {off:true};
       const storage = await chrome.storage.session.get([key,seatKey]);
       const log = storage[key] ?? [], current = storage[seatKey];
@@ -127,7 +128,7 @@ async function performEngineRequest({ op, payload = {} }, sender) {
     if (op === 'events') {
       const visible=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100);
       const suffix=visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
-      const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}`,{token});
+      const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}&nickname=${encodeURIComponent(payload.nickname??'')}`,{token});
       const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
       const current=(await chrome.storage.session.get(seatKey))[seatKey];
       if(!DZVMode.playerAllowed(latest)||latest.serverUrl!==serverUrl||!matchesSeat(current)||current.token!==token||current.enteredAt!==stored.enteredAt)return {off:true};
@@ -189,7 +190,7 @@ async function playerSummary({payload={}},sender){
           const jail=profile.jail;
           if(jail?.courtPhase==='pending'){profile.court={remainingSeconds:jail.hearingSeconds};delete profile.jail;}
           else if(jail)profile.jail={...jail,repeat:!!jail.priorOffences};
-          entry.value={profile,availability:res.availability,people:res.people,estate:res.estate,home:res.home,updatedAt:Date.now(),stale:false};
+          entry.value={profile,availability:res.availability,people:res.people,estate:res.estate,home:res.home,market:res.market,updatedAt:Date.now(),stale:false};
         }
         else if(res.joined===false)entry.value={error:'Join the city first'};
         else entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:res.error??'Player data unavailable'};
@@ -351,7 +352,7 @@ async function botRequest({op,payload={}}, sender) {
     // Whitelist native event payloads: page scripts cannot request the extension-only dashboard read.
     const levelUsers=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).map(u=>u.toLowerCase()).slice(0,100);
     const homeAlerts=options.privateReplies&&payload.homeAlerts===true;
-    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:homeAlerts?levelUsers:[],homeAlerts,levelUsers,news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
+    const requestBody=action==='events'?{instance:payload.instance,after:payload.after,online:homeAlerts?levelUsers:[],homeAlerts,levelUsers,roster:Array.isArray(payload.roster)?payload.roster.slice(0,100):[],news:payload.news!==false}:action==='command'?{...payload,publicOnly:!options.privateReplies||payload.publicOnly===true}:payload;
     const result=await botCall(connection,action,requestBody);
     if(action==='start'&&!result.error){
       const latest=await chrome.storage.local.get(['enabled','botEnabled','botRoom','botKey','serverUrl']);

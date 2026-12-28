@@ -67,7 +67,7 @@ test('bot routes confirmed native PMs immediately, gives throttled help, enrolls
   ws.emit({stumble:'joined',self:{handle:1,username:'bot'},userlist:[{handle:2,username:'alice'},{handle:3,username:'guest'},{handle:4,username:'bob'}]});
   async function step(ms=0){now+=ms;await tick();await new Promise(setImmediate);await tick();}
   const emit=(text,handle=2,stumble='msg')=>ws.emit({stumble,handle,text,messageId:crypto.randomUUID()});
-  await step();assert.equal(requests[0].op,'bot-start');assert.equal(requests[0].payload.operator,'bot');assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/join <gamename> to join/);
+  await step();assert.equal(requests[0].op,'bot-start');assert.equal(requests[0].payload.operator,'bot');assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/join or \?hustle to join/);
   // Native operator sends are untouched, and the bot never executes its own messages.
   assert.equal(window.WebSocket,WS);assert.equal(ws.send,WS.prototype.send);
   emit('hello room');emit('!othergame');emit('ordinary bot text',4);
@@ -203,7 +203,7 @@ test('city recruitment is public, persists across reloads, and stops while annou
   await first.step();
   assert.equal(sent.length,1);
   assert.equal(sent[0].stumble,'msg');assert.match(sent[0].text,/City of newsecretsociety/);
-  assert.match(sent[0].text,/!join <gamename> to join/);assert.match(sent[0].text,/!help/);
+  assert.match(sent[0].text,/!join or !hustle to join/);assert.match(sent[0].text,/!help/);
   const next=Number(shared.get('dayzview.nextRecruitment:newsecretsociety'));
   assert.equal(next,now+P.REMINDER_MIN);
   first.destroy();

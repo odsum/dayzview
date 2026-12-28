@@ -10,7 +10,7 @@
     const args=[...(match?cmd.slice(match.alias.length).trim():cmd.slice(verb.length).trim()).matchAll(/"([^"]*)"|(\S+)/g)];
     const tokens=args.map(m=>m[1]??m[2]);
     let quantity=1;
-    if(match?.c.parameters?.quantity?.optional&&tokens.length>1&&args.at(-1)?.[1]===undefined&&/^\d+$/.test(tokens.at(-1)))quantity=Number(tokens.pop());
+    if(match?.c.parameters?.quantity?.optional&&tokens.length>=Object.keys(match.c.parameters).length&&(action!=='market.sell'||/^\d+(?:\.\d+)?$/.test(tokens.at(-2)??''))&&args.at(-1)?.[1]===undefined&&/^\d+$/.test(tokens.at(-1)))quantity=Number(tokens.pop());
     const arg=tokens.join(' ').toLowerCase();
     const held=key=>a?.inventory?.find(i=>i.key===key||i.name.toLowerCase()===key.toLowerCase())?.quantity??0;
     if(!p||summary.stale)return '';
@@ -48,14 +48,18 @@
     if(verb==='vault'&&/^(deposit|withdraw) /.test(rest)&&summary.home){const home=summary.home.home;if(!home)return 'No home base';if(!home.here)return 'Travel home';const [action,amount]=rest.split(' ');if(Number(amount)>(action==='deposit'?p.wallet:home.vault))return 'Insufficient funds';}
     if(cmd==='property collect'&&portfolio&&![...portfolio.values()].some(x=>x.pending>0))return 'No rent ready';
     if(['hustle.quick','hustle.accept'].includes(action)||verb==='gig'||verb==='accept'){if(a&&a.activeMissions>=r.maxActiveMissions&&!missions.some(m=>m.code===Number(arg)&&m.accepted))return 'Finish your current gig first';}
-    if(['buy','sell','equip','repair','use','deal','treat'].includes(verb)||action==='hospital.treat'){
+    if(action==='market.sell'||verb==='sell'){if(district&&district!=='downtown')return 'Visit Street Market';const key=tokens.slice(0,-1).join(' ').replace(/^#/,'');const i=a?.inventory?.find(i=>i.key===key||String(i.code)===key||i.name.toLowerCase()===key.toLowerCase());if(a&&!i)return 'Not in your bag';if(i&&quantity>i.quantity)return 'Not enough in inventory';if(i?.saleCode)return 'Already on sale';if(i&&summary.home?.gear?.items?.some(g=>g.key===i.key&&g.equipped))return 'Unequip before listing';}
+    if(action==='market.take'||/^market take /.test(cmd)){if(district&&district!=='downtown')return 'Visit Street Market';const cap=tokens.length>1&&/^\d+(?:\.\d+)?$/.test(tokens.at(-1))?Number(tokens.at(-1)):Infinity;const key=(cap===Infinity?tokens:tokens.slice(0,-1)).join(' ').replace(/^#/,'');const item=items.find(i=>i.key===key||String(i.shortcut)===key||i.name.toLowerCase()===key.toLowerCase());const offers=summary.market?.listings?.filter(l=>!l.mine&&(l.key===key||l.key===item?.key)&&l.price<=cap);if(offers?.length&&Math.min(...offers.map(o=>o.price))>p.wallet)return 'Insufficient wallet funds';}
+    if(action==='market.buy'||/^market buy /.test(cmd)){const listing=summary.market?.listings?.find(l=>l.code===Number(tokens.at(-1)));if(district&&district!=='downtown')return 'Visit Street Market';if(listing?.mine)return 'Your listing';if(listing&&listing.price>p.wallet)return 'Insufficient wallet funds';}
+    if(['buy','pawn','equip','repair','use','deal','treat'].includes(verb)||action==='hospital.treat'){
       const i=items.find(i=>i.key===arg||i.name.toLowerCase()===arg||String(i.shortcut)===arg);
       if(i){const m=i.meta??{},n=held(i.key),offers=(a?.district===district&&Array.isArray(a.goods)?a.goods:stock?.district===district?stock.goods:[])?.filter(g=>g.key===i.key)??[],available=offers.filter(g=>g.stock>=quantity);
         const knownStock=(a?.district===district&&Array.isArray(a.goods))||stock?.district===district;
         if(verb==='buy'){if(knownStock&&!offers.length)return 'Not sold here';if(knownStock&&!available.length)return 'Out of stock';if(p.level<(m.level??1))return 'Requires level '+m.level;if(a?.officer&&(m.illegal||m.licence))return 'Officers cannot purchase this';if(a&&m.growSeed&&a.career!=='dealer')return 'Dealers only';if(r.substancesEnabled===false&&(m.substance||m.growSeed))return 'Disabled in this city';if(a&&m.slot&&n+quantity>1)return 'Already owned or one per slot';if(a&&m.substance&&a.carried+quantity>r.carryLimit)return 'Inventory full';if(available.length&&Math.min(...available.map(g=>g.price))*quantity>p.wallet)return 'Insufficient wallet funds';}
         else if(a&&n<quantity)return 'Not enough in inventory';
-        if(verb==='sell'&&knownStock&&!offers.length)return 'Not traded here';
-        if(verb==='sell'&&m.illegal)return 'Not sellable in shops';
+        const reservation=a?.inventory?.find(x=>x.key===i.key);if(verb!=='buy'&&reservation?.saleCode&&(['equip','repair'].includes(verb)||n-quantity<(reservation.saleQuantity??1)))return 'Item is on sale';
+        if(verb==='pawn'&&knownStock&&!offers.length)return 'Not traded here';
+        if(verb==='pawn'&&m.illegal)return 'Not sellable in shops';
         if(['equip','repair'].includes(verb)&&!m.slot)return 'Not equipment';
         if(verb==='use'&&!m.heal&&!m.substance)return 'Not usable';
         if(verb==='equip'&&p.level<(m.level??1))return 'Requires level '+m.level;

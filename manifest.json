@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "DAYZVIEW",
-  "version": "0.17.30",
-  "version_name": "0.17.30 (Youtubed)",
-  "description": "DAYZVIEW.  UX/UI for StumbleChat Room Views + a HU$TLEcity game played in your room.",
+  "version": "0.17.32",
+  "version_name": "0.17.32 (Street Market)",
+  "description": "NSSDAYZVIEW. Updated UX/UI for StumbleChat Room Views + a city game played in your room.",
   "permissions": [
     "storage",
     "scripting",
@@ -47,6 +47,7 @@
         "assets/businesses/*",
         "assets/missions/*",
         "assets/ui/title-screen.png",
+        "assets/ui/title-screen.webp",
         "assets/ui/hustle-wordmark.webp"
       ],
       "matches": [
