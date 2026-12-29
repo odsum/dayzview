@@ -13,13 +13,13 @@ window.__SUI_THEME = `
 *, *::before, *::after { box-sizing: border-box; }
 /* The collapsed rail always owns a viewport strip. The expanded panel
    intentionally floats above the stage without changing camera geometry. */
-.app { --room-inset: 10px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
+.app { --room-inset: 10px; --room-side-inset: 5px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
   background: rgba(11, 13, 18, .82); color: var(--ink);
   font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .room-stage {
   --fallback-left: calc(var(--rail) + var(--room-gap));
   --stage-left: max(var(--fallback-left), var(--measured-left, 0px));
-  position: absolute; top: 0; right: var(--room-inset); bottom: var(--room-inset); left: var(--stage-left);
+  position: absolute; top: 0; right: var(--room-side-inset); bottom: var(--room-inset); left: var(--stage-left);
   min-width: 0; min-height: 0; overflow: hidden; contain: paint; isolation: isolate;
 }
 /* A real, fixed-width reservation persists in both sidebar states.
@@ -350,7 +350,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 5px; overflow: hidden; contain: paint; }
+.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 3px 0; overflow: hidden; contain: paint; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 4px; overflow: auto;
@@ -484,7 +484,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   backdrop-filter: none; -webkit-backdrop-filter: none;
   opacity: 1; transition: opacity var(--med), border-color var(--med); }
 .cam:hover .nick, .cam:focus-within .nick { opacity: .1; }
-.cam-name { width: 100%; min-width: 12px; overflow-wrap: anywhere; white-space: normal; }
+.cam-name { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .cam-muted { display: inline-grid; flex: none; place-items: center; color: #ef4444; }
 .cam-muted[hidden] { display: none; }
 .cam-muted .icon { width: 16px; height: 16px; stroke-width: 2.5; }
@@ -648,7 +648,7 @@ window.__SUI_THEME += `
 .cam[data-size=small]{--cam-btn:19px;--cam-icon:11px;--cam-gap:2px;--cam-inset:3px;--cam-volume:42px;--cam-font:9px;--cam-loc:8px;--cam-health:22px;--cam-pad:2px}
 .cam[data-size=tiny]{--cam-btn:15px;--cam-icon:9px;--cam-gap:2px;--cam-inset:2px;--cam-volume:33px;--cam-font:8px;--cam-loc:7px;--cam-health:15px;--cam-pad:1px}
 .cam .nick{padding:var(--cam-pad) calc(var(--cam-pad)*2);font-size:var(--cam-font);gap:3px;transition:none;background:#101318dc;overflow:hidden}
-.cam-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cam-name{min-width:0;overflow-wrap:anywhere;white-space:normal}
 .cam-muted .icon{width:var(--cam-icon);height:var(--cam-icon)}
 .cam-bottom-controls{right:var(--cam-inset);bottom:var(--cam-inset);max-width:calc(100% - 2 * var(--cam-inset))}
 .cam:hover .nick,.cam:focus-within .nick{visibility:hidden;opacity:1}
@@ -806,18 +806,32 @@ window.__SUI_THEME += `
 .side:not(.expanded) .yt.sidebar-section{display:none!important}
 .side.expanded .yt.sidebar-section:not([hidden]){display:flex;overflow:auto;min-height:0;flex:1}
 .side.expanded .yt.sidebar-section .yt-list{max-height:none;overflow:visible}
-.game-background-setting input{accent-color:#eeb94b}
-.app.district-background{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
+/* District backgrounds are painted as a single static background, never over the videos. */
+.app.district-background{background-image:linear-gradient(#080d13a3,#080d13bf),var(--district-art);background-size:cover;background-position:center;background-repeat:no-repeat}
+.game-background-setting{display:flex;align-items:center;gap:9px;padding:9px;margin:0 0 8px;border:1px solid #ffffff19;border-radius:12px;background:#ffffff08;cursor:pointer;min-width:0}
+.game-background-setting:hover{background:#ffffff0e;border-color:#ffffff35}
+.game-background-setting.enabled{background:#698e9b12;border-color:#82b6c04d}
+.game-background-preview{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid #ffffff20;border-radius:8px;background:#18232c;color:#90b9c2;font-size:20px;overflow:hidden}
+.game-background-preview.has-art{background:linear-gradient(#09101748,#09101780),var(--district-art) center/cover}
+.game-background-preview.has-art .icon{display:none}
+.game-background-copy{display:flex;flex-direction:column;min-width:0;flex:1;gap:3px}
+.game-background-copy b{color:var(--ink);font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.game-background-copy small{color:var(--ink-dim);font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.game-background-toggle:checked{background:#8ebbc4}
+.game-background-toggle:focus-visible{outline-color:#8ebbc4}
+@media(max-width:460px){.game-background-setting{padding:8px;gap:6px}.game-background-preview{width:32px;height:32px;font-size:16px}}
 `;
 
 window.__SUI_THEME += `
-/* Milestone camera HUD: right-aligned beside nickname, same-height rings. */
-.cam{--ring-size:calc(var(--cam-font) + var(--cam-pad)*2 + 5px)}
-.cam-bottom-controls{z-index:7;gap:var(--cam-gap);justify-content:flex-end;pointer-events:none}
-.cam-bottom-controls .nick{visibility:visible!important;pointer-events:auto;max-width:45%;flex-shrink:1}
-.cam .cam-bottom-controls .cam-level,.cam:is(:hover,:focus-within) .cam-bottom-controls .cam-level{position:static;inset:auto;margin:0;width:auto;max-width:100%;min-width:0;flex-direction:row;align-items:center;gap:var(--cam-gap);padding:0;border:0;background:transparent;opacity:.45;color:white;transition:opacity .18s;pointer-events:auto}
+/* Responsive HUD: compact rings and a nickname pill that can use the entire tile. */
+.cam{--ring-size:calc(var(--cam-font) + var(--cam-pad) + 3px);--cam-hud-line:max(var(--ring-size),calc(var(--cam-font)*1.2 + var(--cam-pad)*2 + 2px))}
+.cam-bottom-controls{z-index:7;left:var(--cam-inset);right:var(--cam-inset);width:auto;max-width:none;gap:var(--cam-gap);justify-content:flex-end;align-items:flex-end;flex-wrap:wrap;pointer-events:none}
+.cam-bottom-controls .nick{visibility:visible!important;opacity:1;pointer-events:auto;width:max-content;max-width:100%;min-width:0;flex:0 0 auto}
+.cam .nick .cam-name{width:auto;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2}
+
+.cam .cam-bottom-controls .cam-level,.cam:is(:hover,:focus-within) .cam-bottom-controls .cam-level{position:static;inset:auto;margin:0;width:auto;max-width:100%;min-width:0;flex:0 1 auto;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--cam-gap);padding:0;border:0;background:transparent;opacity:.45;color:white;transition:opacity .18s;pointer-events:auto}
 .cam:hover .cam-bottom-controls .cam-level,.cam:focus-within .cam-bottom-controls .cam-level{opacity:1}
-.cam-level-row{flex:none;gap:var(--cam-gap)}
+.cam-level-row{flex:0 1 auto;min-width:0;flex-wrap:wrap;gap:var(--cam-gap)}
 .cam-level-text,.cam-location{background:#101318b5;padding:var(--cam-pad);border-radius:999px;white-space:nowrap}
 .cam-location{min-width:0;max-width:90px;justify-content:flex-end}
 .cam .cam-level :is(.cam-health,.cam-xp){display:grid;place-items:center;width:var(--ring-size);height:var(--ring-size);flex:none;border-radius:50%;background:conic-gradient(var(--ring-color) calc(var(--pct)*1%),var(--ring-track) 0);position:relative;overflow:hidden}
@@ -825,9 +839,11 @@ window.__SUI_THEME += `
 .cam-xp{--ring-color:#f2ca7e;--ring-track:#41414a}
 .cam .cam-level :is(.cam-health,.cam-xp):after{content:'';width:68%;height:68%;border-radius:50%;background:#151920}
 .cam .cam-level :is(.cam-health,.cam-xp)[hidden]{display:none!important}
-.cam .cam-hover-controls{bottom:calc(var(--ring-size) + var(--cam-inset) + 3px)}
-.cam .cam-moderation-actions{bottom:calc(var(--ring-size) + var(--cam-btn) + var(--cam-inset) + 6px)}
-.cam:is([data-size=compact],[data-size=small],[data-size=tiny]):has(.cam-level:not([hidden])) .cam-tools{top:0;bottom:calc(var(--ring-size) + var(--cam-inset) + 3px)}
+.cam .cam-hover-controls{bottom:calc(var(--cam-hud-line) + var(--cam-inset) + 3px)}
+.cam .cam-moderation-actions{bottom:calc(var(--cam-hud-line) + var(--cam-btn) + var(--cam-inset) + 6px)}
+.cam:is([data-size=compact],[data-size=small],[data-size=tiny]) .cam-tools{top:0;bottom:calc(var(--cam-hud-line) + var(--cam-inset) + 3px)}
+.cam:is([data-size=small],[data-size=tiny]):has(.cam-level:not([hidden])) .cam-tools{bottom:calc(var(--cam-hud-line)*2 + var(--cam-inset) + var(--cam-gap))}
+.app[data-camera-info=false] .cam .cam-tools{bottom:0}
 .cam[data-size=tiny] .cam-location{max-width:37px}
 @media(hover:hover) and (pointer:fine){
  .cam:not(:hover):not(:focus-within) :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions),.cam:is([data-size=compact],[data-size=small],[data-size=tiny]):not(:hover):not(:focus-within) .cam-tools{transition:visibility 0s linear 450ms}

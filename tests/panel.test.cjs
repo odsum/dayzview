@@ -25,10 +25,10 @@ test('side panel reads server district, renders live market art and preserves di
     addEventListener:(k,f)=>listeners[k]=f};
   const at=Date.now(),seat={username:'player',room:'alpha',city:'Port Vale',url:'https://engine.example/v1/rooms/alpha',enteredAt:at-100,district:{slug:'market',name:'Little Italy'}};
   let logs=[{text:'?look',reply:'📍 Little Italy\n🏪 Sal’s Bodega\n👥 Mama Rosalia, Officer Kline, Sal the Clerk',ok:true,action:'city.look',visual:{district:seat.district},at}];
-  let storageHook,botEnabled=false,serverCatalog,marketState={};const commands=[];
+  let storageHook,botEnabled=false,serverCatalog,marketState={},newsEvents=[];const commands=[];
   const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
     tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
-    runtime:{sendMessage:async({op,payload})=>{if(op==='events')return{events:[],cursor:0};
+    runtime:{sendMessage:async({op,payload})=>{if(op==='events'){const events=newsEvents;newsEvents=[];return{events,cursor:events.at(-1)?.id??0};}
       if(op==='catalog')return {catalog:serverCatalog};
       if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
         ...marketState,home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]}};
@@ -84,6 +84,21 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});
   assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/ricky_account/')));
+  const npc=win.DZV.NPCS[0];
+  newsEvents=[
+    {id:1,type:'city.life',text:'A community event at the market',at},
+    {id:2,type:'npc.economy',text:npc.name+' is building a business',at},
+    {id:3,type:'police.arrest',text:'Police made an arrest',at},
+    {id:4,type:'npc.economy',private:true,text:'Private transaction should not appear',at}
+  ];
+  storageHook({},'session');await pause(180);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='News')});
+  const portrait=descendants(document.getElementById('summary')).find(n=>n.className==='news-story news-portrait');
+  assert.ok(portrait);assert.match(portrait.text,/building a business/);
+  assert.ok(descendants(portrait).some(n=>n.src?.includes('/npcs/')));
+  assert.ok(descendants(document.getElementById('news')).some(n=>n.className==='news-story news-district'));
+  assert.match(document.getElementById('police').text,/Police made an arrest/);
+  assert.doesNotMatch(main.text,/Private transaction/);
   botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
   assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
 });

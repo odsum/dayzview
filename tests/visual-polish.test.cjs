@@ -1,0 +1,62 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=name=>fs.readFileSync(require.resolve('../'+name),'utf8');
+function settingsFixture(storage=new Map()){
+ const events=new Map(),timers=[];
+ const el=(tag,className,textContent='')=>{
+   const props=new Map(),priorities=new Map(),classes=new Set((className||'').split(' '));
+   return {tag,className,textContent,children:[],attributes:{},append(...nodes){this.children.push(...nodes);},
+     setAttribute(k,v){this.attributes[k]=v;},
+     classList:{toggle:(k,v)=>v?classes.add(k):classes.delete(k),contains:k=>classes.has(k)},
+     style:{setProperty(k,v,p=''){props.set(k,v);priorities.set(k,p);},removeProperty(k){props.delete(k);priorities.delete(k);},getPropertyValue:k=>props.get(k)||'',getPropertyPriority:k=>priorities.get(k)||''}
+   };
+ };
+ const app=el('div','app'),document={documentElement:el('html'),body:el('body')};
+ const ctx={users:new Map(),el,ui:{app},store:{get:(k,d)=>storage.get(k)??d,set:(k,v)=>storage.set(k,v)},onCleanup(){},subscribe:(k,f)=>events.set(k,f),timeout:f=>timers.push(f),icon:()=>el('svg','icon')};
+ const window={__SUI_CTX:ctx,DZVArt:{ref:(kind,slug)=>slug,url:slug=>slug?'chrome-extension://test/assets/districts/'+slug+'.webp':null}};
+ vm.runInNewContext(source('sidebar.js'),{window,document});
+ const setting=ctx.buildGameBackgroundSetting(),[preview,copy,toggle]=setting.children;
+ timers.forEach(f=>f());
+ return {ctx,app,setting,preview,copy,toggle,events,storage};
+}
+test('game background switch preserves the custom colour, follows district changes and clears on disconnect',()=>{
+ const storage=new Map([['dayzview.backgroundColor','#443322']]);
+ const {ctx,app,preview,copy,toggle,events,setting}=settingsFixture(storage);
+ const update=()=>events.get('gameScene')();
+ ctx.applyPageBackground('#443322',app);
+ assert.equal(toggle.checked,false);
+ assert.equal(toggle.attributes.role,'switch');
+ ctx.gameDistrict={slug:'downtown',name:'Downtown'};update();
+ assert.match(preview.style.getPropertyValue('--district-art'),/downtown.webp/);
+ assert.equal(app.classList.contains('district-background'),false);
+ toggle.checked=true;toggle.onchange();
+ assert.equal(storage.get('dayzview.gameBackground'),'true');
+ assert.equal(setting.classList.contains('enabled'),true);
+ assert.equal(app.classList.contains('district-background'),true);
+ assert.match(app.style.getPropertyValue('--district-art'),/downtown.webp/);
+ assert.equal(copy.children[1].textContent,'Downtown');
+ ctx.gameDistrict={slug:'docks',name:'The Docks'};update();
+ assert.match(app.style.getPropertyValue('--district-art'),/docks.webp/);
+ assert.equal(copy.children[1].textContent,'The Docks');
+ ctx.gameDistrict=null;update();
+ assert.equal(app.classList.contains('district-background'),false);
+ assert.equal(app.style.getPropertyValue('--district-art'),'');
+ assert.equal(copy.children[1].textContent,'Waiting for game location');
+ assert.equal(settingsFixture(storage).toggle.checked,true);
+ toggle.checked=false;toggle.onchange();
+ assert.equal(storage.get('dayzview.gameBackground'),'false');
+ assert.equal(app.style.getPropertyValue('background-color'),'#443322');
+});
+test('visual polish CSS keeps complete nicknames, compact rings, dark backgrounds and uncropped news portraits',()=>{
+ const theme=source('theme.js'),news=source('sidepanel.css');
+ assert.match(theme,/\.cam-bottom-controls\{[^}]*flex-wrap:wrap/);
+ assert.match(theme,/\.cam-bottom-controls \.nick\{[^}]*width:max-content;max-width:100%;min-width:0;flex:0 0 auto/);
+ assert.match(theme,/\.cam \.nick \.cam-name\{[^}]*white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip/);
+ assert.doesNotMatch(theme,/\.cam[^{}]*\.nick\s*\{[^}]*max-width:45%/);
+ assert.match(theme,/--ring-size:calc\(var\(--cam-font\) \+ var\(--cam-pad\) \+ 3px\)/);
+ assert.match(theme,/\.cam \.cam-hover-controls\{bottom:calc\(var\(--cam-hud-line\)/);
+ assert.match(theme,/\.app\.district-background\{background-image:linear-gradient\(#080d13a3,#080d13bf\),var\(--district-art\)/);
+ assert.match(theme,/\.cams \{[^}]*padding: 3px 0/);
+ assert.match(theme,/--room-side-inset: 5px/);
+ assert.match(news,/\.paper\{[^}]*background:#10171e/);
+ assert.match(news,/\.paper \.news-portrait \.news-art \.game-art\{object-fit:contain;object-position:center top/);
+});

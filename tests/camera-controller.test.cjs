@@ -72,6 +72,21 @@ test('adopt exactly one native video, coalesce layouts, respect hidden users, re
  for(const {video,stream,wrapper} of sources){assert.equal(wrapper.children[0],video);assert.equal(video.srcObject,stream);}
 });
 
+test('camera labels preserve the entire nickname and update its tooltip when the roster changes',()=>{
+ const {ctx,sources,cleanup,flush}=fixture();
+ const now=Date.now(),video=sources[1].video;
+ ctx.users.get('1').nick='Nickname_Long_16';
+ ctx.syncCams(now);flush();
+ const cam=ctx.cams.get(video);
+ assert.equal(cam.name.textContent,'Nickname_Long_16');
+ assert.equal(cam.label.title,'Nickname_Long_16');
+ ctx.users.get('1').nick='New_Nickname_123';
+ ctx.usersVersion++;ctx.syncCams(now+2000);flush();
+ assert.equal(cam.name.textContent,'New_Nickname_123');
+ assert.equal(cam.label.title,'New_Nickname_123');
+ cleanup.forEach(fn=>fn());
+});
+
 test('mute indicators survive roster changes, periodic owner refresh and unrelated events',()=>{
  const {ctx,sources,volumes,cleanup,flush}=fixture();
  const now=Date.now();

@@ -50,6 +50,37 @@
   });
   ctx.applyPageBackground(ctx.store.get(BACKGROUND_KEY, DEFAULT_BACKGROUND));
 
+  ctx.buildGameBackgroundSetting = () => {
+    // Optional location artwork only; the game controls live in the dedicated side panel.
+    const gameBg=el('label','game-background-setting');
+    const gameBgToggle=el('input','pinch-toggle game-background-toggle');
+    gameBgToggle.type='checkbox';gameBgToggle.setAttribute('role','switch');gameBgToggle.setAttribute('aria-label','Game background');
+    gameBgToggle.checked=ctx.store.get('dayzview.gameBackground','false')==='true';
+    const gameBgPreview=el('span','game-background-preview');gameBgPreview.append(ctx.icon('city'));gameBgPreview.setAttribute('aria-hidden','true');
+    const gameBgCopy=el('span','game-background-copy');
+    const gameBgHint=el('small','','Use current district artwork');
+    gameBgCopy.append(el('b','','Game background'),gameBgHint);
+    gameBg.append(gameBgPreview,gameBgCopy,gameBgToggle);
+    const updateGameBackground=()=>{
+      const district=ctx.gameDistrict,registry=window.DZVArt;
+      const art=district&&registry?registry.url(registry.ref('district',district.slug)):null;
+      const active=gameBgToggle.checked&&!!art;
+      gameBg.classList.toggle('enabled',gameBgToggle.checked);
+      gameBgHint.textContent=gameBgToggle.checked?(district?.name&&art?district.name:'Waiting for game location'):'Use current district artwork';
+      gameBgPreview.classList.toggle('has-art',!!art);
+      if(art)gameBgPreview.style.setProperty('--district-art','url("'+art+'")');
+      else gameBgPreview.style.removeProperty('--district-art');
+      const app=ctx.ui?.app;if(!app)return;
+      if(active)app.style.setProperty('--district-art','url("'+art+'")');
+      else app.style.removeProperty('--district-art');
+      app.classList.toggle('district-background',active);
+    };
+    gameBgToggle.onchange=()=>{ctx.store.set('dayzview.gameBackground',String(gameBgToggle.checked));updateGameBackground();};
+    ctx.subscribe('gameScene',updateGameBackground);ctx.subscribe('artBase',updateGameBackground);
+    ctx.timeout(updateGameBackground,0);
+    return gameBg;
+  };
+
   function roomDetails() {
     const meta = (selector) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
     const roomName = location.pathname.split('/').filter(Boolean).pop() || 'Room';
@@ -295,20 +326,8 @@
     // ---- Panel ----
     side.style.setProperty('--room-accent', accentOf());
     side.style.setProperty('--room-accent-secondary', accent2Of());
-    // Optional location artwork only; the game controls live in the dedicated side panel.
-    const gameBg=el('label','setting game-background-setting');
-    const gameBgToggle=el('input');gameBgToggle.type='checkbox';gameBgToggle.checked=ctx.store.get('dayzview.gameBackground','false')==='true';
-    gameBg.append(el('span','','Game location background'),gameBgToggle);settings.append(gameBg);
-    const updateGameBackground=()=>{
-      const app=ctx.ui?.app;if(!app)return;
-      const art=gameBgToggle.checked&&ctx.gameDistrict?window.DZVArt?.url?.(window.DZVArt.ref('district',ctx.gameDistrict.slug)):null;
-      if(art)app.style.setProperty('background-image','url("'+art+'")','important');
-      else app.style.removeProperty('background-image');
-      app.classList.toggle('district-background',!!art);
-    };
-    gameBgToggle.onchange=()=>{ctx.store.set('dayzview.gameBackground',String(gameBgToggle.checked));updateGameBackground();};
-    ctx.subscribe('gameScene',updateGameBackground);ctx.subscribe('artBase',updateGameBackground);
-    ctx.timeout(updateGameBackground,0);
+    // Keep room appearance controls together, ahead of layout settings.
+    settings.insertBefore(ctx.buildGameBackgroundSetting(),pinchSetting);
     side.append(heading, yt.rail, quickSettings, inboxUI.rail, sectionNav, membersWrap, settings, privateWrap,yt.section);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.

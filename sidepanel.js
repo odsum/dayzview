@@ -374,7 +374,7 @@ function renderWire(){
     const subject=NPCS.find(n=>e.text.includes(n.name));
     const art=subject?(A.ref('npc',subject.artKey)??A.find('npc',subject.name)):A.ref('district',district??'downtown');
     const heading=/election|campaign/.test(e.type)?'City hall':/luxury/.test(e.type)?'Street style':/level|challenge/.test(e.type)?'Rising stars':/crew/.test(e.type)?'Power moves':/economy|market/.test(e.type)?'Business':'City life';
-    return el('article','news-story',image(art,icon('city')),el('div','',el('small','',heading),el('b','',display(e.text)),e.at?el('small','news-time',new Date(e.at).toLocaleString()):null));
+    return el('article','news-story '+(subject?'news-portrait':'news-district'),el('div','news-art',image(art,icon(subject?'user':'city'))),el('div','news-copy',el('small','news-category',heading),el('b','',display(e.text)),e.at?el('small','news-time',new Date(e.at).toLocaleString()):null));
   };
   $('summary').replaceChildren(lead?story(lead):text('Quiet on the block. New stories appear as the city changes.'));
   $('news').replaceChildren(...news.filter(e=>e!==lead).slice(0,12).map(story));

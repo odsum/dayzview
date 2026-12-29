@@ -2,6 +2,20 @@
 
 [Back to README](../README.md)
 
+## 0.17.36 — Visual polish
+
+- Dimmed game district backgrounds with a static painted gradient, separate
+  from camera and chat content. Improved the setting with a thumbnail, clear
+  switch and the current district name.
+- Dark blue/charcoal city news palette and muted cyan headings. NPC art uses
+  a full square portrait, including the lead story, rather than cropping faces
+  into a wide landscape banner.
+- Reduced horizontal camera padding while retaining the permanent 5px
+  sidebar gutter, centered camera layout and existing GPU pixel budgets.
+- Full camera nickname pills take priority over game stats and can wrap on
+  narrow cameras. Health and XP rings are smaller.
+- Extension-only update; use the existing engine milestone hotfix.
+
 ## 0.17.35 — Milestone
 
 - Playlist is an explicit, operator-only sidebar tab. Joining, viewing, expanding

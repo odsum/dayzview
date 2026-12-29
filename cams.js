@@ -347,6 +347,7 @@
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
+    if(cam.label.title!==text)cam.label.title=text;
     // syncActions is the sole writer of mute/control visibility. A roster
     // refresh must not undo its cached state when the owner is unchanged.
     syncActions(cam);

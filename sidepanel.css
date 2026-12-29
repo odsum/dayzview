@@ -59,8 +59,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:4px;justify
 nav button[aria-current=true]{background:#2f291b;border-color:#94763a;color:#f3c962}
 nav .icon{width:19px;height:19px;flex:none;fill:none}
 .icon{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.icon .f{fill:currentColor;stroke:none}
-.paper{padding:12px;border:1px solid #7b6c4e;background:#e9ddc2;color:#241f19;border-radius:5px}.paper h2{color:#241f19;border-bottom:2px solid #51483b;padding-bottom:6px}.paper p{color:#443a2d}
-.law{border-top:2px solid #a84b3c;margin-top:12px}.law h2{color:#86372b}
+.paper{padding:10px;border:1px solid #35434d;background:#10171e;color:#d9e2e7;border-radius:7px}.paper h2{color:#a7c8d1;border-bottom:1px solid #33454e;padding-bottom:6px}.paper p{color:#a6b6c0}
+.paper .law{border-top:1px solid #41525c;margin-top:12px}
 ul{padding-left:17px;margin:6px 0}li{padding:4px 0;overflow-wrap:anywhere}
 @media(max-width:290px){#where{font-size:23px}.grid{gap:6px}.card-content{padding:6px}nav button{font-size:8.5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -240,11 +240,26 @@ body[data-setup=true] :is(#hud,#focus,#reply,main,nav){display:none!important}
 #game-setup form{display:grid;gap:8px;text-align:left}
 #game-setup input{width:100%;padding:10px;border:1px solid #ffffff30;background:#11151c;color:#fff;border-radius:6px}
 #game-setup a{color:#f2ca7e}
-.paper .news-story{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff22}
-.paper #summary .news-story{grid-template-columns:1fr}
-.paper #summary .news-story img{width:100%;height:140px;object-fit:cover;border-radius:6px}
-.paper .news-story .game-art{width:76px;height:68px;object-fit:cover;border-radius:4px}
-.paper .news-story small{display:block;text-transform:uppercase;letter-spacing:.07em;color:#d7a95a;font-size:10px}
-.paper .news-story b{display:block;font-size:13px;line-height:1.35;margin:3px 0}
-.paper .law{margin-top:14px;opacity:.85;font-size:12px}
+/* City news: muted blue/charcoal editorial palette, separate portrait and landscape art. */
+.paper{--news-accent:#8fbfc9;--news-muted:#a3b1bb;--news-line:#30404a}
+.paper h2{font-size:13px;letter-spacing:.08em;margin:12px 0 5px;color:var(--news-accent);border:0}
+.paper h2:first-child{margin-top:0}
+.paper h2::after{background:linear-gradient(90deg,#537580,#283741)}
+.paper .news-story{display:grid;grid-template-columns:68px minmax(0,1fr);gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid var(--news-line)}
+.paper .news-art{width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;background:#0b1117;border:1px solid #ffffff16;border-radius:5px;color:var(--news-accent)}
+.paper .news-art .game-art{display:block;width:100%;height:100%;object-fit:cover}
+.paper .news-art>.icon{width:25px;height:25px}
+.paper .news-portrait .news-art .game-art{object-fit:contain;object-position:center top}
+.paper .news-copy{min-width:0;overflow-wrap:anywhere}
+.paper #summary .news-story{padding:10px;border:1px solid #3b515b;border-radius:6px;background:#18232c}
+.paper #summary .news-portrait{grid-template-columns:minmax(66px,34%) minmax(0,1fr);align-items:start}
+.paper #summary .news-district{grid-template-columns:1fr}
+.paper #summary .news-district .news-art{aspect-ratio:16/9}
+.paper .news-category{display:block;text-transform:uppercase;letter-spacing:.07em;color:var(--news-accent);font-size:10px;font-weight:700}
+.paper .news-story b{display:block;color:#e0e8eb;font-size:13px;line-height:1.4;margin:4px 0}
+.paper .news-time{display:block;color:var(--news-muted);font-size:10px;line-height:1.35}
+.paper .law{margin-top:14px;color:#a6b6c0;font-size:11px}
+.paper .law h2{color:#a9b7c0}
+.paper #police{margin:0;padding-left:15px}
 .paper #news{padding:0;list-style:none}
+@media(max-width:300px){.paper{padding:8px}.paper .news-story{grid-template-columns:56px minmax(0,1fr);gap:7px}.paper #summary .news-portrait{grid-template-columns:minmax(52px,32%) minmax(0,1fr);padding:8px}.paper .news-story b{font-size:12px}}
