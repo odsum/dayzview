@@ -11,8 +11,12 @@
   const VOLUME_KEY = 'dayzview.youtube.sessionVolume';
   const state = ctx.youtube = { current: null, queue: [], startedAt: 0, loaded: false };
   let dirty = true, requestPending = false, requestExpiry = 0, requestSocket = null;
-  let hasPlaybackFrame=false,panelActive=false,canManage=false,viewerDeniedSocket=null,requestedAsViewer=false;
-  let refreshTimer = 0, lastSnapshot = 0, refreshAfterReply = false;
+  let hasPlaybackFrame=false,panelActive=false,canManage=false,requestBlockedUntil=0,lastRequestAt=-Infinity,requestedSocket=null;
+  let refreshTimer = 0;
+  let lastMutationAt=-Infinity,mutationBlockedUntil=0;
+  const mutationWait=()=>Math.max(0,Math.ceil((Math.max(lastMutationAt+3000,lastRequestAt+3000,requestBlockedUntil,mutationBlockedUntil)-Date.now())/1000));
+  const mutationReady=()=>canManage&&connected()&&!requestPending&&mutationWait()===0;
+  const explainMutation=()=>!canManage?"Operator role required.":!connected()?"Room connection unavailable.":requestPending?"Wait for the playlist response.":mutationWait()>0?"Please wait "+mutationWait()+"s before another YouTube action.":"Enter a video link or search name.";
   const pendingRemovals = new Map();
   // The native room.js keeps Self in a closure. A late injection can still
   // verify the joined room via window.wss and the enabled native composer.
@@ -62,48 +66,49 @@
   // Native playlist replies open a modal. The custom socket listener consumes
   // only those replies, so refresh on user-opened panels (never on join).
   const cancelRefresh = () => {
-    ctx.clear(refreshTimer); refreshTimer = 0; refreshAfterReply = false;
+    ctx.clear(refreshTimer); refreshTimer = 0;
   };
   const clearRequest = () => {
     ctx.clear(requestExpiry); requestPending = false; requestSocket = null; dirty = true;
   };
   const requestPlaylist = () => {
     const ws = ctx.roomSocket;
-    if(!connected()||document.hidden||(requestPending&&requestSocket===ws)||(!canManage&&viewerDeniedSocket===ws))return false;
+    if(!canManage||!panelActive||!connected()||document.hidden||requestPending||Date.now()<requestBlockedUntil||Date.now()-lastRequestAt<15000||Date.now()-lastMutationAt<10000||Date.now()<mutationBlockedUntil)return false;
     cancelRefresh(); clearRequest();
     try {
-      requestPending=true;requestSocket=ws;requestedAsViewer=!canManage;dirty=true;
+      requestPending=true;requestSocket=ws;requestedSocket=ws;lastRequestAt=Date.now();dirty=true;
       ws.send(JSON.stringify({ stumble:'youtube', type:'playlist' }));
       if(requestPending) requestExpiry = ctx.timeout(() => {
         // No retry loop on a missing response. The user can refresh manually.
-        if(requestedAsViewer&&requestSocket===ws)viewerDeniedSocket=ws;
-        clearRequest();refreshAfterReply=false;
+        requestBlockedUntil=Date.now()+30000;
+        clearRequest();
       }, 5000);
       return true;
     } catch { clearRequest(); return false; }
   };
   const scheduleRefresh = (delay = 550) => {
-    if(!panelActive||!connected()||document.hidden||(!canManage&&viewerDeniedSocket===ctx.roomSocket))return;
-    if (requestPending) { refreshAfterReply = true; return; }
+    if(!canManage||!panelActive||!connected()||document.hidden||requestedSocket===ctx.roomSocket)return;
+    if (requestPending) return;
     if (refreshTimer) return;
     refreshTimer = ctx.timeout(() => {
       refreshTimer = 0;
       if (panelActive && connected() && !state.loaded) requestPlaylist();
     }, delay);
   };
-  const invalidate = () => { state.loaded = false; dirty = true; scheduleRefresh(); };
+  const invalidate = () => { state.loaded = false; dirty = true; };
   const clearRemoval = key => {
     ctx.clear(pendingRemovals.get(key)); pendingRemovals.delete(key); dirty = true;
   };
   const clearRemovals = () => { for (const key of pendingRemovals.keys()) clearRemoval(key); };
   const removeTrack = track => {
     const key = track?.queueid;
-    if (!canManage || !connected() || !key || pendingRemovals.has(key)) return false;
+    if (!mutationReady() || !key || pendingRemovals.has(key)) return false;
     const number = Number(key);
     const id = /^\d+$/.test(key) && Number.isSafeInteger(number) ? number : key;
     try {
       // Use the actual queue ID, not the YouTube video ID. Only the server
       // decides whether playback stops or advances to the next track.
+      lastMutationAt=Date.now();cancelRefresh();
       pendingRemovals.set(key, ctx.timeout(() => clearRemoval(key), 5000));
       ctx.roomSocket.send(JSON.stringify({ stumble:'youtube', type:'remove', id }));
       invalidate();
@@ -208,10 +213,8 @@
         state.queue = tracks.slice(queueStart, queueStart + MAX_QUEUE);
         for (const key of pendingRemovals.keys())
           if (state.current?.queueid !== key && !state.queue.some(t => t.queueid === key)) clearRemoval(key);
-        const followUp = refreshAfterReply;
         cancelRefresh(); clearRequest();
-        state.loaded=true;lastSnapshot=Date.now();viewerDeniedSocket=null;
-        if (followUp) invalidate();
+        state.loaded=true;
         break;
       }
       case 'add': {
@@ -239,25 +242,27 @@
   });
   const reset = () => {
     state.current = null; state.queue = []; state.startedAt = 0; state.loaded = false;
-    hasPlaybackFrame=false;panelActive=false;lastSnapshot=0;viewerDeniedSocket=null;
+    hasPlaybackFrame=false;panelActive=false;requestedSocket=null;lastRequestAt=-Infinity;requestBlockedUntil=0;lastMutationAt=-Infinity;mutationBlockedUntil=0;canManage=false;
     cancelRefresh(); clearRequest(); clearRemovals();
     ctx.emit('youtube-state',state);
   };
   ctx.subscribe('reset',reset); ctx.subscribe('reset-youtube',reset);
   // A native server may send only a notice, not the complete queue delta.
-  // Refresh a visible, user-opened panel rather than guessing a queue ID.
+  // Invalidate the displayed snapshot without issuing a follow-up request.
   // Collapsed and native views never issue background playlist requests.
   ctx.subscribe('chat',m => {
     if(m.stumble==='sysmsg'&&ctx.youtubeSystemAction?.(m.text))invalidate();
-    if(requestPending&&requestedAsViewer&&m.stumble==='sysmsg'&&/(?:youtube|playlist)/i.test(String(m.text))&&/operator|permission|not allowed|denied/i.test(String(m.text))){viewerDeniedSocket=requestSocket;clearRequest();cancelRefresh();ctx.emit('youtube-state',state);}
+    if(m.stumble==='sysmsg'&&(requestPending||Date.now()-Math.max(lastMutationAt,lastRequestAt)<15000)&&/too many|rate.limit|please wait|operator|permission|not allowed|denied/i.test(String(m.text))){requestBlockedUntil=mutationBlockedUntil=Date.now()+60000;clearRequest();cancelRefresh();dirty=true;ctx.emit('youtube-status','Room refused or limited a YouTube request. Wait 60s before trying again.');ctx.emit('youtube-state',state);}
   });
   ctx.youtubeAdd = (value) => {
     value = text(value);
-    if (!value || !canManage || !connected()) return false;
+    if (!value || value.length>250 || !mutationReady()) {ctx.emit("youtube-status",explainMutation());return false;}
     const video = value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([A-Za-z0-9_-]{11})/i);
     const start = value.match(/[?&](?:t|start)=([0-9]{1,6})/i);
     try {
+      lastMutationAt=Date.now();cancelRefresh();
       ctx.roomSocket.send(JSON.stringify({ stumble: 'youtube', type: 'add', id: video ? video[1] : value, time: start ? Number(start[1]) : 0 }));
+      ctx.emit('youtube-status','Requested. Wait for the room to confirm.');
       invalidate(); return true;
     } catch { return false; }
   };
@@ -322,10 +327,11 @@
     // eq.append(el('i'), el('i'), el('i'));
     now.append(el('span', 'yt-thumb'), nowMeta);
     const nowWrap = el('div', 'yt-now-wrap');
-    const nowClose = ctx.iconButton('x', 'Remove current video / advance playlist', 'ibtn xs yt-now-close');
+    const nowClose = ctx.iconButton('x', 'Remove current video / advance playlist', 'ibtn sm yt-now-close yt-head-close');
     nowClose.hidden = true;
-    nowClose.onclick = () => { if (removeTrack(state.current)) nowClose.disabled = true; };
-    nowWrap.append(now, nowClose);
+    nowClose.onclick = () => { if (removeTrack(state.current)) { nowClose.disabled = true; railClose.disabled=true; } };
+    nowWrap.append(now);
+    head.append(nowClose);
 
     // add form
     const form = el('form', 'yt-add');
@@ -347,31 +353,36 @@
     const queueTitle = el('span', '', 'Up next');
     const queueCount = el('span', 'yt-count');
     const refresh = ctx.iconButton('queue','Refresh YouTube playlist','ibtn xs');
-    refresh.onclick = () => { panelActive = expanded; requestPlaylist(); };
+    refresh.onclick = () => { requestPlaylist(); };
     queueHead.append(queueTitle, queueCount, refresh);
     const list = el('ol', 'yt-list');
     const empty = el('p', 'yt-empty', 'Nothing queued yet.');
 
-    const section = el('section', 'yt reveal');
-    section.append(head, nowWrap, form, queueHead, list, empty);
+    const section = el('section', 'yt sidebar-section'); section.dataset.section='playlist';
+    const status=el('small','yt-status');status.setAttribute('role','status');
+    section.append(head, nowWrap, form,status,queueHead, list, empty);
 
     // ---- Collapsed rail flyout (outside the clipped sidebar) ----
     const flyouts = el('div','yt-flyouts');
     const fly = el('div','yt-rail-popover'); fly.hidden = true;
     const volumePill = el('div','yt-volume-pill');
     const railMute = ctx.iconButton('volume-2','Mute YouTube','ibtn sm');
+    const railClose=ctx.iconButton('x','Remove current video / advance playlist','ibtn sm yt-rail-close');
+    railClose.hidden=true;railClose.onclick=()=>{if(removeTrack(state.current)){railClose.disabled=true;nowClose.disabled=true;}};
     const railRange = el('input','range yt-rail-volume');
     railRange.type='range'; railRange.min='0'; railRange.max='100'; railRange.step='1';
     railRange.setAttribute('aria-label','YouTube volume');
     const levelText = el('output','yt-level');
-    volumePill.append(railMute,railRange,levelText);
+    volumePill.append(railMute,railClose,railRange,levelText);
     const quickForm = el('form','yt-add yt-quick-add'); quickForm.hidden=true;
     const quickInput = el('input','field'); quickInput.type='text'; quickInput.placeholder='YouTube link or song'; quickInput.autocomplete='off';
     quickInput.setAttribute('aria-label','Add a YouTube video');
     const quickSubmit = ctx.iconButton('plus','Add to playlist','ibtn sm accent'); quickSubmit.type='submit';
     quickForm.append(quickInput, quickSubmit);
     const permissionHint = el('small','yt-permission','Adding videos requires a room operator role.'); permissionHint.hidden=true;
-    fly.append(volumePill,quickForm,permissionHint);
+    const quickStatus=el('small','yt-status');quickStatus.setAttribute('role','status');
+    fly.append(volumePill,quickForm,permissionHint,quickStatus);
+    ctx.subscribe('youtube-status',msg=>{status.textContent=quickStatus.textContent=msg;});
     const notice = el('div','yt-rail-notice'); notice.hidden=true; notice.setAttribute('role','status');
     const noticeMeta = el('div','yt-notice-meta'), noticeTitle = el('b',''), noticeBy = el('small','');
     noticeMeta.append(el('small','yt-notice-kicker','NOW PLAYING'),noticeTitle,noticeBy);
@@ -438,9 +449,9 @@
     const setAccess = allowed => {
       const changed = canAdd !== !!allowed;
       canAdd=!!allowed; canManage=canAdd; form.hidden=!canAdd;
-      nowClose.hidden=!canAdd || !state.current;
+      nowClose.hidden=railClose.hidden=!canAdd || !state.current;
       nowWrap.classList.toggle('can-manage', canAdd && !!state.current);
-      if(changed){dirty=true;if(canAdd){viewerDeniedSocket=null;if(panelActive&&!state.loaded)scheduleRefresh(250);}else if(requestPending){requestedAsViewer=true;}}
+      if(changed){dirty=true;if(!canAdd){panelActive=false;cancelRefresh();clearRequest();}ctx.emit('youtube-access',canAdd);}
       for(const button of list.querySelectorAll('.yt-remove'))button.hidden=!canAdd;
       if(!fly.hidden){quickForm.hidden=!(adding&&canAdd);permissionHint.hidden=!(adding&&!canAdd);position();}
     };
@@ -463,17 +474,15 @@
         announced=s.current;drawNotice(s.current);
       }
     });
+    const setPlaylistActive = value => {
+      panelActive=!!value && expanded && canManage;
+      if (!panelActive) { cancelRefresh(); return; }
+      if(!state.loaded && requestedSocket!==ctx.roomSocket) scheduleRefresh(250);
+    };
     const setExpanded = value => {
       if (expanded === !!value) return;
       expanded=!!value;closeFly();hideNotice();
-      panelActive=expanded && connected();
-      if (!panelActive) { cancelRefresh(); return; }
-      // A small grace period avoids fetching on a fleeting hover. On reopen
-      // reuse a recent snapshot, otherwise load the native queue once.
-      if (!state.loaded || Date.now() - lastSnapshot > 10000) {
-        state.loaded=false;dirty=true;
-        if (!requestPending) scheduleRefresh(250);
-      }
+      if(!expanded)setPlaylistActive(false);
     };
     ctx.subscribe('nativeView',show=>{
       closeFly();hideNotice();
@@ -529,9 +538,9 @@
       if (playing && cur.id) now.href=watchUrl(cur.id); else now.removeAttribute('href');
       ctx.setLabel(rail, playing ? `YouTube · ${cur.title || 'Now playing'} · Add video or change volume` : 'YouTube · Add video or change volume');
       now.hidden = !playing; nowWrap.hidden = !playing;
-      nowClose.hidden = !playing || !canAdd;
-      nowClose.disabled = !cur?.queueid || !connected() || pendingRemovals.has(cur.queueid);
-      ctx.setLabel(nowClose, cur?.queueid ? 'Remove current video / advance playlist' : 'Refresh playlist to identify current video');
+      nowClose.hidden = railClose.hidden = !playing || !canAdd;
+      nowClose.disabled = railClose.disabled = !cur?.queueid || !mutationReady() || pendingRemovals.has(cur.queueid);
+      for(const b of [nowClose,railClose])ctx.setLabel(b, cur?.queueid ? 'Remove current video / advance playlist' : 'Open the Playlist tab to identify current video');
       nowWrap.classList.toggle('can-manage', playing && canAdd);
       if (playing) {
         nowTitle.textContent = cur.title || 'YouTube video';
@@ -552,16 +561,16 @@
         const signature=JSON.stringify(t);
         if (!li || li.dataset.track!==signature) {if(li)li.remove();li=buildItem(t);li.dataset.track=signature;items.set(key,li);}
         const remove = li.querySelector('.yt-remove');
-        if (remove) remove.disabled = !connected() || pendingRemovals.has(t.queueid);
+        if (remove) remove.disabled = !mutationReady() || pendingRemovals.has(t.queueid);
         li.firstChild.firstChild.textContent = String(i + 1);
         if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
       });
       for (const [key, li] of items) if (!keep.has(key)) { li.remove(); items.delete(key); }
       queueCount.textContent = state.queue.length ? String(state.queue.length) : '';
       queueHead.hidden = false; list.hidden = state.queue.length === 0;
-      const unavailable=!canManage&&viewerDeniedSocket===ctx.roomSocket;
-      refresh.disabled=requestPending||unavailable;
-      ctx.setLabel(refresh,unavailable?'Room did not provide a viewer playlist':'Refresh YouTube playlist');
+      const unavailable=!canManage;
+      refresh.disabled=requestPending||unavailable||Date.now()<requestBlockedUntil||Date.now()-lastRequestAt<15000;
+      ctx.setLabel(refresh,unavailable?'Playlist requires operator role':requestPending?'Loading playlist':'Refresh YouTube playlist (15-second cooldown)');
       empty.hidden = state.queue.length > 0 && state.loaded && !requestPending;
       empty.textContent = requestPending ? 'Loading playlist…' : unavailable ? (state.queue.length?'Showing known tracks · full queue not shared by the room.':'Room did not provide the queue to viewers. Now playing still updates.') : !state.loaded ? (state.queue.length ? 'Playlist may have changed. Refresh for the latest queue.' : 'Refresh to load the playlist.') : playing ? 'Nothing queued after this.' : 'Nothing playing or queued.';
     };
@@ -571,6 +580,10 @@
     ctx.tickYoutube = (now_ = Date.now()) => {
       reconcileVolume();
       if (dirty) { dirty = false; draw(); }
+      refresh.disabled=!canManage||requestPending||Date.now()<requestBlockedUntil||Date.now()-lastRequestAt<15000||Date.now()-lastMutationAt<10000||Date.now()<mutationBlockedUntil;
+      addButton.disabled=quickSubmit.disabled=!mutationReady();
+      nowClose.disabled=railClose.disabled=!state.current?.queueid||!mutationReady()||pendingRemovals.has(state.current.queueid);
+      for(const [key,li] of items){const button=li.querySelector(".yt-remove");if(button)button.disabled=!mutationReady()||pendingRemovals.has(key);}
       const cur = state.current;
       if (!cur) return;
       const elapsed = Math.max(0, (now_ - state.startedAt) / 1000);
@@ -581,7 +594,7 @@
     };
 
     draw();
-    return { rail, section, addForm:form, flyouts, setExpanded, setAccess, closeFly, hideNotice };
+    return { rail, section, addForm:form, flyouts, setExpanded, setPlaylistActive, setAccess, canAccess:()=>canManage, closeFly, hideNotice };
   };
 
   ctx.onCleanup(() => { cancelRefresh(); clearRequest(); clearRemovals(); state.current = null; state.queue = []; delete ctx.tickYoutube; delete ctx.isCustomYoutubeRequest; });

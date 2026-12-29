@@ -208,17 +208,18 @@ async function playerSummary({payload={}},sender){
   if(entry.value?.profile)try{
     const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:'MAIN',func:()=>{
       const snapshot=window.DZVRoomSession?.snapshot();
-      const rows=window.__SUI_CTX?.users?.size?[...window.__SUI_CTX.users.entries()]:snapshot?.users??[];
+      const rows=new Map([...(snapshot?.users??[]),...(window.__SUI_CTX?.users?.entries()??[])]);
+      const icons=new Map([...document.querySelectorAll('.bar[user-id]')].map(e=>[e.getAttribute('user-id'),e.querySelector('img')?.getAttribute('src')]));
       const result=Object.create(null);
-      for(const [,u] of rows){
+      for(const [handle,u] of rows){
         const name=String(u?.username??'').toLowerCase();
         if(Number(u?.guest)===1||! /^[a-z0-9_.-]{2,32}$/.test(name)||name==='guest')continue;
-        let avatar=u.avatar;
+        let avatar=u.avatar??icons.get(String(handle));
         if(typeof avatar==='string'&&!/^[01]$/.test(avatar))try{
           const url=new URL(avatar,location.origin);
-          avatar=url.protocol==='https:'&&!url.username&&!url.password?url.href:false;
+          avatar=url.origin===location.origin&&!url.username&&!url.password?url.href:false;
         }catch{avatar=false;}
-        if(avatar!==undefined)result[name]={avatar};
+        result[name]={avatar:avatar??null,online:true};
       }
       return result;
     }});

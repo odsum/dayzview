@@ -8,11 +8,11 @@
   const nativeSend = NativeWebSocket.prototype.send;
 
   const ROLE_LEVELS = { operator: 1, moderator: 2, super: 3, owner: 4, revoke: 0 };
-  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
   const roleOfUser = (u) => {
     if (!u) return null;
     const level = Number(u.mod);
-    if (Number.isInteger(level) && ROLE_BY_LEVEL[level]) return ROLE_BY_LEVEL[level];
+    if (u.mod!=null && Number.isInteger(level)) return ROLE_BY_LEVEL[level]??null;
     for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
       const value = typeof u[key] === 'string' ? u[key].toLowerCase().trim().replace(/[_\s-]+/g, '') : '';
       if (value === 'moderator') return 'mod';

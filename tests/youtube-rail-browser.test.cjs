@@ -47,5 +47,14 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   assert.equal(await notice.isVisible(),false);assert.equal(await fly.isVisible(),false);
   await page.evaluate(()=>fixture.ctx.emit('youtube',{type:'play',id:'ZYXWVUTSRQP',queueid:2,title:'Expanded'}));
   assert.equal(await notice.isVisible(),false);
+  await page.evaluate(()=>{fixture.ctx.tickYoutube();});
+  const close=page.locator('.yt-now-close'),card=page.locator('.yt-now-wrap'),title=page.locator('.yt-now-title');
+  await close.waitFor({state:'visible'});
+  const c=await close.boundingBox(),panel=await card.boundingBox(),t=await title.boundingBox();
+  assert.ok(c.x+c.width<=panel.x+panel.width+1 && c.y>=panel.y-1,'close button stays in the upper right of the current-video card');
+  assert.ok(t.x+t.width<=c.x+1,'title cannot sit under close button');
+  await close.click();
+  assert.equal(await page.evaluate(()=>sent.some(m=>m.type==='remove'&&m.id===2)),true);
+  assert.equal(await close.isDisabled(),true);
  }finally{await browser.close();}
 });

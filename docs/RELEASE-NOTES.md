@@ -2,6 +2,27 @@
 
 [Back to README](../README.md)
 
+## 0.17.35 — Milestone
+
+- Playlist is an explicit, operator-only sidebar tab. Joining, viewing, expanding
+  the sidebar and add/remove announcements never fetch the playlist. Manual
+  refreshes have a 15-second minimum interval; timeouts and server refusals
+  trigger backoff. Both add forms share one action gate, with no automatic retries
+  or follow-up playlist requests.
+- Close/advance beside mute in both the expanded player and collapsed YouTube
+  pill uses the server-confirmed current queue ID; unavailable to ordinary members.
+- Icon-only room tabs, two popup settings tabs, district background option,
+  camera health/XP rings, online room avatars, revised city news and home/access
+  panels. The UI alone still works without an engine connection.
+- Matching engine migration 022 adds configurable police case expiry and
+  locally stationed officers, business protection, bounded NPC crew retaliation,
+  and four new luxury items (generic item imagery until bespoke art is ready).
+- The canonical [HU$TLE City wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md)
+  is kept in the engine repository, with links from the extension.
+
+The live room and PostgreSQL integration suite must still be checked before
+a production rollout. This release does not add Chrome permissions.
+
 ## 0.17.34 — City Life
 
 - Delayed camera hover actions, improved level/health/district HUD, centered camera stage, and video-only Minimize button with audio-preserving avatar bar in both layouts.

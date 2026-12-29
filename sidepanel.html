@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DAYZVIEW | HU$TLE City</title><link rel="stylesheet" href="game-ui.css"><link rel="stylesheet" href="sidepanel.css"></head>
 <body hidden data-panel-role="player">
   <header id="hud">
-    <div class="brandline"><span class="brand"><img class="hud-wordmark" src="assets/ui/hustle-wordmark.webp" alt="HU$TLE City"><span class="brand-nss"> / NSS</span></span><span id="city">CITY GAME</span></div>
+    <div class="brandline"><span class="brand"><img class="hud-wordmark" src="assets/ui/hustle-wordmark.webp" alt="HU$TLE City"></span><span id="city">CITY GAME</span></div>
     <div class="location">
       <div><div class="location-label">CURRENT TURF</div><h1 id="where">Unknown turf</h1><p id="status" role="status"></p></div>
       <div id="security" hidden><small>SECURITY</small><b></b></div>
@@ -13,6 +13,12 @@
   </header>
   <div id="focus" hidden><div id="focus-art"></div><div><small>LAST ACTION</small><b id="focus-name"></b></div></div>
   <div id="reply" aria-live="polite"></div>
+  <section id="game-setup" hidden>
+    <img src="assets/ui/hustle-wordmark.webp" alt="HU$TLE City">
+    <h2>Enter the city</h2><p>Connect to a HU$TLE City engine to play inside your room.</p>
+    <p><a href="https://github.com/odsum/engine" target="_blank" rel="noopener noreferrer">Download the game engine</a> · <a href="https://github.com/odsum/engine/blob/main/docs/wiki/Home.md" target="_blank" rel="noopener noreferrer">Game wiki</a></p>
+    <form id="game-setup-form"><label for="game-server">Game server URL</label><input id="game-server" type="url" placeholder="https://your-engine.example" required><button type="submit">Connect</button><p id="game-setup-status" role="status"></p></form>
+  </section>
   <main></main>
   <nav aria-label="Game sections"></nav>
   <script src="panel-role.js"></script>

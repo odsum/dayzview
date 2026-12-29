@@ -3,11 +3,13 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.17.34 — City Life** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.17.35 — Milestone** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 
 *Chrome Web Store promotional artwork illustrating the DAYZVIEW experience. Some panels are mock-ups, not live captures of the current release.*
+
+[HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) · One shared gameplay reference maintained in the engine repository.
 
 ## Features
 
@@ -54,7 +56,7 @@ In Pinch & Squeeze, tiles that become too small automatically become avatars in 
 
 - Browse the current video and upcoming playlist when the room server supplies the queue.
 - Hover the collapsed YouTube icon for a compact mute/volume slider. A fresh session starts at 20% unless you change it.
-- Operators and above can add a video by link or search, remove tracks and close the current video. Ordinary viewers have read-only access when supported by the server.
+- Operators and above can add a video by link or search, remove tracks and close the current video. The playlist tab is available only to operators and above; ordinary viewers can watch and adjust local volume but never request the native playlist.
 - Now-playing artwork, track titles and requester information appear beside the collapsed sidebar. Add/remove notifications show the actor's avatar when identifiable.
 - Playlist refresh stays in the custom sidebar and does not intentionally open the native search dialog on connection.
 

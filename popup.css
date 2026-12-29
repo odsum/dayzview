@@ -59,3 +59,10 @@ footer a{color:var(--gold);text-decoration:none}
 .ignore-names{display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-height:100px;overflow:auto;color:var(--muted);font-size:11px}
 .ignore-names button{padding:4px 7px;overflow-wrap:anywhere;max-width:100%;text-align:left}
 #ignore-status:empty{display:none}
+
+.hero{min-height:102px;padding-bottom:14px}
+.popup-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:13px;padding:3px;background:#1b1d20;border-radius:8px}
+.popup-tabs button{background:none;border:0;color:var(--muted);padding:9px 5px;border-radius:6px;font-weight:700}
+.popup-tabs button[aria-pressed=true]{background:#363027;color:var(--gold)}
+.account-recovery{margin-top:12px;color:var(--muted);font-size:11px}
+.account-recovery summary{cursor:pointer}.account-recovery button{margin-top:7px}

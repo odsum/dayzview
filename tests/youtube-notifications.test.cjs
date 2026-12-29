@@ -87,7 +87,7 @@ test('system parser supports native removal variants and never turns ordinary ch
 test('socket consumes only playlist responses on custom room socket; normal native view, other sockets and play frames pass',()=>{
  class Socket{
   constructor(){this.readyState=1;this.events=new Map();}
-  addEventListener(k,f){this.events.set(k,f);}
+  addEventListener(k,f,options){this.events.set(k,f);if(k==='message')assert.equal(options?.capture,true);}
   send(){}
   deliver(m){let stopped=false;this.events.get('message')?.({data:JSON.stringify(m),stopImmediatePropagation(){stopped=true;}});return stopped;}
  }
@@ -102,6 +102,8 @@ test('socket consumes only playlist responses on custom room socket; normal nati
  assert.equal(other.deliver({stumble:'youtube',type:'playlist',tracks:[]}),false);
  ctx.nativeView=true;
  assert.equal(room.deliver({stumble:'youtube',type:'playlist',tracks:[]}),false);
+ ctx.isCustomYoutubeRequest=ws=>ws===room;
+ assert.equal(room.deliver({stumble:'youtube',type:'playlist',tracks:[]}),true,'custom pending reply must not overwrite a native settings modal');
 });
 test('late-mounted native modal observer dismisses only custom YouTube search without switching view',()=>{
  const modes=[],observers=[];

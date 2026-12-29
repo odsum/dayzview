@@ -108,28 +108,13 @@ async function setupIgnoreMenu(){
 void setupIgnoreMenu().catch(()=>{if($('ignore-status'))$('ignore-status').textContent='Could not load ignore list.';});
 init().catch(error=>setStatus('reload','Could not load settings: '+String(error.message??error).slice(0,120)));
 
-// A popup never guesses the player's turf from clicked buttons. Read the newest successful location reply.
-async function updateScene() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const settings = await chrome.storage.local.get({enabled:true,serverUrl:'',botEnabled:false,botRoom:''});
-  const panel=$('panel');
-  panel.firstChild.textContent=settings.botEnabled?'Open city dashboard ':'Enter game panel ';
-  if(settings.botEnabled){
-    $('location').textContent=settings.botRoom?'HOST · '+settings.botRoom:'HOST · CITY DASHBOARD';
-    window.DZVArt.scene($('hero'),null);
-    return;
-  }
-  const storage = await chrome.storage.session.get([`tab:${tab?.id}`,`log:${tab?.id}`]);
-  const seat = settings.enabled && settings.serverUrl && ROOM_URL.test(tab?.url ?? '') ? storage[`tab:${tab?.id}`] : null;
-  const logs = storage[`log:${tab?.id}`] ?? [];
-  const district = seat?.district ?? (seat && logs.filter(x => !seat.enteredAt || x.at >= seat.enteredAt).map(x => window.DZVArt.districtFrom({
-    command: String(x.text).slice(1).split(/\s/)[0], rows: String(x.reply).split('\n'), ok: x.ok, visual: x.visual
-  })).find(Boolean));
-  $('location').textContent = district ? district.name : seat?.city ?? 'City game';
-  window.DZVArt.scene($('hero'), district);
+// The popup is a settings surface, not a district HUD.
+async function updatePanelLabel(){
+  const {botEnabled}=await chrome.storage.local.get({botEnabled:false});
+  $('panel').firstChild.textContent=botEnabled?'Open city dashboard ':'Enter game panel ';
 }
-updateScene().catch(()=>{});
-chrome.storage.onChanged.addListener((changes, area) => { if (area === 'session' || area === 'local' && (changes.enabled || changes.serverUrl || changes.botEnabled || changes.botRoom)) updateScene().catch(()=>{}); });
+updatePanelLabel().catch(()=>{});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.botEnabled)updatePanelLabel().catch(()=>{});});
 
 // Explicit fresh-document reset, independent of game server or bot authentication.
 $('reload-room')?.addEventListener('click',async()=>{

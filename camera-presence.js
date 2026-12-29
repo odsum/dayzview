@@ -6,7 +6,7 @@
     for(const p of Array.isArray(players)?players:[]){
       if(typeof p?.username!=='string'||! /^[a-z0-9_.-]{2,32}$/i.test(p.username)||!Number.isSafeInteger(p.level)||p.level<1)continue;
       const district=typeof p.district?.slug==='string'&&typeof p.district?.name==='string'?{slug:p.district.slug,name:p.district.name}:null;
-      result.set(p.username.toLowerCase(),{level:p.level,name:typeof p.name==='string'?p.name:null,health:Number.isInteger(p.health)?Math.max(0,Math.min(100,p.health)):null,district,status:p.status??null});
+      result.set(p.username.toLowerCase(),{level:p.level,name:typeof p.name==='string'?p.name:null,health:Number.isInteger(p.health)?Math.max(0,Math.min(100,p.health)):null,xp:Number.isInteger(p.xp)?Math.max(0,Math.min(100,p.xp)):null,district,status:p.status??null});
     }
     return result;
   }
@@ -21,7 +21,7 @@
     const next=read(players), old=ctx.gamePresence;
     if(old && old.size===next.size && [...next].every(([key,p])=>{
       const before=old.get(key);
-      return before && before.level===p.level && before.name===p.name && before.health===p.health &&
+      return before && before.level===p.level && before.name===p.name && before.health===p.health && before.xp===p.xp &&
         before.status===p.status && before.district?.slug===p.district?.slug && before.district?.name===p.district?.name;
     }))return;
     ctx.gamePresence=next;

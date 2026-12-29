@@ -365,8 +365,7 @@
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
-    cam.health.hidden=p?.health==null;cam.healthValue.hidden=p?.health==null;
-    if(p?.health!=null){cam.healthFill.style.width=p.health+'%';cam.health.title='Health '+p.health+'%';cam.health.setAttribute('aria-label',cam.health.title);cam.healthValue.textContent=p.health+'%';}
+    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',value);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
     cam.location.hidden=!p?.district;
     if(cam.locationText.textContent!==(p?.district?.name??''))cam.locationText.textContent=p?.district?.name??'';
     cam.pmButton.hidden=!other;
@@ -455,12 +454,11 @@
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;
         const levelText=el('span','cam-level-text');
         const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');
-        const healthFill=el('span','cam-health-fill');health.append(healthFill);
-        const healthValue=el('span','cam-health-value');healthValue.hidden=true;
-        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health,healthValue);
+        const xp=el('span','cam-xp');xp.hidden=true;xp.setAttribute('role','img');
+        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health,xp);
         const location=el('span','cam-location');location.hidden=true;
         const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
-        levelBadge.append(levelRow,location);
+        levelBadge.append(location,levelRow);
         const muted = el('span', 'cam-muted');
         muted.append(ctx.icon('volume-x'));
         muted.hidden = true;
@@ -490,7 +488,7 @@
         moderationActions.append(closeCamera, kickUser, banUser);
         moderationActions.hidden = true;
         const bottomControls = el('div', 'cam-bottom-controls');
-        bottomControls.append(label);
+        bottomControls.append(levelBadge,label);
         const centerActions=el('div','cam-center-actions');centerActions.hidden=true;
         const pmButton=ctx.iconButton('message','Private message','ibtn glass');
         const fightButton=ctx.iconButton('fight','Fight player','ibtn glass cam-game-action');
@@ -500,9 +498,9 @@
         centerActions.append(pmButton,fightButton,mugButton,hideButton,voteUp,voteDown);
         const tools=el('div','cam-tools');
         tools.append(centerActions,moderationActions,hoverControls);
-        box.append(video,levelBadge,bottomControls,tools);
+        box.append(video,bottomControls,tools);
         ui.cams.append(box);
-        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,healthFill,healthValue,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,xp,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();

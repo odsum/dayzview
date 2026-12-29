@@ -66,11 +66,11 @@ test('side panel reads server district, renders live market art and preserves di
   await listeners.click({target:button('go docks')});await pause(160);
   assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
   assert.deepEqual(commands,['?hustle','?shop','?buy coffee','?shop','?go docks','?shop']);
-  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Estate')});await pause(160);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});await pause(160);
   assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
   assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
   // Live board, group purchase and registered avatar stay within their intended tabs.
-  marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3}]};
+  marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},roomAvatars:{ricky_account:{avatar:1,online:true}},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3}]};
   seat.district={slug:'downtown',name:'Downtown'};storageHook({},'session');await pause(180);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
   assert.match(main.text,/Street Market/);assert.match(main.text,/2 sellers/);assert.match(main.text,/70% condition · lining/);

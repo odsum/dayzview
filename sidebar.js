@@ -88,12 +88,12 @@
 
     // ---- YouTube ----
     const yt = ctx.buildYoutube();
-    const operatorRoles = new Set(['operator', 'mod', 'super', 'owner']);
+    const operatorRoles = new Set(['operator', 'mod', 'super', 'owner', 'admin']);
     const nativeRoleOf = (handle) => {
       const member = N.member(handle);
       if (!member) return null;
       const level = Number(member.mod);
-      const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+      const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
       if (Number.isInteger(level) && levels[level]) return levels[level];
       for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
         const value = typeof member[key] === 'string' ? member[key].toLowerCase().trim() : '';
@@ -104,8 +104,15 @@
     };
     const syncYoutubeAccess = () => {
       const selfHandle = N.selfHandle();
+      const member = selfHandle==null?null:(users.get(String(selfHandle))??N.member(String(selfHandle)));
       const role = ctx.selfRole || ctx.roleOf(String(selfHandle));
-      const allowed = selfHandle != null && (operatorRoles.has(role || nativeRoleOf(String(selfHandle))) || Number(users.get(String(selfHandle))?.mod ?? N.member(String(selfHandle))?.mod) >= 1);
+      // Late injection may miss the joined frame; the native site exposes
+      // operator controls only after a joined operator's permissions load.
+      const nativeJoined = window.wss === ctx.roomSocket && ctx.roomSocket?.readyState === 1 &&
+        document.getElementById('textarea')?.disabled === false;
+      const allowed = selfHandle != null
+        ? (member?.mod!=null ? Number(member.mod)>=1 && Number(member.mod)<=5 : operatorRoles.has(role || nativeRoleOf(String(selfHandle))))
+        : nativeJoined && N.shown('youtube-close-embed');
       yt.setAccess(allowed);
     };
     syncYoutubeAccess();
@@ -250,16 +257,17 @@
     // ---- Sidebar section accordion ----
     const sectionNav = el('nav', 'sidebar-section-nav');
     const sectionButtons = new Map();
-    for (const [name, label] of [['room', 'In the room'], ['settings', 'Settings'], ['private', 'Messages']]) {
-      const button = el('button', 'sidebar-section-button', label);
+    for (const [name, label, ic] of [['private','Private messages','inbox'],['playlist','YouTube playlist','queue'],['room','Room members','users'],['settings','Settings','sliders']]) {
+      const button = ctx.iconButton(ic,label,'sidebar-section-button');
       button.type = 'button';
       button.dataset.section = name;
       sectionButtons.set(name, button);
       sectionNav.append(button);
     }
 
-    const sections = { room: membersWrap, settings, private: privateWrap };
+    const sections = { room: membersWrap, settings, private: privateWrap, playlist:yt.section };
     const selectSection = (name) => {
+      if(name==='playlist'&&!yt.canAccess())name='room';
       currentSection=name;side.dataset.section=name;
       yt.closeFly();yt.hideNotice();
       if(name!=='private')inboxUI.closePicker();
@@ -271,10 +279,13 @@
         sectionButtons.get(key).setAttribute('aria-expanded', active ? 'true' : 'false');
       }
       railSettings.setAttribute('aria-pressed',String(name==='settings'));railRoom.setAttribute('aria-pressed',String(name==='room'));
+      yt.setPlaylistActive(name==='playlist');
       inboxUI.refreshVisibility();
     };
     sectionButtons.forEach((button, name) => button.addEventListener('click', () => selectSection(name)));
     selectSection('room');
+    const syncPlaylistTab=()=>{const allowed=yt.canAccess();sectionButtons.get('playlist').hidden=!allowed;if(!allowed&&currentSection==='playlist')selectSection('room');};
+    ctx.subscribe('youtube-access',syncPlaylistTab);syncPlaylistTab();
 
     const pmTab=sectionButtons.get('private');
     const pmTabCount=el('span','pm-tab-count');pmTabCount.hidden=true;pmTab.append(pmTabCount);
@@ -284,45 +295,27 @@
     // ---- Panel ----
     side.style.setProperty('--room-accent', accentOf());
     side.style.setProperty('--room-accent-secondary', accent2Of());
-    const gameScene = el('div','game-scene reveal');
-    const gameFocus = el('span','game-scene-art');
-    const gameLoc = el('span','game-scene-location');
-    const gameTitle = el('b','');
-    const gameSub = el('small','');
-    gameLoc.append(gameTitle,gameSub);
-    const gameTop=el('div','game-scene-top');const gameBrand=el('span','game-wordmark','HU$TLE City');gameTop.append(gameFocus,gameLoc,gameBrand);
-    const gameDeck=el('div','game-deck');
-    for(const [ic,label,command] of [['city','Map','map'],['zap','Gigs','hustle'],['briefcase','Work','work'],['star','Ranks','ranks']]){
-      const b=ctx.iconButton(ic,label,'game-deck-action');b.append(el('span','',label));
-      b.onclick=()=>ctx.play?.(String(filters().gamePrefix||'?')+command);
-      gameDeck.append(b);
-    }
-    gameScene.append(gameTop,gameDeck);
-    const renderGameScene = () => {
-      const A = window.DZVArt;
-      if (!A) return;
-      A.scene(side,ctx.gameDistrict);
-      const brandUrl=A.wordmarkUrl?.();
-      if(brandUrl&&!gameBrand.querySelector('img')){const brand=el('img');brand.src=brandUrl;brand.alt='HU$TLE City';brand.draggable=false;brand.onerror=()=>{gameBrand.textContent='HU$TLE City';};gameBrand.replaceChildren(brand);}
-      gameScene.hidden = !!window.DZV_HOST_VIEW || !ctx.gameDistrict;
-      gameTitle.textContent = ctx.gameDistrict?.name ?? '';
-      const art = ctx.gameFocus ?? A.ref('district',ctx.gameDistrict?.slug);
-      const entity = A.entry(art);
-      const img = A.image(art);
-      gameFocus.replaceChildren(...(img?[img]:[]));
-      gameFocus.hidden = !img;
-      gameSub.textContent = ctx.gameFocus ? (entity?.name ?? entity?.title ?? '') : 'Current turf';
+    // Optional location artwork only; the game controls live in the dedicated side panel.
+    const gameBg=el('label','setting game-background-setting');
+    const gameBgToggle=el('input');gameBgToggle.type='checkbox';gameBgToggle.checked=ctx.store.get('dayzview.gameBackground','false')==='true';
+    gameBg.append(el('span','','Game location background'),gameBgToggle);settings.append(gameBg);
+    const updateGameBackground=()=>{
+      const app=ctx.ui?.app;if(!app)return;
+      const art=gameBgToggle.checked&&ctx.gameDistrict?window.DZVArt?.url?.(window.DZVArt.ref('district',ctx.gameDistrict.slug)):null;
+      if(art)app.style.setProperty('background-image','url("'+art+'")','important');
+      else app.style.removeProperty('background-image');
+      app.classList.toggle('district-background',!!art);
     };
-    ctx.subscribe('gameScene',renderGameScene);
-    ctx.subscribe('artBase',renderGameScene);
-    renderGameScene();
-    side.append(heading, yt.rail, quickSettings, inboxUI.rail, gameScene, yt.section, sectionNav, membersWrap, settings, privateWrap);
+    gameBgToggle.onchange=()=>{ctx.store.set('dayzview.gameBackground',String(gameBgToggle.checked));updateGameBackground();};
+    ctx.subscribe('gameScene',updateGameBackground);ctx.subscribe('artBase',updateGameBackground);
+    ctx.timeout(updateGameBackground,0);
+    side.append(heading, yt.rail, quickSettings, inboxUI.rail, sectionNav, membersWrap, settings, privateWrap,yt.section);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
     const setExpanded=value=>{
       if(side.classList.contains('expanded')===value)return;
-      side.classList.toggle('expanded',value);yt.setExpanded(value);
+      side.classList.toggle('expanded',value);yt.setExpanded(value);yt.setPlaylistActive(value&&currentSection==='playlist');
     };
     const open = () => { collapsedByUser=false;ctx.clear(leaveTimer);setExpanded(true);inboxUI.refreshVisibility(); };
     const collapseNow=()=>{
