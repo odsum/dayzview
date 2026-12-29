@@ -8,7 +8,9 @@
   const timers = new Set();
   const cleanups = [];
   const listeners = new Set();
-  const preserved = window.__SUI_PRESERVED?.roomPath===location.pathname?window.__SUI_PRESERVED:null;
+  const live=window.DZVRoomSession?.snapshot?.();
+  const old=window.__SUI_PRESERVED?.roomPath===location.pathname&&window.__SUI_PRESERVED?.socket?.readyState===1?window.__SUI_PRESERVED:null;
+  const preserved=live?{...(old?.socket===live.socket?old:{}),...live}:old;
   const preservedUsers = Array.isArray(preserved?.users)
     ? preserved.users.filter((entry) => Array.isArray(entry) && entry[0] != null)
     : [];

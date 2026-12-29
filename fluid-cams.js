@@ -11,7 +11,8 @@
     let firstLayout=true;
     const records=new Map(), byNode=new Map(), rendered=new Map(), avatars=new Map(), animations=new Map();
     let active=false,bounds=null,metrics=null,layout=new Map(),signature='',seedNext=false,priority=null,gesture=null,frame=0,wheelGesture=null,wheelTimer=0;
-    const pointers=new Map();
+    const pointers=new Map(),manualAvatars=new Map();
+    let manualHandles=[];
     const rail=ctx.el('div','fluid-avatar-rail');rail.hidden=true;rail.setAttribute('aria-label','Collapsed cameras');
     const railList=ctx.el('div','fluid-avatar-list');rail.append(railList);
     const marker=ctx.el('div','fluid-drop-target');marker.hidden=true;marker.setAttribute('aria-hidden','true');
@@ -72,18 +73,28 @@
         rendered.set(id,box);
       }
       for(const id of [...avatars.keys()])if(!records.has(id))dropAvatar(id);
-      rail.hidden=avatars.size===0;
+      rail.hidden=avatars.size===0&&manualAvatars.size===0;
       if(!rail.hidden){
         // Horizontal and bottom edges are pure CSS anchors inside .cams, so a
         // sidebar resize cannot leave last-frame X/width on the avatar bar.
         setStyle(rail,{height:Math.min(56,bounds.h)+'px'});
       }
     }
+    function refreshManual(handles){
+      const keep=new Set(handles);
+      for(const [h,b] of manualAvatars)if(!keep.has(h)){b.remove();manualAvatars.delete(h);}
+      for(const h of handles){
+        const user=ctx.users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,user?.avatar,user?.username]);
+        let b=manualAvatars.get(h);
+        if(!b){b=ctx.el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';railList.append(b);manualAvatars.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed?.(h))ctx.toggleCameraCollapsed(h);});}
+        if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=ctx.el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
+      }
+    }
     function solve(animateMoves=false,preferred=prefs,reserved=null){
       if(!bounds)return;
       const mode=auto.quality(ctx.cameraQuality), profile=auto.profiles[mode],dpr=window.devicePixelRatio||1,ids=[...records.keys()];
       if(reserved)ids.sort((a,b)=>Number(reserved.has(b))-Number(reserved.has(a)));
-      let s=G.spec(bounds,profile,dpr,0,mode==='full'),next=G.solve(ids,preferred,s,priority);
+      let s=G.spec(bounds,profile,dpr,manualHandles.length?Math.min(62,bounds.h):0,mode==='full'),next=G.solve(ids,preferred,s,priority);
       if(next.size<ids.length){s=G.spec(bounds,profile,dpr,Math.min(62,bounds.h),mode==='full');next=G.solve(ids,preferred,s,priority);}
       metrics=s;render(next,animateMoves);
     }
@@ -108,11 +119,12 @@
       }
       return next;
     }
-    function layoutFor(tiles,b){
+    function layoutFor(tiles,b,hiddenHandles=[]){
       if(!ctx.pinchMode)return;
       if(!active){active=true;grid.classList.add('fluid-mode');signature='';firstLayout=true;}
+      manualHandles=hiddenHandles;refreshManual(manualHandles);
       const next=identities(tiles);
-      const shapePrefix=JSON.stringify([b.x,b.y,b.w,b.h,ctx.cameraQuality,window.devicePixelRatio||1]);
+      const shapePrefix=JSON.stringify([b.x,b.y,b.w,b.h,ctx.cameraQuality,window.devicePixelRatio||1,manualHandles]);
       const shape=shapePrefix+'|'+JSON.stringify([...next].map(([id,c])=>[id,c.seq]));
       if(shape===signature){
         // Nick/avatar changes don't invalidate geometry. No layout or media writes.
@@ -321,7 +333,7 @@
     function deactivate(){
       if(!active)return;cancel(false);active=false;signature='';priority=null;grid.classList.remove('fluid-mode');
       for(const cam of records.values()){setAvatar(cam,false);stopAnimation(cam.node);setStyle(cam.node,{transform:''});}
-      records.clear();byNode.clear();rendered.clear();layout.clear();for(const id of [...avatars.keys()])dropAvatar(id);rail.hidden=true;marker.hidden=true;
+      records.clear();byNode.clear();rendered.clear();layout.clear();for(const id of [...avatars.keys()])dropAvatar(id);refreshManual([]);manualHandles=[];rail.hidden=true;marker.hidden=true;
     }
     function reset(){
       cancel(false);prefs.clear();savedSlots.clear();priority=null;signature='';seedNext=true;firstLayout=false;ctx.store.set(key,'[]');ctx.layoutCams?.();announce('Camera layout reset');
@@ -333,7 +345,7 @@
       // this hook; do not write to a video after it returns to the native page.
       stopAnimation(cam.node);dropAvatar(id);rendered.delete(id);layout.delete(id);records.delete(id);byNode.delete(cam.node);
       cam.fluidAvatar=false;if(id.startsWith('s:'))prefs.delete(id);
-      rail.hidden=avatars.size===0;
+      rail.hidden=avatars.size===0&&manualAvatars.size===0;
     }
     ctx.onCleanup(()=>{deactivate();rail.remove();marker.remove();status.remove();for(const node of [...animations.keys()])stopAnimation(node);});
     return {layout:layoutFor,deactivate,cancel,reset,speaker,forget};

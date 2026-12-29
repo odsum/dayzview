@@ -1,10 +1,10 @@
 // Register only the mode needed in each room. All mutations run in one serialized queue.
 'use strict';
 importScripts('mode.js','engine.js');
-const SCRIPT_ID='dayzview-page', LITE_ID='dayzview-lite', BOT_ID='dayzview-bot', BRIDGE_ID='dayzview-bridge';
-const IDS=[SCRIPT_ID,LITE_ID,BOT_ID,BRIDGE_ID], ROOM_URL='https://stumblechat.com/room/*';
-const PAGE_SCRIPTS=['command-prefix.js','camera-presence.js','theme.js','filters.js','core.js','icons.js','private-wire.js','private-chat.js','socket.js','native.js','data.js','visuals.js','title-screen.js','game.js','chat.js','camera-layout.js','fluid-layout.js','fluid-cams.js','cams.js','youtube.js','private-inbox.js','member-filter.js','sidebar.js','media.js','dock.js','play.js','main.js'];
-const LITE_SCRIPTS=['command-prefix.js','data.js','visuals.js','title-screen.js','native-chat.js','native-composer.js','lite.js'], BOT_BASE=['command-prefix.js','camera-presence.js','observer-mode.js','private-wire.js','bot-policy.js'], BOT_SCRIPTS=[...BOT_BASE,'native-chat.js','native-host.js','bot.js'];
+const SCRIPT_ID='dayzview-page', LITE_ID='dayzview-lite', BOT_ID='dayzview-bot', BRIDGE_ID='dayzview-bridge', SESSION_ID='dayzview-room-session';
+const IDS=[SCRIPT_ID,LITE_ID,BOT_ID,BRIDGE_ID,SESSION_ID], ROOM_URL='https://stumblechat.com/room/*';
+const PAGE_SCRIPTS=['room-session.js','command-prefix.js','camera-presence.js','theme.js','filters.js','core.js','icons.js','private-wire.js','private-chat.js','socket.js','native.js','data.js','visuals.js','title-screen.js','game.js','chat.js','camera-layout.js','fluid-layout.js','fluid-cams.js','cams.js','youtube.js','private-inbox.js','member-filter.js','sidebar.js','media.js','dock.js','play.js','main.js'];
+const LITE_SCRIPTS=['room-session.js','command-prefix.js','data.js','visuals.js','title-screen.js','native-chat.js','native-composer.js','lite.js'], BOT_BASE=['room-session.js','command-prefix.js','camera-presence.js','observer-mode.js','private-wire.js','bot-policy.js'], BOT_SCRIPTS=[...BOT_BASE,'native-chat.js','native-host.js','bot.js'];
 const OBSERVER_SCRIPTS=['observer-mode.js',...PAGE_SCRIPTS.filter(f=>f!=='play.js')];
 // Bot attaches first; the custom room socket hook wraps it. Teardown reverses this order.
 const BOT_FULL_SCRIPTS=[...new Set([...BOT_BASE,'bot.js',...PAGE_SCRIPTS.filter(f=>f!=='play.js')])];
@@ -16,6 +16,7 @@ function registrations(cfg) {
   const base={runAt:'document_start',persistAcrossSessions:true};
   const host=cfg.botEnabled===true;
   return [
+    {...base,id:SESSION_ID,js:['room-session.js'],matches:[ROOM_URL],world:'MAIN'},
     ...(!host||!lite?[{...base,id:lite?LITE_ID:SCRIPT_ID,js:host?OBSERVER_SCRIPTS:lite?LITE_SCRIPTS:PAGE_SCRIPTS,matches:[ROOM_URL],...(matches.length?{excludeMatches:matches}:{}),world:'MAIN'}]:[]),
     ...(matches.length?[{...base,id:BOT_ID,js:lite?BOT_SCRIPTS:BOT_FULL_SCRIPTS,matches,world:'MAIN'}]:[]),
     {...base,id:BRIDGE_ID,js:['bridge.js','bridge-settings.js'],matches:[ROOM_URL],world:'ISOLATED'},
@@ -27,9 +28,11 @@ async function syncRegistration(force=false) {
   const existing=(await chrome.scripting.getRegisteredContentScripts()).filter(s=>IDS.includes(s.id));
   const same=existing.length===wanted.length && wanted.every(w=>existing.some(e=>signature(e)===signature(w)));
   if(force||!same) {
-    if(existing.length)await chrome.scripting.unregisterContentScripts({ids:existing.map(s=>s.id)});
+    const changed=existing.filter(e=>!wanted.some(w=>signature(e)===signature(w)));
+    const missing=wanted.filter(w=>!existing.some(e=>signature(e)===signature(w)));
+    if(changed.length)await chrome.scripting.unregisterContentScripts({ids:changed.map(s=>s.id)});
     try {
-      if(wanted.length)await chrome.scripting.registerContentScripts(wanted);
+      if(missing.length)await chrome.scripting.registerContentScripts(missing);
     }catch(error){
       // Do not leave the entire extension without its normal scripts if bot registration fails.
       const leftovers=(await chrome.scripting.getRegisteredContentScripts()).filter(s=>IDS.includes(s.id));
@@ -71,10 +74,11 @@ async function applyToRoom(tab,cfg) {
     return staleLite||staleBot?'stale-transport':current;
   }});
   if(result==='reload-native')throw new Error('Reload current room to restore clean native chat ('+room+').');
-  if(result===mode||mode==='off'||mode==='native')return;
+  if(mode==='off'||mode==='native')return;
   // Do not inject into a new document if the tab navigated during reconciliation.
   const docTarget=documentId?{tabId:tab.id,documentIds:[documentId]}:target;
   await chrome.scripting.executeScript({target:docTarget,files:['bridge.js','bridge-settings.js']});
+  if(result===mode)return;
   await chrome.scripting.executeScript({target:docTarget,world:'MAIN',files:mode==='bot'?BOT_SCRIPTS:mode==='bot-full'?BOT_FULL_SCRIPTS:mode==='observer'?OBSERVER_SCRIPTS:mode==='full'?PAGE_SCRIPTS:LITE_SCRIPTS});
   // MAIN-world script exceptions do not always reject executeScript.
   const [{result:actual}]=await chrome.scripting.executeScript({target:docTarget,world:'MAIN',func:()=>{

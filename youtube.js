@@ -11,7 +11,13 @@
   const VOLUME_KEY = 'dayzview.youtube.sessionVolume';
   const state = ctx.youtube = { current: null, queue: [], startedAt: 0, loaded: false };
   let dirty = true, requestPending = false, requestExpiry = 0, requestSocket = null;
-  let hasPlaybackFrame = false;
+  let hasPlaybackFrame=false,panelActive=false,canManage=false,viewerDeniedSocket=null,requestedAsViewer=false;
+  let refreshTimer = 0, lastSnapshot = 0, refreshAfterReply = false;
+  const pendingRemovals = new Map();
+  // The native room.js keeps Self in a closure. A late injection can still
+  // verify the joined room via window.wss and the enabled native composer.
+  const connected = () => !ctx.nativeView && ctx.roomSocket?.readyState === 1 &&
+    (ctx.selfHandle != null || (window.wss === ctx.roomSocket && document.getElementById('textarea')?.disabled === false));
   const text = (v) => String(v ?? '').trim();
   const watchUrl = (id) => `https://youtube.com/watch?v=${encodeURIComponent(id)}`;
   const videoId = value => /^[A-Za-z0-9_-]{11}$/.test(text(value)) ? text(value) : '';
@@ -53,23 +59,61 @@
     }
     return null;
   };
-  // Playlist is a native modal-opening command, NOT a background sync API.
-  // A single explicit refresh click is the only way we request it.
+  // Native playlist replies open a modal. The custom socket listener consumes
+  // only those replies, so refresh on user-opened panels (never on join).
+  const cancelRefresh = () => {
+    ctx.clear(refreshTimer); refreshTimer = 0; refreshAfterReply = false;
+  };
   const clearRequest = () => {
     ctx.clear(requestExpiry); requestPending = false; requestSocket = null; dirty = true;
   };
   const requestPlaylist = () => {
     const ws = ctx.roomSocket;
-    if (ctx.nativeView || ws?.readyState !== 1 || (requestPending && requestSocket === ws)) return false;
-    clearRequest();
+    if(!connected()||document.hidden||(requestPending&&requestSocket===ws)||(!canManage&&viewerDeniedSocket===ws))return false;
+    cancelRefresh(); clearRequest();
     try {
-      requestPending = true; requestSocket = ws; dirty = true;
+      requestPending=true;requestSocket=ws;requestedAsViewer=!canManage;dirty=true;
       ws.send(JSON.stringify({ stumble:'youtube', type:'playlist' }));
-      if(requestPending)requestExpiry = ctx.timeout(clearRequest, 5000);
+      if(requestPending) requestExpiry = ctx.timeout(() => {
+        // No retry loop on a missing response. The user can refresh manually.
+        if(requestedAsViewer&&requestSocket===ws)viewerDeniedSocket=ws;
+        clearRequest();refreshAfterReply=false;
+      }, 5000);
       return true;
     } catch { clearRequest(); return false; }
   };
+  const scheduleRefresh = (delay = 550) => {
+    if(!panelActive||!connected()||document.hidden||(!canManage&&viewerDeniedSocket===ctx.roomSocket))return;
+    if (requestPending) { refreshAfterReply = true; return; }
+    if (refreshTimer) return;
+    refreshTimer = ctx.timeout(() => {
+      refreshTimer = 0;
+      if (panelActive && connected() && !state.loaded) requestPlaylist();
+    }, delay);
+  };
+  const invalidate = () => { state.loaded = false; dirty = true; scheduleRefresh(); };
+  const clearRemoval = key => {
+    ctx.clear(pendingRemovals.get(key)); pendingRemovals.delete(key); dirty = true;
+  };
+  const clearRemovals = () => { for (const key of pendingRemovals.keys()) clearRemoval(key); };
+  const removeTrack = track => {
+    const key = track?.queueid;
+    if (!canManage || !connected() || !key || pendingRemovals.has(key)) return false;
+    const number = Number(key);
+    const id = /^\d+$/.test(key) && Number.isSafeInteger(number) ? number : key;
+    try {
+      // Use the actual queue ID, not the YouTube video ID. Only the server
+      // decides whether playback stops or advances to the next track.
+      pendingRemovals.set(key, ctx.timeout(() => clearRemoval(key), 5000));
+      ctx.roomSocket.send(JSON.stringify({ stumble:'youtube', type:'remove', id }));
+      invalidate();
+      return true;
+    } catch { clearRemoval(key); return false; }
+  };
   ctx.requestYoutubePlaylist = requestPlaylist;
+  // A request issued in custom view can reply while a native settings
+  // dialog is open. It still belongs to the custom playlist, not the modal.
+  ctx.isCustomYoutubeRequest = ws => requestPending && requestSocket === ws;
   ctx.subscribe('connection', () => {
     if (ctx.roomSocket?.readyState !== 1) ctx.emit('reset-youtube');
   });
@@ -124,11 +168,16 @@
         hasPlaybackFrame = true;
         state.startedAt = Date.now() - (Number(m.time) || 0) * 1000;
         reconcileVolume(true);
-        if (!m.initial && changed) ctx.emit('youtube-started', state.current);
+        if (changed) {
+          if (current?.queueid) clearRemoval(current.queueid);
+          if (!m.initial) { invalidate(); ctx.emit('youtube-started', state.current); }
+        }
         break;
       }
       case 'stop':
         state.current = null; hasPlaybackFrame = true; state.startedAt = 0;
+        if (current?.queueid) clearRemoval(current.queueid);
+        invalidate();
         break;
       case 'playlist': {
         const raw = tracksOf(m);
@@ -145,11 +194,24 @@
             if(first)try { state.startedAt -= (Number(window.YouTubePlayer?.getCurrentTime?.()) || 0) * 1000; } catch {}
           }
         }
-        const i = state.current ? tracks.findIndex(t => same(t,state.current)) : -1;
-        if (i >= 0) state.current = merge(tracks.splice(i,1)[0], state.current);
-        state.queue = tracks.slice(0,MAX_QUEUE);
-        state.loaded = true;
-        clearRequest();
+        let i = state.current ? tracks.findIndex(t => same(t,state.current)) : -1;
+        // Older play frames may omit queueid; native first-row metadata can
+        // fill it in when titles agree and there is no conflicting identity.
+        const first = tracks[0];
+        if (i < 0 && state.current && first &&
+          !(state.current.queueid && first.queueid) && !(state.current.id && first.id) &&
+          state.current.title && state.current.title === first.title) i = 0;
+        if (i >= 0) state.current = merge(tracks[i], state.current);
+        // Native list row zero is playing, never an upcoming item. When a
+        // newer play frame is already known, discard rows before that track.
+        const queueStart = Math.max(1, i + 1);
+        state.queue = tracks.slice(queueStart, queueStart + MAX_QUEUE);
+        for (const key of pendingRemovals.keys())
+          if (state.current?.queueid !== key && !state.queue.some(t => t.queueid === key)) clearRemoval(key);
+        const followUp = refreshAfterReply;
+        cancelRefresh(); clearRequest();
+        state.loaded=true;lastSnapshot=Date.now();viewerDeniedSocket=null;
+        if (followUp) invalidate();
         break;
       }
       case 'add': {
@@ -159,15 +221,15 @@
           if (i >= 0) state.queue[i] = merge(state.queue[i],t);
           else if (!same(current,t) && state.queue.length < MAX_QUEUE) state.queue.push(t);
         }
-        if (!t.queueid) state.loaded = false;
+        invalidate();
         break;
       }
       case 'remove': {
         const gone = toTrack(m);
         if(!gone.queueid && m.id != null)gone.queueid=text(m.id);
-        const before=state.queue.length;
         state.queue = state.queue.filter(t => !same(t,gone));
-        if (before===state.queue.length && !same(current,gone)) state.loaded=false;
+        if (gone.queueid && !same(current,gone)) clearRemoval(gone.queueid);
+        invalidate();
         break;
       }
       default: return;
@@ -177,24 +239,26 @@
   });
   const reset = () => {
     state.current = null; state.queue = []; state.startedAt = 0; state.loaded = false;
-    hasPlaybackFrame = false; clearRequest();
+    hasPlaybackFrame=false;panelActive=false;lastSnapshot=0;viewerDeniedSocket=null;
+    cancelRefresh(); clearRequest(); clearRemovals();
     ctx.emit('youtube-state',state);
   };
   ctx.subscribe('reset',reset); ctx.subscribe('reset-youtube',reset);
   // A native server may send only a notice, not the complete queue delta.
-  // Mark cached rows as needing refresh rather than guessing a queue ID or
-  // automatically triggering the site's YouTube Search modal.
+  // Refresh a visible, user-opened panel rather than guessing a queue ID.
+  // Collapsed and native views never issue background playlist requests.
   ctx.subscribe('chat',m => {
-    if (m.stumble === 'sysmsg' && ctx.youtubeSystemAction?.(m.text)) { state.loaded=false; dirty=true; }
+    if(m.stumble==='sysmsg'&&ctx.youtubeSystemAction?.(m.text))invalidate();
+    if(requestPending&&requestedAsViewer&&m.stumble==='sysmsg'&&/(?:youtube|playlist)/i.test(String(m.text))&&/operator|permission|not allowed|denied/i.test(String(m.text))){viewerDeniedSocket=requestSocket;clearRequest();cancelRefresh();ctx.emit('youtube-state',state);}
   });
   ctx.youtubeAdd = (value) => {
     value = text(value);
-    if (!value || ctx.roomSocket?.readyState !== 1 || ctx.selfHandle == null) return false;
+    if (!value || !canManage || !connected()) return false;
     const video = value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([A-Za-z0-9_-]{11})/i);
     const start = value.match(/[?&](?:t|start)=([0-9]{1,6})/i);
     try {
       ctx.roomSocket.send(JSON.stringify({ stumble: 'youtube', type: 'add', id: video ? video[1] : value, time: start ? Number(start[1]) : 0 }));
-      state.loaded=false; dirty=true; return true;
+      invalidate(); return true;
     } catch { return false; }
   };
 
@@ -257,6 +321,11 @@
     // const eq = el('span', 'yt-eq');
     // eq.append(el('i'), el('i'), el('i'));
     now.append(el('span', 'yt-thumb'), nowMeta);
+    const nowWrap = el('div', 'yt-now-wrap');
+    const nowClose = ctx.iconButton('x', 'Remove current video / advance playlist', 'ibtn xs yt-now-close');
+    nowClose.hidden = true;
+    nowClose.onclick = () => { if (removeTrack(state.current)) nowClose.disabled = true; };
+    nowWrap.append(now, nowClose);
 
     // add form
     const form = el('form', 'yt-add');
@@ -278,13 +347,13 @@
     const queueTitle = el('span', '', 'Up next');
     const queueCount = el('span', 'yt-count');
     const refresh = ctx.iconButton('queue','Refresh YouTube playlist','ibtn xs');
-    refresh.onclick = () => requestPlaylist();
+    refresh.onclick = () => { panelActive = expanded; requestPlaylist(); };
     queueHead.append(queueTitle, queueCount, refresh);
     const list = el('ol', 'yt-list');
     const empty = el('p', 'yt-empty', 'Nothing queued yet.');
 
     const section = el('section', 'yt reveal');
-    section.append(head, now, form, queueHead, list, empty);
+    section.append(head, nowWrap, form, queueHead, list, empty);
 
     // ---- Collapsed rail flyout (outside the clipped sidebar) ----
     const flyouts = el('div','yt-flyouts');
@@ -367,7 +436,11 @@
     };
     quickForm.addEventListener('animationend',()=>quickForm.classList.remove('nope'));
     const setAccess = allowed => {
-      canAdd=!!allowed; form.hidden=!canAdd;
+      const changed = canAdd !== !!allowed;
+      canAdd=!!allowed; canManage=canAdd; form.hidden=!canAdd;
+      nowClose.hidden=!canAdd || !state.current;
+      nowWrap.classList.toggle('can-manage', canAdd && !!state.current);
+      if(changed){dirty=true;if(canAdd){viewerDeniedSocket=null;if(panelActive&&!state.loaded)scheduleRefresh(250);}else if(requestPending){requestedAsViewer=true;}}
       for(const button of list.querySelectorAll('.yt-remove'))button.hidden=!canAdd;
       if(!fly.hidden){quickForm.hidden=!(adding&&canAdd);permissionHint.hidden=!(adding&&!canAdd);position();}
     };
@@ -391,11 +464,23 @@
       }
     });
     const setExpanded = value => {
+      if (expanded === !!value) return;
       expanded=!!value;closeFly();hideNotice();
+      panelActive=expanded && connected();
+      if (!panelActive) { cancelRefresh(); return; }
+      // A small grace period avoids fetching on a fleeting hover. On reopen
+      // reuse a recent snapshot, otherwise load the native queue once.
+      if (!state.loaded || Date.now() - lastSnapshot > 10000) {
+        state.loaded=false;dirty=true;
+        if (!requestPending) scheduleRefresh(250);
+      }
     };
-    ctx.subscribe('nativeView',show=>{closeFly();hideNotice();if(!show)reconcileVolume(true);});
+    ctx.subscribe('nativeView',show=>{
+      closeFly();hideNotice();
+      if(show){panelActive=false;cancelRefresh();}else reconcileVolume(true);
+    });
     ctx.listen(window,'resize',position);
-    ctx.listen(document,'visibilitychange',()=>{if(document.hidden){closeFly();hideNotice();}else reconcileVolume(true);});
+    ctx.listen(document,'visibilitychange',()=>{if(document.hidden){closeFly();hideNotice();cancelRefresh();}else reconcileVolume(true);});
 
     // Both volume controls are views of a single session value.
     const syncVolume = level => {
@@ -428,12 +513,7 @@
       if(t.queueid){
         const remove=ctx.iconButton('x','Remove from YouTube playlist','ibtn xs yt-remove');
         remove.hidden=!canAdd;
-        remove.onclick=()=>{
-          if(!canAdd || ctx.roomSocket?.readyState!==1 || ctx.selfHandle==null)return;
-          const n=Number(t.queueid);
-          const id=/^\d+$/.test(t.queueid)&&Number.isSafeInteger(n)?n:t.queueid;
-          try {ctx.roomSocket.send(JSON.stringify({stumble:'youtube',type:'remove',id}));state.loaded=false;dirty=true;}catch{}
-        };
+        remove.onclick=()=>{ if (removeTrack(t)) remove.disabled=true; };
         li.append(remove);
       }
       return li;
@@ -448,7 +528,11 @@
       title.textContent = playing ? 'Now playing' : 'YouTube';
       if (playing && cur.id) now.href=watchUrl(cur.id); else now.removeAttribute('href');
       ctx.setLabel(rail, playing ? `YouTube · ${cur.title || 'Now playing'} · Add video or change volume` : 'YouTube · Add video or change volume');
-      now.hidden = !playing;
+      now.hidden = !playing; nowWrap.hidden = !playing;
+      nowClose.hidden = !playing || !canAdd;
+      nowClose.disabled = !cur?.queueid || !connected() || pendingRemovals.has(cur.queueid);
+      ctx.setLabel(nowClose, cur?.queueid ? 'Remove current video / advance playlist' : 'Refresh playlist to identify current video');
+      nowWrap.classList.toggle('can-manage', playing && canAdd);
       if (playing) {
         nowTitle.textContent = cur.title || 'YouTube video';
         now.title = nowTitle.textContent;
@@ -467,15 +551,19 @@
         let li = items.get(key);
         const signature=JSON.stringify(t);
         if (!li || li.dataset.track!==signature) {if(li)li.remove();li=buildItem(t);li.dataset.track=signature;items.set(key,li);}
+        const remove = li.querySelector('.yt-remove');
+        if (remove) remove.disabled = !connected() || pendingRemovals.has(t.queueid);
         li.firstChild.firstChild.textContent = String(i + 1);
         if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
       });
       for (const [key, li] of items) if (!keep.has(key)) { li.remove(); items.delete(key); }
       queueCount.textContent = state.queue.length ? String(state.queue.length) : '';
       queueHead.hidden = false; list.hidden = state.queue.length === 0;
-      refresh.disabled = requestPending;
+      const unavailable=!canManage&&viewerDeniedSocket===ctx.roomSocket;
+      refresh.disabled=requestPending||unavailable;
+      ctx.setLabel(refresh,unavailable?'Room did not provide a viewer playlist':'Refresh YouTube playlist');
       empty.hidden = state.queue.length > 0 && state.loaded && !requestPending;
-      empty.textContent = requestPending ? 'Loading playlist…' : !state.loaded ? (state.queue.length ? 'Playlist may have changed. Refresh for the latest queue.' : 'Refresh to load the playlist.') : playing ? 'Nothing queued after this.' : 'Nothing playing or queued.';
+      empty.textContent = requestPending ? 'Loading playlist…' : unavailable ? (state.queue.length?'Showing known tracks · full queue not shared by the room.':'Room did not provide the queue to viewers. Now playing still updates.') : !state.loaded ? (state.queue.length ? 'Playlist may have changed. Refresh for the latest queue.' : 'Refresh to load the playlist.') : playing ? 'Nothing queued after this.' : 'Nothing playing or queued.';
     };
 
     // The progress bar moves smoothly on its own between 500 ms ticks (CSS transition); the text only changes per second.
@@ -496,5 +584,5 @@
     return { rail, section, addForm:form, flyouts, setExpanded, setAccess, closeFly, hideNotice };
   };
 
-  ctx.onCleanup(() => { state.current = null; state.queue = []; delete ctx.tickYoutube; });
+  ctx.onCleanup(() => { cancelRefresh(); clearRequest(); clearRemovals(); state.current = null; state.queue = []; delete ctx.tickYoutube; delete ctx.isCustomYoutubeRequest; });
 })();

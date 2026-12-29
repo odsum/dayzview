@@ -89,11 +89,13 @@ async function performEngineRequest({ op, payload = {} }, sender) {
     const {token,...failed}=op==='enter'?await tokenFor(base,username):stored;
     if(!token)return failed;
     if (op === 'enter') {
+      if(stored&&!matchesSeat(stored)){await chrome.storage.session.remove(seatKey);await call(stored.url+'/leave',{token:stored.token,body:{}}).catch(()=>{});}
       const res = await call(`${url}/enter`, { token, body: {} });
-      if(!res.error && !DZVMode.playerAllowed(await chrome.storage.local.get(['enabled','botEnabled']))){
+      const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+      if(!res.error && (!DZVMode.playerAllowed(latest)||latest.serverUrl!==serverUrl)){
         await call(`${url}/leave`,{token,body:{}}).catch(()=>{});return {off:true};
       }
-      if (!res.error) await chrome.storage.session.set({ [seatKey]: { room, url, token, username, city: res.city, enteredAt: Date.now() },[key]:[] });
+      if(!res.error){const same=matchesSeat(stored)&&stored.token===token;await chrome.storage.session.set({[seatKey]:{room,url,token,username,city:res.city,enteredAt:same?stored.enteredAt:Date.now(),...(same&&stored.district?{district:stored.district}:{})},...(!same?{[key]:[]}: {})});}
       return res;
     }
     if (op === 'command') {
@@ -202,7 +204,29 @@ async function playerSummary({payload={}},sender){
   const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
   const current=(await chrome.storage.session.get(key))[key];
   if(!DZVMode.playerAllowed(latest)||latest.serverUrl!==cfg.serverUrl||!sameSeat(current)||summaryCache.get(id)!==entry)return {off:true};
-  return entry.value??{error:'Player data unavailable'};
+  let roomAvatars={};
+  if(entry.value?.profile)try{
+    const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:'MAIN',func:()=>{
+      const snapshot=window.DZVRoomSession?.snapshot();
+      const rows=window.__SUI_CTX?.users?.size?[...window.__SUI_CTX.users.entries()]:snapshot?.users??[];
+      const result=Object.create(null);
+      for(const [,u] of rows){
+        const name=String(u?.username??'').toLowerCase();
+        if(Number(u?.guest)===1||! /^[a-z0-9_.-]{2,32}$/.test(name)||name==='guest')continue;
+        let avatar=u.avatar;
+        if(typeof avatar==='string'&&!/^[01]$/.test(avatar))try{
+          const url=new URL(avatar,location.origin);
+          avatar=url.protocol==='https:'&&!url.username&&!url.password?url.href:false;
+        }catch{avatar=false;}
+        if(avatar!==undefined)result[name]={avatar};
+      }
+      return result;
+    }});
+    roomAvatars=r?.result??{};
+  }catch{}
+  const finalSeat=(await chrome.storage.session.get(key))[key];
+  if(!sameSeat(finalSeat)||summaryCache.get(id)!==entry)return {off:true};
+  return entry.value?{...entry.value,roomAvatars}:{error:'Player data unavailable'};
 }
 
 // A closing page cannot send its own goodbye, so watch the tabs: leaving frees the player for another room.
@@ -225,9 +249,12 @@ async function stopRelayTab(tabId, nowUrl, force=false) {
   if(stopping.has(tabId))return stopping.get(tabId);
   const task=(async()=>{
     const key=`bot-tab:${tabId}`,seat=(await chrome.storage.session.get(key))[key];
-    if(!seat||!force&&roomOf(nowUrl)===seat.room)return;
-    await chrome.storage.session.remove(key);
-    await call(`${seat.url}/stop`,{token:seat.token,body:{instance:seat.instance}}).catch(()=>{});
+    if(!seat||!force&&roomOf(nowUrl)===seat.room)return true;
+    const result=await call(`${seat.url}/stop`,{token:seat.token,body:{instance:seat.instance}}).catch(()=>({error:'unreachable'}));
+    if(result.error&&![401,403,404,409].includes(result.status))return false;
+    const current=(await chrome.storage.session.get(key))[key];
+    if(current?.instance===seat.instance&&sameConnection(seat,current))await chrome.storage.session.remove(key);
+    return true;
   })();
   stopping.set(tabId,task);
   try{return await task;}finally{stopping.delete(tabId);}
@@ -333,7 +360,13 @@ async function operatorDashboard(_,sender){
   return {...result,room:connection.room,transport,relayVerified:!!liveSeat,authenticated};
 }
 
-async function botRequest({op,payload={}}, sender) {
+const botRequests=new Map();
+function botRequest(message,sender){
+ const tabId=sender.tab?.id;if(!Number.isSafeInteger(tabId))return performBotRequest(message,sender);
+ const task=(botRequests.get(tabId)??Promise.resolve()).catch(()=>{}).then(()=>performBotRequest(message,sender));
+ botRequests.set(tabId,task);task.finally(()=>{if(botRequests.get(tabId)===task)botRequests.delete(tabId);}).catch(()=>{});return task;
+}
+async function performBotRequest({op,payload={}}, sender) {
   if (sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0) return {error:'not a room tab'};
   const room = roomOf(sender.tab.url);
   const cfg = await chrome.storage.local.get(['enabled','botEnabled','botRoom','botKey','serverUrl','botAcceptCommands','botPrivateReplies']);
@@ -345,8 +378,13 @@ async function botRequest({op,payload={}}, sender) {
   try {
     const url=connection.url, key='bot-tab:'+sender.tab.id;
     const seat=(await chrome.storage.session.get(key))[key];
-    if(action==='start' && seat && seat.instance!==payload.instance)await stopRelayTab(sender.tab.id,null,true);
-    if(action!=='start' && (!seat||seat.instance!==payload.instance))return {status:409,error:'start bot first'};
+    if(action==='start'){
+      if(typeof payload.instance!=='string'||!payload.instance||payload.instance.length>100)return {error:'invalid bot instance'};
+      if(seat&&(seat.instance!==payload.instance||!sameConnection(seat,connection))&&await stopRelayTab(sender.tab.id,null,true)===false)return {error:"Releasing previous relay; retrying…"};
+      const latest=await chrome.storage.local.get(botConfigKeys);if(!DZVMode.isBotRoom(latest,room)||!sameConnection(connection,DZVMode.botConnection(latest)))return {off:true};
+      await chrome.storage.session.set({[key]:{room,url,token:connection.token,instance:payload.instance,pending:true}});
+    }
+    if(action!=='start' && (!seat||seat.instance!==payload.instance||!sameConnection(seat,connection)))return {status:409,error:'start bot first'};
     const options=DZVMode.relaySettings(cfg);
     if(action==='command'&&!options.acceptCommands)return {error:'Room commands paused'};
     // Whitelist native event payloads: page scripts cannot request the extension-only dashboard read.
@@ -367,7 +405,7 @@ async function botRequest({op,payload={}}, sender) {
       if(current?.instance===payload.instance&&current.token===connection.token&&current.url===url)
         await chrome.storage.session.set({[key]:{...current,verifiedAt:Date.now()}});
     }
-    if(action==='stop')await chrome.storage.session.remove(key);
+    if(action==='stop'&&!result.error){const current=(await chrome.storage.session.get(key))[key];if(current?.instance===payload.instance)await chrome.storage.session.remove(key);}
     return result;
   } catch { return {error:'Bot server unreachable'}; }
 }

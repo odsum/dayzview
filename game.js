@@ -20,7 +20,7 @@
     gear: 'Gear', street: 'Street', stash: 'Stash', grow:'Grow', skills:'Skills', training:'Skills', estate:'Property', home:'Home', hospital:'Hospital', power:'Power', police: 'Police', job: 'Job', hustle: 'Hustle', crime: 'Crime',
     heist: 'Heist', crew: 'Crew', player: 'Join', organization: 'Crew', character: 'News', engine: 'Server' };
   const EXACT = { 'character.levelled_up': 'Level up', 'police.wanted.changed': 'Alert', 'police.released': 'Alert',
-    'police.court':'Court','court.verdict':'Court','energy.crash':'Alert','crime.mugged': 'Alert', 'home.raid.alert':'Alert', 'estate.home':'Home','estate.select':'Home','estate.travel':'Home','estate.deposit':'Home','estate.withdraw':'Home','estate.store':'Home','estate.take':'Home', 'npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
+    'police.court':'Court','court.verdict':'Court','energy.crash':'Alert','crime.mugged': 'Alert', 'home.raid.alert':'Alert', 'estate.home':'Home','estate.select':'Home','estate.travel':'Home','estate.deposit':'Home','estate.withdraw':'Home','estate.store':'Home','estate.take':'Home', 'npc.economy':'News','npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
   const labelOf = (action) => EXACT[action] ?? AREA[String(action).split('.')[0]] ?? 'News';
 
   // First word of a command -> label, so a card can wait for its answer.

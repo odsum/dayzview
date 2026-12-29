@@ -31,7 +31,7 @@
   function ask(action,body={}){
     const id=crypto.randomUUID();
     return new Promise(resolve=>{
-      const timeout=setTimeout(()=>{waiting.delete(id);resolve({error:'No bot response'});},15000);
+      const timeout=setTimeout(()=>{waiting.delete(id);resolve({error:'No bot response'});},35000);
       waiting.set(id,r=>{clearTimeout(timeout);resolve(r||{error:'No bot response'});});
       window.postMessage({dayzview:'req',id,op:'bot-'+action,payload:{instance,...body}},location.origin);
     });
@@ -210,7 +210,7 @@
         const m=JSON.parse(e.data);
         if(m?.stumble==='joined'&&m.self?.handle!=null&&(ws===socket||nativeLayout&&ws===window.wss)){
           if(ws!==socket){detachSend();if(socket)unwatch(socket);socket=ws;}
-          clear();self=String(m.self.handle);if(Array.isArray(m.userlist))m.userlist.forEach(add);add(m.self);
+          clear();self=String(m.self.handle);if(Array.isArray(m.userlist))m.userlist.forEach(add);const old=users.get(self);add({...m.self,username:m.self.username??old?.username,nick:m.self.nick??old?.nick});
           observeSend(ws);
           tell(account(users.get(self))?'Connecting to game':'Sign in to the bot account');
           return;
@@ -247,7 +247,7 @@
     try{if(typeof StumbleChat!=='undefined')site=StumbleChat;}catch{}
     try{if(typeof wss!=='undefined')nativeSocket=wss;}catch{}
     const ctx=window.__SUI_CTX;
-    const saved=window.__SUI_PRESERVED?.roomPath===location.pathname?window.__SUI_PRESERVED:null;
+    const saved=window.DZVRoomSession?.snapshot?.()??(window.__SUI_PRESERVED?.roomPath===location.pathname?window.__SUI_PRESERVED:null);
     const ws=[nativeSocket,ctx?.roomSocket,socket,saved?.socket].find(w=>[0,1].includes(w?.readyState));
     if(!ws)return;
     if(socket!==ws){detachSend();if(socket)unwatch(socket);clear();socket=ws;}
@@ -285,6 +285,7 @@
       lastSettings=Date.now();window.postMessage({dayzview:'bot-settings-request'},location.origin);
     }
     attachNative();
+    if(!settingsReady){tell('Waiting for operator settings');return;}
     if(!socket||socket.readyState!==1||self===null||!account(users.get(self))){
       tell(socket?.readyState===1||window.wss?.readyState===1||window.__SUI_CTX?.roomSocket?.readyState===1?'Waiting for signed-in host account':'Waiting for room socket');return;
     }

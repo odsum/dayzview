@@ -344,7 +344,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 8px 0 0 0; overflow: hidden; contain: paint; }
+.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 5px; overflow: hidden; contain: paint; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 4px; overflow: auto;
@@ -675,7 +675,28 @@ window.__SUI_THEME += `
 .cam:is([data-size=compact],[data-size=small],[data-size=tiny]) .cam-tools{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:var(--cam-gap);padding:var(--cam-inset);overflow:auto;scrollbar-width:thin;visibility:hidden}
 .cam:is([data-size=compact],[data-size=small],[data-size=tiny]):is(:hover,:focus-within) .cam-tools{visibility:visible;pointer-events:auto;background:#10131bd9}
 .cam:is([data-size=compact],[data-size=small],[data-size=tiny]) :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){position:static;inset:auto;margin:0;padding:0;max-width:100%;flex:none;flex-wrap:wrap;justify-content:center;background:none}
-.cam:is([data-size=compact],[data-size=small],[data-size=tiny]):is(:hover,:focus-within) .cam-level{visibility:hidden}
+
+/* A compact HUD stays above the action deck instead of disappearing on small cams. */
+.cam-level{z-index:6;border-radius:7px;gap:3px;padding:calc(var(--cam-pad) + 1px) calc(var(--cam-pad)*2 + 1px);color:#ffffffa0;background:#10131855;letter-spacing:.02em}
+.cam-level-row{gap:5px;justify-content:center}
+.cam-health{height:5px;width:calc(var(--cam-health)*1.35);background:#8d3744aa;border-radius:10px}
+.cam-health-fill{background:#77df9a;border-radius:10px}
+.cam-health-value{font-size:var(--cam-loc);font-weight:650;letter-spacing:0}
+.cam-health-value[hidden]{display:none!important}
+.cam-location{justify-content:center;color:inherit;font-weight:600}
+.cam:is(:hover,:focus-within) .cam-level{top:auto;bottom:calc(50% + var(--cam-btn)/2 + var(--cam-pad) + 5px);left:0;right:0;margin-inline:auto;width:max-content;align-items:center;background:#101318e8;border:1px solid #ffffff26;color:#fff}
+.cam:is([data-size=compact],[data-size=small],[data-size=tiny]):is(:hover,:focus-within) .cam-level{top:var(--cam-inset);bottom:auto;visibility:visible}
+.cam:is([data-size=compact],[data-size=small],[data-size=tiny]):has(.cam-level:not([hidden])) .cam-tools{top:calc(var(--cam-font) + var(--cam-loc) + var(--cam-pad)*4 + 13px)}
+.app[data-camera-info=false] .cam .cam-tools{top:0}
+.cam[data-size=tiny] .cam-health-value{display:none}
+@media(hover:hover) and (pointer:fine){
+  .cam:hover:not(:focus-within) :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){transition:visibility 0s linear 300ms}
+  .cam:is([data-size=compact],[data-size=small],[data-size=tiny]):hover:not(:focus-within) .cam-tools{transition:visibility 0s linear 300ms}
+  .cam:hover:not(:focus-within) .nick{transition:visibility 0s linear 300ms}
+  .cam:not(:hover) :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions,.cam-tools,.nick),.cam:focus-within :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions,.cam-tools,.nick){transition:none}
+}
+@media(hover:none){.cam-level{z-index:6}.cam:is([data-size=compact],[data-size=small],[data-size=tiny]) .cam-level{top:var(--cam-inset);bottom:auto}}
+
 @media(hover:none){
  .cam-tools,.cam:is([data-size=compact],[data-size=small],[data-size=tiny]) .cam-tools{visibility:visible;pointer-events:auto}
  .cam :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){visibility:visible;pointer-events:auto;transform:none}
@@ -703,7 +724,7 @@ window.__SUI_THEME += `
 .fluid-drop-target{position:absolute;z-index:3;box-sizing:border-box;display:grid;place-items:center;pointer-events:none;border:2px dashed #eac36c;background:#eac36c1b;color:#ffe7b0;border-radius:5px;font-size:12px}
 .fluid-drop-target:after{content:'Drop here'}
 .fluid-avatar-rail{position:absolute;left:0;right:0;bottom:0;width:auto;max-width:100%;z-index:5;box-sizing:border-box;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;padding:3px 5px;scrollbar-width:thin;touch-action:pan-x;border-top:1px solid #ffffff1a;background:#11151b}
-.fluid-avatar-list{display:flex;gap:7px;align-items:center;min-width:max-content}
+.fluid-avatar-list{display:flex;gap:7px;align-items:center;min-width:max-content;margin-inline:auto}
 .fluid-avatar-button{border:1px solid #ffffff4a;border-radius:50%;padding:0;background:#242d38;display:grid;place-items:center;width:37px;height:37px;flex:none;overflow:hidden;cursor:zoom-in;color:#f5f6fa}
 .fluid-avatar-button:hover,.fluid-avatar-button:focus-visible{border-color:#eac36c;outline:1px solid #eac36c;outline-offset:-2px}
 .fluid-avatar-button.speaking{border-color:#4ade80}.app[data-camera-info=false] .fluid-avatar-button.speaking{border-color:#ffffff4a}
@@ -756,4 +777,17 @@ window.__SUI_THEME += `
 .rail-quick-settings .setting-icon{width:35px;height:35px;flex:none;border-radius:11px}
 @media(max-height:510px){.side:not(.expanded){gap:5px;padding-top:5px;padding-bottom:5px}.side:not(.expanded) .rail-quick-settings{gap:4px}.side:not(.expanded) .rail-quick-settings .setting-icon{height:29px;width:29px}}
 @media(max-width:300px){.yt-rail-notice{grid-template-columns:42px minmax(0,1fr);gap:5px}.yt-volume-pill{gap:3px;padding:0}.yt-rail-popover{padding:5px}}
+`;
+
+window.__SUI_THEME += `
+.moderation-card{border-left:3px solid #e77768}
+.moderation-card .youtube-action-badge{background:#9e3836;color:white}
+.moderation-card .moderation-target{width:29px;height:29px;flex:none;align-self:center;opacity:.9}
+.moderation-card .youtube-text{min-width:0;flex:1}
+`;
+
+window.__SUI_THEME += `
+.hidden-camera-avatar{position:relative;cursor:pointer;border-color:#b8c2d073}
+.hidden-camera-mark{position:absolute;bottom:0;right:0;display:grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#151a23;color:#fff;border:1px solid #ffffff66}
+.hidden-camera-mark .icon{width:9px;height:9px}
 `;

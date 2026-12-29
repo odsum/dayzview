@@ -206,3 +206,56 @@ test('precision touchpad pinch coalesces small ctrl-wheel deltas and persists on
  const pending=[...timers.values()];timers.clear();pending.forEach(fn=>fn());assert.notEqual(storage.get(key),saved);
  assert.equal(ctx.cams.size,12);cleanup.slice().reverse().forEach(fn=>fn());
 });
+test('center minimize button moves a camera to the shared avatar bar without changing audio or stream',()=>{
+ const {ctx,sources,canvas,flush,cleanup}=fixture();
+ ctx.syncCams(Date.now());flush();
+ const cam=ctx.cams.get(sources[1].video),stream=cam.video.srcObject;
+ let nativeCalls=0;ctx.toggleUserHidden=()=>nativeCalls++;
+ assert.ok(cam.centerActions.children.includes(cam.hideButton));
+ cam.hideButton.listeners.click({preventDefault(){},stopPropagation(){}});flush();
+ assert.equal(cam.manualCollapsed,true);assert.equal(cam.node.hidden,true);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
+ const ranked=canvas.children.find(n=>n.className?.includes('ranked-avatar-rail'));
+ assert.equal(ranked.hidden,false);const button=ranked.children[0].children[0];
+ assert.equal(button.title,'Show User 1 camera');
+ ctx.pinchMode=true;ctx.layoutCams();flush();
+ assert.equal(ranked.hidden,true);const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');
+ assert.equal(rail.hidden,false);
+ const collapsed=rail.children[0].children.find(n=>n.className?.includes('hidden-camera-avatar'));
+ assert.ok(collapsed);collapsed.listeners.click();flush();
+ assert.equal(cam.manualCollapsed,false);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
+ ctx.pinchMode=false;ctx.layoutCams();flush();assert.equal(cam.node.hidden,false);
+ cleanup.forEach(f=>f());
+});
+
+test('new broadcasts bypass cached discovery and reconnect reuses fresh native video, not stale adopted one',()=>{
+ const {ctx,document,sources,cleanup,flush,timers}=fixture();
+ const now=Date.now(),prior=sources[1];
+ ctx.syncCams(now);flush();
+ // Native lifecycle event is emitted before the site handles unsubscribe/quit.
+ ctx.emit('broadcast',{stumble:'quit',handle:'1'});
+ assert.equal(ctx.cams.has(prior.video),false);
+ assert.equal(prior.video.parentNode,prior.wrapper,'native removal can find its original video');
+ assert.equal(prior.video.srcObject,prior.stream,'handback leaves media untouched');
+ prior.wrapper.remove();ctx.users.delete('1');ctx.usersVersion++;
+ // A returning user gets a fresh video and a different session handle.
+ const Wrapper=prior.wrapper.constructor,newWrapper=new Wrapper('div'),newVideo=new Wrapper('video');
+ newVideo.setAttribute('video-id','99');const newStream={id:'return',active:true,getTracks:()=>[{readyState:'live'}],getAudioTracks:()=>[]};
+ newVideo.srcObject=newStream;newWrapper.append(newVideo);document.body.append(newWrapper);
+ sources.push({video:newVideo,wrapper:newWrapper,stream:newStream});
+ ctx.users.set('99',{username:'user1',nick:'Returned',guest:0});ctx.usersVersion++;
+ ctx.emit('roster');ctx.emit('broadcast',{stumble:'producers',producers:[{handle:'99',kind:['video']}]});
+ assert.equal(timers.size,1,'broadcast bursts coalesce');
+ ctx.syncCams(now+100);flush();
+ assert.equal(ctx.cams.get(newVideo).owner,'99');assert.equal(newVideo.srcObject,newStream);
+ assert.equal(ctx.cams.has(prior.video),false);assert.equal(ctx.cams.size,12);
+ // A native video can be inserted before its stream is attached.
+ const laterWrapper=new Wrapper('div'),laterVideo=new Wrapper('video');laterVideo.setAttribute('video-id','100');
+ laterWrapper.append(laterVideo);document.body.append(laterWrapper);sources.push({video:laterVideo,wrapper:laterWrapper});
+ ctx.users.set('100',{username:'newuser',nick:'New',guest:0});ctx.usersVersion++;
+ ctx.emit('broadcast',{stumble:'join',handle:'100'});ctx.syncCams(now+200);flush();
+ assert.equal(ctx.cams.has(laterVideo),false);
+ laterVideo.srcObject={id:'later',active:true,getTracks:()=>[{readyState:'live'}],getAudioTracks:()=>[]};
+ ctx.syncCams(now+300);flush();
+ assert.equal(ctx.cams.get(laterVideo).owner,'100');
+ cleanup.slice().reverse().forEach(fn=>fn());
+});

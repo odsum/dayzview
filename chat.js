@@ -401,6 +401,64 @@
     return true;
   }
 
+  // Moderation announcements are trusted server frames/system text only.
+  // Keep recently departed roster entries briefly so quit-before-notice retains
+  // a victim avatar. A target handle is never interpreted as the moderator.
+  const departed=new Map(),recentMod=new Map(),pendingMod=[];
+  function modPerson(value,handle){
+    const raw=ytText(value),hint=raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    const name=ytText(hint?.[1]||raw).replace(/[.!]$/,'');
+    if(/^you$/i.test(name))handle=ctx.selfHandle;
+    const h=ytText(handle??(hint?.[2]?.includes(':')?hint[2].split(':').at(-1):''));
+    const candidates=[...users,...[...departed].filter(([key,v])=>!users.has(key)&&Date.now()-v.at<30000).map(([key,v])=>[key,v.user])];
+    const direct=h?candidates.find(([key])=>key===h):null;
+    const match=direct? [direct]:candidates.filter(([,u])=>[u.nick,u.username].some(v=>ytKey(v)===ytKey(hint?.[2]||name)));
+    const [id,user]=match.length===1?match[0]:[h,null];
+    return {handle:id,name:ytText(user?.nick||user?.username||name),user};
+  }
+  function moderationText(text){
+    const line=ytText(text).replace(/^\s*\[[^\]]*\]\s*/,'');
+    let m=line.match(/^(.+?)\s+(?:has been|was|were|have been|is)\s+(kicked|banned)(?:\s+from\s+(?:the\s+)?room)?(?:\s+by\s+(.+?))?[.!]?$/i);
+    if(m)return {type:m[2].toLowerCase(),actor:modPerson(m[3]),target:modPerson(m[1])};
+    m=line.match(/^(.+?)\s+(?:has\s+)?(kicked|banned)\s+(.+?)(?:\s+from\s+(?:the\s+)?room)?[.!]?$/i);
+    if(m)return {type:m[2].toLowerCase(),actor:modPerson(m[1]),target:modPerson(m[3])};
+    return null;
+  }
+  function drawModeration(action){
+    if(!ctx.ui){pendingMod.push(action);if(pendingMod.length>MAX_PENDING)pendingMod.shift();return;}
+    const key=action.type+':'+ytKey(action.target.name||action.target.handle);
+    for(const [k,r] of recentMod)if(Date.now()-r.at>4000||!r.card.isConnected)recentMod.delete(k);
+    const previous=recentMod.get(key);
+    if(previous&&(!action.actor.name||ytKey(previous.action.actor.name)===ytKey(action.actor.name)))return;
+    const card=previous?.card??node('section','youtube-card moderation-card','moderation:'+ ++seq);
+    card.dataset.type=action.type;card.dataset.kind=action.type;
+    const tile=el('span','youtube-actor-tile');
+    const actor=action.actor,target=action.target;
+    if(actor.name)tile.append(ctx.createAvatar(actor.name,actor.user,'youtube-avatar'));
+    else tile.append(ctx.icon(action.type==='banned'?'ban':'log-out'));
+    const badge=el('span','youtube-action-badge');badge.append(ctx.icon(action.type==='banned'?'ban':'log-out'));tile.append(badge);
+    const body=el('div','youtube-text');
+    body.append(el('b','',target.name?target.name+' was '+action.type:'User was '+action.type),el('small','',actor.name?'By '+actor.name:'Moderator not identified'));
+    card.replaceChildren(tile,body);
+    if(target.name){const avatar=ctx.createAvatar(target.name,target.user,'youtube-avatar');avatar.classList.add('moderation-target');card.append(avatar);}
+    if(!previous)place(card,CARD_LIFETIME);
+    recentMod.set(key,{action,card,at:Date.now()});
+  }
+  function moderationFrame(m){
+    const fromText=moderationText(m.text);
+    if(fromText){drawModeration(fromText);return;}
+    const type=/^ban(?:ned)?$/.test(m.stumble)?'banned':/^kick(?:ed)?$/.test(m.stumble)?'kicked':null;
+    if(!type)return; // closed can mean a network or access error, not a kick.
+    const actor=m.actor??m.moderator??m.by, target=m.target??m.victim;
+    const actorObject=actor&&typeof actor==='object'?actor:{},targetObject=target&&typeof target==='object'?target:{};
+    const targetHandle=m.targetHandle??targetObject.handle??m.handle;
+    const actingHandle=m.actorHandle??m.moderatorHandle??actorObject.handle;
+    const a=modPerson(actorObject.nick??actorObject.username??(typeof actor==='string'?actor:''),actingHandle);
+    const t=modPerson(targetObject.nick??targetObject.username??m.nick??(typeof target==='string'?target:''),targetHandle);
+    if(t.name||t.handle)drawModeration({type,actor:a,target:t});
+  }
+  ctx.subscribe('moderation',moderationFrame);
+
   const ROOM_KINDS = {
     join:         { icon: 'log-in', one: 'rolls into town',  many: 'roll into town' },
     quit:         { icon: 'log-out', one: 'skips town',        many: 'skip town' },
@@ -480,6 +538,7 @@
     const policy=window.DZVCommandText;
     if(isMsg&&ctx.chatNameIgnored?.(m.handle,who))return;
     const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix);
+    if(!isMsg){const moderation=moderationText(text);if(moderation){drawModeration(moderation);return;}}
     if (!isMsg && (youtubeFromSystem(m) || roomFromSystem(text))) return;
     const shown = filter(m, who);
     if (shown) addMessage(isMsg ? String(m.handle) : 'system', who, shown.text);
@@ -501,20 +560,26 @@
     for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
     ctx.emit('roster');
   });
-  ctx.subscribe('room', roomEvent);
+  ctx.subscribe('room',(kind,name,handle,former)=>{
+    if(kind==='quit'&&former){
+      departed.set(String(handle),{user:former,at:Date.now()});
+      for(const [key,v] of departed)if(Date.now()-v.at>30000||departed.size>100)departed.delete(key);
+    }
+    roomEvent(kind,name,handle);
+  });
   ctx.subscribe('reset', () => {
     for (const action of rpgCards.splice(0)) if (action.refs) drop(action.refs.card);
     recentRoom.clear();
-    recentYoutube.length=0;pendingYoutube.length=0;
+    recentYoutube.length=0;pendingYoutube.length=0;recentMod.clear();departed.clear();pendingMod.length=0;
     lastRoom = null;
   });
 
   // Called once the UI exists: show anything that arrived early.
   ctx.flushChat = () => {
     pending.splice(0).forEach((args) => addMessage(...args));
-    pendingYoutube.splice(0).forEach(mountYoutubeCard);
+    pendingYoutube.splice(0).forEach(mountYoutubeCard);pendingMod.splice(0).forEach(drawModeration);
     rpgCards.forEach(mountCard);
   };
 
-  ctx.onCleanup(() => { expiry.clear(); pending.length = 0; pendingYoutube.length=0;recentYoutube.length=0;rpgCards.length = 0; recentRoom.clear(); lastRoom = null; });
+  ctx.onCleanup(() => { expiry.clear(); pending.length = 0; pendingYoutube.length=0;recentYoutube.length=0;rpgCards.length = 0; recentRoom.clear();recentMod.clear();departed.clear();pendingMod.length=0; lastRoom = null; });
 })();

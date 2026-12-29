@@ -14,7 +14,39 @@
 
   let audioContext = null, camSeq = 0, lastSync = Date.now(), lastVoice = Date.now(), layoutKey = '';
   let rosterVersion = -1, handlesByName = new Map(), discoveryAt = 0, candidates = [];
+  let discoveryTimer=0,videoObserver=null,watchedGrid=null;
   let gridKey = '', cachedGrid = null, frame = 0;
+  const hiddenCameraHandles=new Set(),hiddenButtons=new Map();
+  let hiddenRail=null,hiddenList=null;
+  // Video-only collapse. The room's native hide action is separate (it can
+  // unsubscribe audio/video). Collapsing never calls it or touches media tracks.
+  ctx.toggleCameraCollapsed=handle=>{
+    const h=String(handle);
+    if(hiddenCameraHandles.has(h))hiddenCameraHandles.delete(h);
+    else if([...cams.values()].some(c=>String(c.owner)===h))hiddenCameraHandles.add(h);
+    ctx.layoutCams?.();
+  };
+  ctx.cameraCollapsed=handle=>hiddenCameraHandles.has(String(handle));
+  function hiddenCameras(){
+    const live=new Set([...cams.values()].map(c=>String(c.owner)));
+    for(const h of hiddenCameraHandles)if(!users.has(h)||!live.has(h)||ctx.hiddenUsers?.has(h))hiddenCameraHandles.delete(h);
+    return [...hiddenCameraHandles];
+  }
+  function rankedHiddenRail(handles,availableHeight){
+    if(!handles.length&&!hiddenRail)return 0;
+    if(!hiddenRail){hiddenRail=el('div','fluid-avatar-rail ranked-avatar-rail');hiddenRail.setAttribute('aria-label','Minimized cameras');hiddenList=el('div','fluid-avatar-list');hiddenRail.append(hiddenList);ctx.ui.cams.append(hiddenRail);}
+    const keep=new Set(handles);
+    for(const [h,b] of hiddenButtons)if(!keep.has(h)){b.remove();hiddenButtons.delete(h);}
+    for(const h of handles){
+      const u=users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,u?.avatar,u?.username]);
+      let b=hiddenButtons.get(h);if(!b){b=el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';hiddenList.append(b);hiddenButtons.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed(h))ctx.toggleCameraCollapsed(h);});}
+      if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
+    }
+    hiddenRail.hidden=!handles.length;
+    const height=Math.min(56,Math.max(0,availableHeight));
+    if(handles.length&&hiddenRail.style.height!==height+'px')hiddenRail.style.height=height+'px';
+    return handles.length?Math.min(62,Math.max(0,availableHeight)):0;
+  }
   // Native StumbleChat videos carry video-id; use it before walking wrapper markup.
   function explicitOwner(element) {
     if(!element) return null;
@@ -65,7 +97,41 @@
     return null;
   }
   // New metadata can arrive after insertion; periodic reconciliation remains the fallback.
-  ctx.listen(document,'loadedmetadata',()=>{discoveryAt=0;},true);
+  function invalidateDiscovery(){
+    discoveryAt=0;
+    if(discoveryTimer||ctx.destroyed||document.hidden||ctx.nativeView)return;
+    discoveryTimer=ctx.timeout(()=>{discoveryTimer=0;if(!ctx.destroyed&&!document.hidden&&!ctx.nativeView)ctx.syncCams(Date.now());},80);
+  }
+  for(const event of ['loadedmetadata','loadeddata','canplay'])ctx.listen(document,event,e=>{
+    if(e.target?.tagName==='VIDEO'&&!cams.has(e.target))invalidateDiscovery();
+  },true);
+  function watchGrid(){
+    if(typeof MutationObserver!=='function')return;
+    const grid=document.querySelector('#regularvideos');
+    if(grid===watchedGrid)return;
+    videoObserver?.disconnect();watchedGrid=grid;
+    if(!grid)return;
+    // Only native video insertions/removal of a wrapper or adoption slot matter.
+    // Ignore labels, captions and our own insertion of an adoption comment.
+    videoObserver=new MutationObserver(records=>{
+      const containsNativeVideo=n=>n.nodeType===1&&(n.matches?.('video')||n.querySelector?.('video'));
+      if(records.some(r=>[...r.addedNodes].some(containsNativeVideo)||
+        [...r.removedNodes].some(n=>n.nodeType===1&&!cams.has(n)&&[...cams.values()].some(c=>n.contains?.(c.anchor)))))invalidateDiscovery();
+    });
+    videoObserver.observe(grid,{childList:true,subtree:true});
+  }
+  // Before native quit/unsubscribe processing, put the exact video back into
+  // its native wrapper so room.js can locate and remove the original element.
+  // Do not stop tracks or modify audio state here.
+  function releaseNativeHandle(handle){
+    if(handle==null)return;
+    for(const [video,cam] of cams){
+      if(String(cam.owner)!==String(handle)&&video.getAttribute('video-id')!==String(handle))continue;
+      disposeCam(cam);
+      cams.delete(video);ctx.speakersDirty=true;layoutKey='';
+    }
+    hiddenCameraHandles.delete(String(handle));ctx.layoutCams();invalidateDiscovery();
+  }
 
   // ---- Audio: an analyser only, never routed to the speakers (the site's own player keeps the sound) ----
   function releaseAudio(cam) {
@@ -130,7 +196,7 @@
     const threshold = ctx.F().voiceThreshold ?? 0.02;
     for (const cam of cams.values()) {
       let loud = false;
-      if (cam.analyser && (!cam.node.hidden || cam.fluidAvatar)) {
+      if (cam.analyser && (!cam.node.hidden || cam.fluidAvatar || cam.manualCollapsed)) {
         cam.analyser.getByteTimeDomainData(cam.levels);
         let sum = 0;
         for (const level of cam.levels) { const v = level - 128; sum += v * v; }
@@ -142,6 +208,7 @@
         cam.speaking = speaking;
         cam.node.classList.toggle('voice-speaking', speaking);
         ctx.fluidCamera?.speaker(cam);
+        hiddenButtons.get(String(cam.owner))?.classList.toggle('speaking',speaking);
         ctx.speakersDirty = true;
       }
       if (loud && cam.owner != null) {
@@ -193,7 +260,7 @@
     return [...cams.values()]
       .filter((c) => !(ctx.hideSelf && selfHandle != null && c.owner != null &&
         String(c.owner) === String(selfHandle)))
-      .filter((c) => !(c.owner != null && ctx.hiddenUsers?.has(String(c.owner))))
+      .filter((c) => !(c.owner != null && (ctx.hiddenUsers?.has(String(c.owner))||hiddenCameraHandles.has(String(c.owner)))))
       .sort((a, b) => (rank(a) - rank(b)) || (a.seq - b.seq) || 0);
   }
 
@@ -208,22 +275,25 @@
     for (const tile of cams.values()) {
       const hidden = (ctx.hideSelf && selfHandle != null && tile.owner != null &&
         String(tile.owner) === String(selfHandle)) || (tile.owner != null && ctx.hiddenUsers?.has(String(tile.owner)));
-      const hide=!!hidden||!!(ctx.pinchMode&&tile.fluidAvatar);
+      tile.manualCollapsed=tile.owner!=null&&hiddenCameraHandles.has(String(tile.owner))&&!hidden;
+      const hide=!!hidden||tile.manualCollapsed||!!(ctx.pinchMode&&tile.fluidAvatar);
       if(tile.node.hidden!==hide)tile.node.hidden=hide;
     }
+    const hiddenHandles=hiddenCameras();
     const tiles = orderedCams();
-    if (!tiles.length && !ctx.pinchMode) { layoutKey = ''; return; }
 
     const style = getComputedStyle(ui.cams);
     const x = parseFloat(style.paddingLeft) || 0;
     const y = parseFloat(style.paddingTop) || 0;
     const w = Math.round(ui.cams.clientWidth - x - (parseFloat(style.paddingRight) || 0));
-    const h = Math.round(ui.cams.clientHeight - y - (parseFloat(style.paddingBottom) || 0));
+    let h = Math.round(ui.cams.clientHeight - y - (parseFloat(style.paddingBottom) || 0));
+    h-=rankedHiddenRail(ctx.pinchMode?[]:hiddenHandles,h);
+    if(!tiles.length&&!ctx.pinchMode){layoutKey="";return;}
     if (w <= 0 || h <= 0) {ctx.fluidCamera?.cancel();return;}
     if(ctx.pinchMode&&ctx.createFluidCams){
       layoutKey='';
       ctx.fluidCamera??=ctx.createFluidCams(ui.cams);
-      ctx.fluidCamera.layout(tiles,{x,y,w,h});
+      ctx.fluidCamera.layout(tiles,{x,y,w,h},hiddenHandles);
       return;
     }
 
@@ -233,7 +303,7 @@
     const dpr = window.devicePixelRatio || 1;
     const spans = geometry.spansFor(tiles.length, mode);
     const nextGridKey = `${w}x${h}|${mode}|${dpr}|${spans.join(',')}`;
-    const key = `${nextGridKey}|${tiles.map(t => t.seq).join(',')}`;
+    const key = `${x},${y}|${nextGridKey}|${tiles.map(t => t.seq).join(',')}`;
     if (key === layoutKey) return;
     if(nextGridKey!==gridKey){
       cachedGrid=geometry.fitGrid(w,h,spans,mode,dpr);
@@ -243,8 +313,8 @@
     if(!best)return;
     layoutKey=key;
     const cellHeight=best.cellWidth/RATIO;
-    const left=x+Math.floor((w-best.columns*best.cellWidth)/2);
-    const top=y+h-best.rows*cellHeight;
+    const centered=geometry.centerGrid(w,h,best);
+    const left=x+centered.x,top=y+centered.y;
     tiles.forEach((tile,i)=>{
       const {row,column,span}=best.positions[i];
       const tileWidth=span*best.cellWidth;
@@ -295,8 +365,8 @@
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
-    cam.health.hidden=p?.health==null;
-    if(p?.health!=null){cam.healthFill.style.width=p.health+'%';cam.health.title='Health '+p.health+'%';cam.health.setAttribute('aria-label',cam.health.title);}
+    cam.health.hidden=p?.health==null;cam.healthValue.hidden=p?.health==null;
+    if(p?.health!=null){cam.healthFill.style.width=p.health+'%';cam.health.title='Health '+p.health+'%';cam.health.setAttribute('aria-label',cam.health.title);cam.healthValue.textContent=p.health+'%';}
     cam.location.hidden=!p?.district;
     if(cam.locationText.textContent!==(p?.district?.name??''))cam.locationText.textContent=p?.district?.name??'';
     cam.pmButton.hidden=!other;
@@ -339,6 +409,7 @@
     const dt = Math.max(0,Math.min((now - lastSync) / 1000, 12));
     lastSync = now;
     const live = new Set();
+    watchGrid();
     if(!discoveryAt || now-discoveryAt>=3000){
       candidates=[...document.querySelectorAll('video')];
       discoveryAt=now;
@@ -356,6 +427,9 @@
       if (!live.has(source)) {
         disposeCam(cam);
         cams.delete(source);
+        // A temporarily inactive video has returned to native DOM. Re-scan
+        // even if it was absent from the last cached discovery.
+        discoveryAt=0;
         changed = true;
         ctx.speakersDirty = true;
       }
@@ -382,7 +456,8 @@
         const levelText=el('span','cam-level-text');
         const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');
         const healthFill=el('span','cam-health-fill');health.append(healthFill);
-        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health);
+        const healthValue=el('span','cam-health-value');healthValue.hidden=true;
+        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health,healthValue);
         const location=el('span','cam-location');location.hidden=true;
         const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
         levelBadge.append(levelRow,location);
@@ -393,8 +468,8 @@
         label.append(name, muted);
         const hoverActions = el('div', 'cam-hover-actions');
         const muteButton = ctx.iconButton('volume-2', 'Mute user', 'ibtn glass cam-hover-mute');
-        const hideButton = ctx.iconButton('eye-off', 'Hide user', 'ibtn glass cam-hover-hide');
-        hoverActions.append(muteButton, hideButton);
+        const hideButton = ctx.iconButton('eye-off', 'Minimize camera (keep audio)', 'ibtn glass cam-hover-hide');
+        hoverActions.append(muteButton);
         hoverActions.hidden = true;
         const volume = el('label', 'cam-hover-volume');
         volume.title = 'User volume';
@@ -422,12 +497,12 @@
         const mugButton=ctx.iconButton('coin','Mug player','ibtn glass cam-game-action');
         const voteUp=ctx.iconButton('arrow-up','Upvote camera','ibtn glass cam-vote');
         const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
-        centerActions.append(pmButton,fightButton,mugButton,voteUp,voteDown);
+        centerActions.append(pmButton,fightButton,mugButton,hideButton,voteUp,voteDown);
         const tools=el('div','cam-tools');
         tools.append(centerActions,moderationActions,hoverControls);
         box.append(video,levelBadge,bottomControls,tools);
         ui.cams.append(box);
-        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,healthFill,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,healthFill,healthValue,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();
@@ -437,7 +512,7 @@
         hideButton.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (cam.owner != null) ctx.toggleUserHidden(cam.owner);
+          if (cam.owner != null) ctx.toggleCameraCollapsed(cam.owner);
         });
         volumeRange.addEventListener('input', () => {
           if (cam.owner != null) ctx.setUserVolume(cam.owner, volumeRange.value);
@@ -522,15 +597,22 @@
     cam.muteButton.classList.toggle('on', volume === 0);
     ctx.setIcon(cam.muteButton, volume === 0 ? 'volume-x' : 'volume-2');
     ctx.setLabel(cam.muteButton, volume === 0 ? 'Unmute user' : 'Mute user');
-    cam.hideButton.classList.toggle('on', hidden);
+    cam.hideButton.classList.toggle('on', ctx.cameraCollapsed(cam.owner));
     cam.moderationActions.hidden = !canModerate;
   }
+  ctx.subscribe('roster',()=>{invalidateDiscovery();if(hiddenCameraHandles.size)ctx.layoutCams();});
+  ctx.subscribe('broadcast',m=>{
+    if(m?.stumble==='quit'||m?.stumble==='unsubscribe')releaseNativeHandle(m.handle);
+    else invalidateDiscovery();
+  });
+  ctx.subscribe('reset',()=>{hiddenCameraHandles.clear();invalidateDiscovery();ctx.layoutCams();});
   ctx.subscribe('people', () => { for (const cam of cams.values()) {syncActions(cam);syncLevel(cam);} ctx.layoutCams(); });
 
   ctx.onCleanup(() => {
     if(frame)cancelAnimationFrame(frame);
+    if(discoveryTimer)ctx.clear(discoveryTimer);videoObserver?.disconnect();
     cams.forEach(disposeCam);
-    cams.clear();
+    cams.clear();hiddenRail?.remove();hiddenButtons.clear();hiddenCameraHandles.clear();
     audioContext?.close().catch(() => {});
     audioContext = null;
   });

@@ -60,9 +60,17 @@
     }
     return null;
   }
+  // Center occupied bounds, not the capacity of unused grid cells. Pixel
+  // rounding is performed once so opposing margins differ by at most one pixel.
+  function centerGrid(w,h,grid){
+    const cells=grid.positions,cellW=grid.cellWidth,cellH=cellW/RATIO;
+    const minX=Math.min(...cells.map(p=>p.column)),maxX=Math.max(...cells.map(p=>p.column+p.span));
+    const minY=Math.min(...cells.map(p=>p.row)),maxY=Math.max(...cells.map(p=>p.row+p.span));
+    return {x:Math.round((w-(maxX-minX)*cellW)/2-minX*cellW),y:Math.round((h-(maxY-minY)*cellH)/2-minY*cellH)};
+  }
   function tileSize(w,h) {
     const size=Math.min(w,h*RATIO);
     return size>=340?'normal':size>=180?'compact':size>=120?'small':'tiny';
   }
-  window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,tileSize};
+  window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,centerGrid,tileSize};
 })();

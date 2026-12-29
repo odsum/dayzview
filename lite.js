@@ -42,7 +42,7 @@
     if(d?.dayzview==='game-notice'&&playerMode&&read('localStorage','dayzview.gameNotifications')!=='false'&&user&&d.username===user&&d.reply?.ok&&typeof d.reply.text==='string'){
       toast(d.reply.text,{visual:d.reply.visual,label:labelOf(d.reply.action)});
     }
-    if(d?.dayzview==='bot-reconnect'){entered=null;entering=null;epoch++;retryAt=0;}
+    if(d?.dayzview==='bot-reconnect'){entered=null;entering=null;epoch++;retryAt=0;kickEnter();}
   };
   window.addEventListener('message',onMessage);
   window.postMessage({dayzview:'bot-settings-request'},location.origin);
@@ -137,7 +137,7 @@
       // Site code may declare these as top-level let/const instead of window properties.
       try{if(typeof StumbleChat!=='undefined')site=StumbleChat;}catch{}
       try{if(typeof wss!=='undefined')nativeSocket=wss;}catch{}
-      const p=window.__SUI_PRESERVED?.roomPath===location.pathname?window.__SUI_PRESERVED:null;
+      const p=window.DZVRoomSession?.snapshot?.()??(window.__SUI_PRESERVED?.roomPath===location.pathname?window.__SUI_PRESERVED:null);
       const ws=[nativeSocket,roomSocket,p?.socket].find(w=>[0,1].includes(w?.readyState))??null;
       if(ws)watch(ws);
       const self=site?.Self;
@@ -163,7 +163,7 @@
   const still=(current,version)=>!destroyed&&user===current&&epoch===version;
   const nameOf=value=>String(value??'').replace(/[^A-Za-z0-9 _-]/g,'').replace(/^[^A-Za-z]+/,'').slice(0,20).trim();
   function ensureEntered(){
-    if(destroyed||!settingsReady||!playerMode||!user)return Promise.resolve(false);
+    if(destroyed||!settingsReady||!playerMode||!user||roomSocket?.readyState!==1)return Promise.resolve(false);
     if(entering)return entering;
     if(entered===user)return Promise.resolve(true);
     if(Date.now()<retryAt)return Promise.resolve(false);
@@ -250,7 +250,7 @@
   // identity can be discovered. Existing accessible site state needs no hook.
   recover();
   if(!window.StumbleChat?.Self)observeNewSockets();
-  const discovery=setInterval(()=>{if(!destroyed&&!user)recover();},250);
+  const discovery=setInterval(()=>{if(!destroyed&&(!user||roomSocket?.readyState!==1))recover();},250);
   async function tick(){
     if(destroyed||busy)return;
     if(!settingsReady&&Date.now()-lastSettings>=3000){lastSettings=Date.now();window.postMessage({dayzview:'bot-settings-request'},location.origin);}

@@ -48,3 +48,11 @@ test('layout script is registered before camera controller for every custom mode
   const source=fs.readFileSync(require.resolve('../background.js'),'utf8');
   assert.match(source,/'camera-layout\.js','fluid-layout\.js','fluid-cams\.js','cams\.js'/);
 });
+test('actual occupied camera grid is centered on all four sides across responsive viewports',()=>{
+ for(const [w,h] of [[1280,800],[1920,1080],[320,650],[2000,200],[300,200]])for(const count of [1,2,3,5,9,20])for(const mode of ['performance','balanced','full']){
+  const a=g.fitGrid(w,h,g.spansFor(count,mode),mode,2),p=g.centerGrid(w,h,a),ch=a.cellWidth/g.RATIO;
+  const left=Math.min(...a.positions.map(t=>p.x+t.column*a.cellWidth)),right=Math.max(...a.positions.map(t=>p.x+(t.column+t.span)*a.cellWidth));
+  const top=Math.min(...a.positions.map(t=>p.y+t.row*ch)),bottom=Math.max(...a.positions.map(t=>p.y+(t.row+t.span)*ch));
+  assert.ok(Math.abs(left-(w-right))<=1.01);assert.ok(Math.abs(top-(h-bottom))<=1.01);
+ }
+});

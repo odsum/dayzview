@@ -39,10 +39,10 @@
         users.clear();
         ctx.activity.clear();
         ctx.emit('reset');
+        (m.userlist || []).forEach(addUser);
         addUser(m.self);
         ctx.selfHandle = m.self?.handle != null ? String(m.self.handle) : null;
-        ctx.selfRole = roleOfUser(m.self);
-        (m.userlist || []).forEach(addUser);
+        ctx.selfRole = roleOfUser(users.get(ctx.selfHandle));
         users.forEach((_, h) => ctx.statsOf(h, true));
         ctx.roomTopic = typeof m.room?.topic === 'string' ? m.room.topic : '';
         const roomNameColor = typeof m.room?.namebackgroundcolor === 'string' ? m.room.namebackgroundcolor.trim() : '';
@@ -59,7 +59,7 @@
           const elapsed=Number.isFinite(started)?Math.max(0,(Date.now()-started)/1000):0;
           ctx.emit('youtube', { ...playing, type:'play', time:(Number(playing.time)||0)+elapsed, initial:true });
         }
-        const queue = m.room?.playlist || playing?.playlist || m.playlist;
+        const queue = [m.room?.playlist,playing?.playlist,m.playlist,playing?.tracks,m.room?.youtube?.tracks,m.tracks].find(Array.isArray);
         if (Array.isArray(queue)) ctx.emit('youtube', { type: 'playlist', tracks: queue });
         break;
       }
@@ -88,12 +88,16 @@
         if (m.handle != null) {
           const handle = String(m.handle);
           const name = ctx.nameOf(handle);
+          const former = users.get(handle);
           const existed = users.delete(handle);
           ctx.activity.delete(handle);
           ctx.pm?.peerQuit(handle);
-          if (existed) ctx.emit('room', 'quit', name, handle);
+          if (existed) ctx.emit('room', 'quit', name, handle, former);
         }
         break;
+      case 'kick': case 'kicked': case 'ban': case 'banned': case 'closed':
+        ctx.emit('moderation', m);
+        return;
       case 'msg': case 'sysmsg':
         ctx.emit('chat', m);
         return;
@@ -248,18 +252,22 @@
         if(ws===ctx.roomSocket&&ctx.selfHandle!=null)ctx.pm?.receive(m);
         return;
       }
+      // Ignore YouTube traffic from unrelated sockets once the room is known.
+      if (m.stumble === 'youtube' && ctx.roomSocket && ws !== ctx.roomSocket) return;
       // In the supplied room.js, a playlist response does nothing except
       // Modal.Create(7, tracks). DAYZVIEW renders those tracks itself. Prevent
       // that *one* native handler from opening a search modal in custom view.
-      // Never consume playback, notifications, or playlist replies in native view.
-      if(ws===ctx.roomSocket && ctx.youtube && !ctx.nativeView &&
+      // Native-view requests pass normally; an outstanding custom request
+      // can still complete while a different native dialog is being shown.
+      if(ws===ctx.roomSocket && ctx.youtube && (!ctx.nativeView || ctx.isCustomYoutubeRequest?.(ws)) &&
         m.stumble==='youtube' && m.type==='playlist') e.stopImmediatePropagation?.();
       SUI.frames.push(m);
       if (SUI.frames.length > 300) SUI.frames.shift();
       ctx.listeners.forEach((fn) => { try { fn(m); } catch {} });
+      if(ws===ctx.roomSocket&&['quit','unsubscribe','producers','publish','subscribe','join','joined'].includes(m.stumble))ctx.emit('broadcast',m);
       applyFrame(m);
       if(m.stumble==='joined')ctx.emit('connection');
-    });
+    }, { capture:true }); // also precede a previously registered native onmessage
     ws.addEventListener('close', () => { if(ctx.destroyed)return; if (ctx.socket === ws) ctx.socket = null; if(ctx.roomSocket===ws){ctx.roomSocket=null;ctx.emit('connection');} });
   }
 
@@ -272,8 +280,18 @@
   });
 
   // The native app exposes its active socket after onopen.
-  if([0,1].includes(window.wss?.readyState))ctx.roomSocket=window.wss;
+  if(!ctx.roomSocket&&[0,1].includes(window.wss?.readyState))ctx.roomSocket=window.wss;
   observeSocket(ctx.roomSocket);
+  ctx.listen?.(window,'dzv-room-session',()=>{
+    const live=window.DZVRoomSession?.snapshot?.();
+    if(!live||live.socket===ctx.roomSocket)return;
+    ctx.roomSocket=live.socket;observeSocket(live.socket);
+    users.clear();ctx.activity.clear();ctx.emit('reset');
+    for(const [,user] of live.users)addUser(user);
+    ctx.selfHandle=live.selfHandle;ctx.selfRole=roleOfUser(users.get(ctx.selfHandle));
+    users.forEach((_,h)=>ctx.statsOf(h,true));
+    ctx.usersVersion++;ctx.emit('roster');ctx.emit('connection');
+  });
 
   ctx.onCleanup(() => {
     clearTimeout(rosterSyncTimer);

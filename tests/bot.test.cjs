@@ -128,6 +128,7 @@ test('bot recovers a confirmed custom-view socket even without native globals',a
     WebSocket:WS,DZVBotPolicy:P,__SUI_CTX:{roomSocket:socket,selfHandle:'1',users:new Map([['1',{handle:1,username:'host'}],['2',{handle:2,username:'alice'}]])},
     addEventListener(k,f){if(k==='message')listener=f;},removeEventListener(){},
     postMessage(d){
+      if(d.dayzview==='bot-settings-request')listener({source:window,origin:'https://stumblechat.com',data:{dayzview:'bot-settings',value:{prefix:'$',hostMode:true,acceptCommands:true}}});
       if(d.dayzview==='req'){requests.push(d);listener({source:window,origin:'https://stumblechat.com',data:{dayzview:'res',id:d.id,res:{cursor:1}}});}
     }
   };

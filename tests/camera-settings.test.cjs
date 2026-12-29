@@ -35,7 +35,7 @@ test('camera info switch is wired in sidebar and CSS only hides labels and speak
  assert.match(sidebar,/settingsRow\.append\(background,notificationSetting,cameraInfoSetting\)/);
  assert.match(sidebar,/cameraInfoButton\.onclick=\(\)=>ctx\.applyCameraInfo\?\.\(ctx\.cameraInfo===false\)/);
  assert.match(theme,/data-camera-info=false\] \.cam :is\(\.cam-level,\.cam-bottom-controls\)\{display:none!important\}/);
- assert.doesNotMatch(theme,/data-camera-info=false[^{}]*\.cam-tools/);
+ assert.doesNotMatch(theme,/data-camera-info=false[^{}]*\.cam-tools[^{}]*\{[^{}]*(?:display:none|visibility:hidden)/);
 });
 
 test('Pinch & Squeeze is off by default, persists and schedules a layout only when toggled',()=>{

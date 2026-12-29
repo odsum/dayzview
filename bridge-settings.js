@@ -8,7 +8,7 @@
     if(current!==revision)return;
     const prefix=typeof v.prefix==='string'&&/^[!?$#%~^.:;@+_-]{1,3}$/.test(v.prefix)?v.prefix:'?';
     window.postMessage({dayzview:'bot-settings',value:{
-      prefix,playerMode:v.enabled!==false&&v.botEnabled!==true&&v.customUI===false,hostMode:v.enabled!==false&&v.botEnabled===true,acceptCommands:v.botAcceptCommands!==false,announce:v.botAnnounce!==false,
+      prefix,playerAllowed:v.enabled!==false&&v.botEnabled!==true,playerMode:v.enabled!==false&&v.botEnabled!==true&&v.customUI===false,hostMode:v.enabled!==false&&v.botEnabled===true,acceptCommands:v.botAcceptCommands!==false,announce:v.botAnnounce!==false,
       publicNews:v.botPublicNews!==false,privateReplies:v.botPrivateReplies!==false,ignoreNicks:Array.isArray(v.botIgnoreNicks)?v.botIgnoreNicks.slice(0,100):typeof v.botIgnoreNicks==='string'?v.botIgnoreNicks.split(/[,\n]/).slice(0,100):[],
     }},location.origin);
   }

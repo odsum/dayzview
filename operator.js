@@ -45,7 +45,7 @@
     list('npc-list',data.npcs||[],p=>{
       const row=el('div',null,'list-row'),line=el('div',null,'rowline');
       line.append(el('b',p.name),el('span',p.status||'Unknown','pill'));
-      row.append(line,el('small',[p.role||'NPC',p.level?'Lv '+p.level:'',p.district,p.crew,p.goal].filter(Boolean).join(' · ')));return row;
+      row.append(line,el('small',[p.role||'NPC',p.level?'Lv '+p.level:'',p.district,p.crew,p.goal,p.activity,p.properties? p.properties+' properties':null,p.equipped?p.equipped+' equipped':null].filter(Boolean).join(' · ')));return row;
     },'No NPCs to show.');
     list('news-list',data.publicNews||[],e=>{
       const row=el('div',null,'list-row');row.append(el('p',window.DZVCommandText.display(e.text,prefix),'news-text'),el('small',tm(e.at)));return row;

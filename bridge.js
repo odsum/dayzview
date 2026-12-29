@@ -17,7 +17,7 @@
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== 'local') return;
     prefix(c.prefix?.newValue);
-    if (c.botKey || c.serverUrl) window.postMessage({dayzview:'bot-reconnect'},location.origin);
+    if (c.botKey || c.serverUrl || c.botRoom || c.botEnabled) window.postMessage({dayzview:'bot-reconnect'},location.origin);
   });
   // Only the extension's own static art root is shared, never player credentials.
   const artBase = () => window.postMessage({ dayzview: 'art-base', base: chrome.runtime.getURL('assets/') }, location.origin);

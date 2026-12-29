@@ -44,9 +44,15 @@ function card({ gem, level = 1, art, title, note, fallback = 'bag', actions = []
 }
 const local = (title, cards) => cards.length ? section(title,...cards) : [el('h2','',title), text('Nothing listed for this district.')];
 const peopleHere = () => present??[];
+let roomAvatars = {};
 function playerAvatar(n){
+  const username=String(n.username??'').toLowerCase();
+  const current=Object.hasOwn(roomAvatars,username)?roomAvatars[username]:null;
+  // The room roster decides whether an avatar actually exists; use a known
+  // room URL instead of guessing a profile from the player's game nickname.
+  if(current?.avatar===false||current?.avatar===0||current?.avatar==='0')return icon('user');
   if(!n.username||!(/^[a-z0-9_.-]{2,32}$/i.test(n.username)))return icon('user');
-  const fallback=icon('user'),img=el('img','game-art player-avatar');img.alt=n.name;img.loading='lazy';img.referrerPolicy='no-referrer';img.src='https://stumblechat.com/profile/'+encodeURIComponent(n.username.toLowerCase())+'/cached/small_avatar.webp';img.onerror=()=>img.replaceWith(fallback);return img;
+  const fallback=icon('user'),img=el('img','game-art player-avatar');img.alt=n.name;img.loading='lazy';img.referrerPolicy='no-referrer';img.src=typeof current?.avatar==='string'&&current.avatar.startsWith('https://')?current.avatar:'https://stumblechat.com/profile/'+encodeURIComponent(n.username.toLowerCase())+'/cached/small_avatar.webp';img.onerror=()=>img.replaceWith(fallback);return img;
 }
 const whereAreYou = () => [el('h2','','Find your district'),text('Your location updates once the game server confirms it.'),row(act('Look around','look'),act('Map','map'))];
 const businessCard = b => card({ art:A.ref('business',b.key),title:b.name,note:districtName(b.district),fallback:'city',actions:b.key==='street-market'?[jump('Browse','Market'),act('Travel','go downtown')]:b.key==='gilded'||b.key==='pawn'?[jump('Shop','Market'),act('Raid business','heist business '+b.key)]:b.key==='bank'?[act('Plan bank job','heist plan')]:[act('Raid business','heist business '+b.key)] });
@@ -218,7 +224,7 @@ function peoplePanel(){
   const entries=people.map(n=>{
     const name=!n.npc&&n.username?'@'+n.username:n.name.replaceAll('"',''),status=n.npc?(n.relationship??'neutral'):'player';
     const buttons=n.npc?[act('Talk','talk '+name)]:[];
-    if(playerSummary?.availability?.officer)buttons.push(act('Search','search '+name),act('Arrest','arrest '+name));else buttons.push(act('Fight','fight '+name),act('Mug','mug '+name),...(!n.npc?[act('Raid home','heist house '+name)]:[]));
+    if(playerSummary?.availability?.officer)buttons.push(act('Search','search '+name),act('Arrest','arrest '+name));else buttons.push(act('Fight','fight '+name),act('Mug','mug '+name),...(!n.npc||n.hasHome?[act('Raid home','heist house '+name)]:[]));
     const art=n.npc?(A.ref('npc',n.artKey)??A.find('npc',n.name)):null;
     const entry=el('article','person-row'+(n.role==='kingpin'?' kingpin':''),el('div','person-avatar',n.npc?image(art,icon('user')):playerAvatar(n)),el('div','person-info',el('b','',n.name),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null),row(...buttons));
     return entry;
@@ -395,7 +401,7 @@ async function refresh(){
     const next=enabled && serverUrl && roomMatch && stored?.room===decodeURIComponent(roomMatch[1]).toLowerCase() && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
     const k=next?`${t}:${next.username}:${next.room}:${next.enteredAt??''}`:'';
     tabId=t;seat=next;
-    if(k!==seatKey){seatKey=k;commandDirectory=[];travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
+    if(k!==seatKey){roomAvatars={};seatKey=k;commandDirectory=[];travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
     $('status').textContent=!enabled?'DAYZVIEW is off.':seat?'@'+seat.username+' · connected':'Connect a server and open a StumbleChat room.';
     renderPlayerSummary();lock();
     if(!seat)return;
@@ -428,6 +434,9 @@ async function refresh(){
       const mine=(Array.isArray(res?.players)?res.players:[]).find(p=>p.username===seat.username);
       if(mine?.district?.slug&&mine.district.name)setDistrict(mine.district);
       if(stats?.profile){
+        const avatarsChanged=JSON.stringify(roomAvatars)!==JSON.stringify(stats.roomAvatars??{});
+        roomAvatars=stats.roomAvatars??{};
+        if(avatarsChanged&&activeTab==='You')show(activeTab);
         const marketChanged=JSON.stringify(stats.market)!==JSON.stringify(playerSummary?.market)||JSON.stringify(stats.availability?.inventory)!==JSON.stringify(playerSummary?.availability?.inventory);
         const estateChanged=JSON.stringify(stats.estate)!==JSON.stringify(playerSummary?.estate)||JSON.stringify(stats.home)!==JSON.stringify(playerSummary?.home);
         playerSummary=stats;
@@ -439,7 +448,7 @@ async function refresh(){
         }
         if(!stats.stale&&stats.availability?.district===district&&Array.isArray(stats.people)){
           const next=stats.people.filter(p=>typeof p.name==='string');
-          if(JSON.stringify(next)!==JSON.stringify(present)){present=next;if(activeTab==='People')show(activeTab);}
+          if(avatarsChanged||JSON.stringify(next)!==JSON.stringify(present)){present=next;if(activeTab==='People')show(activeTab);}
         }
       }
       else if(stats?.off)playerSummary=null;

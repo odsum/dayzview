@@ -41,7 +41,7 @@ test('actual service worker registers scoped bot scripts, restores full/lite mod
   vm.runInContext(fs.readFileSync(require.resolve('../background.js'),'utf8'),context);
   const sync=()=>new Promise(resolve=>message({op:'sync-mode'},{id:'extension'},resolve));
   assert.equal((await sync()).ok,true);
-  assert.deepEqual([...registered.map(s=>s.id)].sort(),['dayzview-bridge','dayzview-page']);
+  assert.deepEqual([...registered.map(s=>s.id)].sort(),['dayzview-bridge','dayzview-page','dayzview-room-session']);
   cfg.botEnabled=true;assert.equal((await sync()).ok,true);
   const bot=registered.find(s=>s.id==='dayzview-bot'),normal=registered.find(s=>s.id==='dayzview-page');
   assert.ok(bot);assert.deepEqual(Array.from(normal.excludeMatches),Array.from(bot.matches));

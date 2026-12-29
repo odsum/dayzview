@@ -3,12 +3,13 @@ const P=require('../command-prefix.js'), chat=fs.readFileSync(require.resolve('.
 function fixture(){
  class Node{
   constructor(tag,cls='',text=''){this.tag=tag;this.className=cls;this.own=text;this.children=[];this.dataset={};this.style={};this.parent=null;this.scrollTop=0;}
+  set textContent(value){this.own=String(value);this.children=[];}
   get textContent(){return this.own+this.children.map(n=>n.textContent).join('');}
   get isConnected(){return this.tag==='log'||!!this.parent?.isConnected;}
   get childElementCount(){return this.children.length;}
   get lastElementChild(){return this.children.at(-1);}
   get classList(){return {add:k=>{this.className+=' '+k;},remove:k=>{this.className=this.className.split(' ').filter(v=>v!==k).join(' ');},contains:k=>this.className.split(' ').includes(k)};}
-  append(...nodes){for(const n of nodes){n.remove();n.parent=this;this.children.push(n);}}
+  append(...nodes){for(let n of nodes){if(typeof n==='string')n=new Node('text','',n);n.remove();n.parent=this;this.children.push(n);}}
   prepend(n){n.remove();n.parent=this;this.children.unshift(n);}
   remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;}}
   replaceChildren(...nodes){for(const n of this.children)n.parent=null;this.children=[];this.append(...nodes);}
@@ -21,7 +22,7 @@ function fixture(){
  const ctx={users,el:(...a)=>new Node(...a),node:(tag,cls,id,user)=>{let n=new Node(tag,cls);n.dataset.id=id;if(user)n.dataset.user=user;return n;},native:{member:h=>users.get(h),color:()=>null},icon:k=>new Node('icon',k),
  ui:{log},F:()=>({gamePrefix:'$'}),youtube:{current:{queueid:'1',title:'Playing track',requester:'alice'},queue:[{queueid:'2',title:'Queued track',requester:'alice'}]},subscribe:(k,f)=>events.set(k,f),onCleanup(){},nameOf:h=>users.get(String(h))?.nick,statsOf:()=>({msgs:0})};
  vm.runInNewContext(chat,{window:{__SUI_CTX:ctx,DZVCommandText:P},location:{origin:'https://stumblechat.com'},Date:Clock,URL});
- return {ctx,log,users,advance:ms=>time+=ms,system:text=>events.get('chat')({stumble:'sysmsg',text}),frame:m=>events.get('youtube')({stumble:'youtube',...m}),message:text=>events.get('chat')({stumble:'msg',handle:'11',text})};
+ return {ctx,log,users,moderate:m=>events.get('moderation')(m),quit:h=>{const u=users.get(h);users.delete(h);events.get('room')('quit',u.nick,h,u);},advance:ms=>time+=ms,system:text=>events.get('chat')({stumble:'sysmsg',text}),frame:m=>events.get('youtube')({stumble:'youtube',...m}),message:text=>events.get('chat')({stumble:'msg',handle:'11',text})};
 }
 test('server add notice shows roster avatar and track; matching structured echo updates rather than duplicates',()=>{
  const h=fixture();
@@ -117,4 +118,21 @@ test('late-mounted native modal observer dismisses only custom YouTube search wi
  visible=false;sync();title='Media settings';visible=true;sync();assert.deepEqual(modes,[true]);
  title='YouTube Search';sync();assert.equal(closed,2,'deliberate native view is preserved');
  visible=false;sync();assert.deepEqual(modes,[true,false]);
+});
+test('moderation notice resolves moderator and recently departed victim avatars and never attributes ordinary chat',()=>{
+ const h=fixture();h.quit('22');
+ h.system('Boss Bob (bob:22) has been banned by DJ Alice (alice:11).');
+ const card=h.log.children[0];assert.equal(card.dataset.type,'banned');
+ assert.match(card.textContent,/Boss Bob was banned.*By DJ Alice/);
+ const imgs=card.querySelectorAll('img');assert.equal(imgs.length,2);
+ assert.match(imgs[0].src,/\/alice\//);assert.match(imgs[1].src,/\/bob\//);
+ h.moderate({stumble:'ban',actorHandle:'11',targetHandle:'22'});assert.equal(h.log.children.filter(n=>n.dataset.type==='banned').length,1);
+ h.message('Boss Bob was kicked by DJ Alice.');assert.equal(h.log.children[0].className,'msg');
+});
+test('kick and ban without an identified actor never guess from the target',()=>{
+ const h=fixture();h.moderate({stumble:'kick',handle:'22'});
+ assert.match(h.log.children[0].textContent,/Boss Bob was kicked.*Moderator not identified/);
+ h.system('DJ Alice kicked Boss Bob from the room.');
+ assert.match(h.log.children[0].textContent,/Boss Bob was kicked.*By DJ Alice/);
+ assert.equal(h.log.children.length,1);
 });

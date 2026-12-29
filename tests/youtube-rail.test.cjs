@@ -110,7 +110,7 @@ test('collapsed Settings shares the existing news and camera HUD state and flyou
  assert.match(main,/railSlot.append\(sidebar.flyouts\)/);
 });
 
-test('room join, initial playback, normal playback, opening/closing sidebar, add/remove and native return never request playlist',()=>{
+test('room join, collapsed playback, fleeting hover, add/remove and native return never request playlist',()=>{
  const h=setup();
  h.ctx.emit('reset');
  h.frame('play',{id:'ABCDEFGHIJK',queueid:1,title:'Initial',initial:true});
@@ -136,4 +136,96 @@ test('room join, initial playback, normal playback, opening/closing sidebar, add
  assert.equal(h.ctx.requestYoutubePlaylist(),true,'manual refresh can be retried after timeout');
  h.ctx.nativeView=true;
  assert.equal(h.ctx.requestYoutubePlaylist(),false);
+});
+
+test('settled sidebar expansion loads once, combines queue changes, and never retries on timeout',()=>{
+ const h=setup(),count=()=>h.sent.filter(m=>m.type==='playlist').length;
+ h.ctx.emit('reset');h.frame('play',{id:'ABCDEFGHIJK',queueid:1,title:'Playing',initial:true});h.ctx.emit('connection');
+ h.advance(1000);assert.equal(count(),0);
+ h.ui.setExpanded(true);h.advance(249);assert.equal(count(),0);h.advance(1);assert.equal(count(),1);
+ h.advance(100);h.frame('playlist',{tracks:[track(1,'Playing','alice','ABCDEFGHIJK'),track(2,'Next','bob')]});
+ assert.equal(h.ctx.youtube.loaded,true);assert.equal(h.ctx.youtube.queue.length,1);
+ h.advance(10000);assert.equal(count(),1,'no periodic polling');
+ h.frame('add',{queueid:3,title:'Third',username:'dj'});
+ h.ctx.youtubeSystemAction=()=>({type:'add'});h.ctx.emit('chat',{stumble:'sysmsg',text:'server add notice'});
+ h.advance(550);assert.equal(count(),2);
+ h.frame('playlist',{tracks:[track(1,'Playing','alice','ABCDEFGHIJK'),track(2,'Next','bob'),track(3,'Third','dj')]});
+ h.advance(5000);assert.equal(count(),2);
+ h.frame('remove',{id:3});h.ui.setExpanded(false);h.advance(1000);assert.equal(count(),2,'collapse cancels scheduled sync');
+ h.ui.setExpanded(true);h.advance(250);assert.equal(count(),3);
+ h.advance(20000);assert.equal(count(),3,'timeout never reopens native search or retries');
+ h.ui.section.querySelector('.yt-queue-head').children.at(-1).click();assert.equal(count(),4,'manual refresh remains available');
+});
+test('current close sends native queue ID, only for operators, waits for server play or stop',()=>{
+ const h=setup(),close=h.ui.section.querySelector('.yt-now-close'),now=h.ui.section.querySelector('.yt-now');
+ assert.equal(close.hidden,true);assert.notEqual(close.parentElement,now,'button must not be nested in a watch link');
+ h.frame('play',{id:'ABCDEFGHIJK',queueid:1,title:'Playing',initial:true});
+ h.frame('playlist',{tracks:[track(1,'Playing','alice','ABCDEFGHIJK'),track(2,'Next','bob','ZYXWVUTSRQP')]});
+ assert.equal(close.hidden,false);assert.equal(close.disabled,false);
+ h.ui.setAccess(false);assert.equal(close.hidden,true);close.click();assert.equal(h.sent.length,0);
+ h.ui.setAccess(true);h.ctx.tickYoutube();close.click();close.click();
+ assert.deepEqual(h.sent,[{stumble:'youtube',type:'remove',id:1}]);assert.equal(close.disabled,true);
+ assert.equal(h.ctx.youtube.current.queueid,'1','do not stop local player before server acknowledgment');
+ h.frame('remove',{id:1});assert.equal(close.disabled,true);
+ h.frame('play',{queueid:2,id:'ZYXWVUTSRQP',title:'Next'});assert.equal(h.ctx.youtube.current.queueid,'2');assert.equal(close.disabled,false);
+ close.click();assert.deepEqual(h.sent.at(-1),{stumble:'youtube',type:'remove',id:2});
+ h.frame('stop');assert.equal(close.hidden,true);
+});
+test('playlist hydrates missing current queue ID and excludes stale rows before a known current',()=>{
+ const h=setup(),close=h.ui.section.querySelector('.yt-now-close');
+ h.frame('play',{id:'ABCDEFGHIJK',title:'Current',initial:true});assert.equal(close.disabled,true);
+ h.frame('playlist',{tracks:[track(11,'Current','alice'),track(12,'Next','bob')]});
+ assert.equal(h.ctx.youtube.current.queueid,'11');assert.equal(h.ctx.youtube.current.id,'ABCDEFGHIJK');
+ assert.deepEqual(plain(h.ctx.youtube.queue.map(t=>t.queueid)),['12']);assert.equal(close.disabled,false);
+ h.frame('play',{id:'ZYXWVUTSRQP',queueid:12,title:'Next'});
+ h.frame('playlist',{tracks:[track(11,'Current','alice'),track(12,'Next','bob'),track(13,'Third','dj')]});
+ assert.deepEqual(plain(h.ctx.youtube.queue.map(t=>t.queueid)),['13']);
+});
+test('opening before join, native-mode return, and hidden-page changes never trigger unsolicited playlist refresh',()=>{
+ const h=setup();
+ h.ctx.selfHandle=null;h.ui.setExpanded(true);h.advance(1000);assert.equal(h.sent.length,0);
+ h.ctx.selfHandle='1';h.ctx.emit('connection');h.frame('play',{id:'ABCDEFGHIJK',title:'Initial',initial:true});
+ h.advance(1000);assert.equal(h.sent.length,0);
+ h.ui.setExpanded(false);h.ui.setExpanded(true);h.advance(250);assert.equal(h.sent.length,1);
+ assert.equal(h.ctx.isCustomYoutubeRequest(h.ctx.roomSocket),true);
+ h.ctx.nativeView=true;h.ctx.emit('nativeView',true);
+ h.frame('playlist',{tracks:[]});assert.equal(h.ctx.isCustomYoutubeRequest(h.ctx.roomSocket),false);
+ h.ctx.nativeView=false;h.ctx.emit('nativeView',false);h.advance(10000);assert.equal(h.sent.length,1);
+ h.ui.setExpanded(false);h.ui.setExpanded(true);h.document.hidden=true;h.document.events.visibilitychange();
+ h.advance(1000);assert.equal(h.sent.length,1);
+});
+test('a change during an in-flight snapshot schedules at most one follow-up while panel stays open',()=>{
+ const h=setup();h.ui.setExpanded(true);h.advance(250);assert.equal(h.sent.length,1);
+ h.frame('add',{queueid:2,title:'Second'});
+ h.frame('playlist',{tracks:[track(1,'Current','alice')]});h.advance(550);assert.equal(h.sent.length,2);
+ h.frame('playlist',{tracks:[track(1,'Current','alice'),track(2,'Second','dj')]});
+ h.advance(15000);assert.equal(h.sent.length,2);assert.equal(h.ctx.youtube.loaded,true);
+ assert.equal(h.ctx.youtube.queue[0].title,'Second');
+});
+
+test('late-mounted custom client can load native playlist without a captured self handle',()=>{
+ const h=setup();h.ctx.selfHandle=null;h.window.wss=h.ctx.roomSocket;
+ const get=h.document.getElementById;const textarea={disabled:true};
+ h.document.getElementById=id=>id==='textarea'?textarea:get(id);
+ h.ui.setExpanded(true);h.advance(2000);assert.equal(h.sent.length,0,'open before native joined does not fetch');
+ textarea.disabled=false;
+ h.ui.setExpanded(false);h.ui.setExpanded(true);h.advance(250);assert.equal(h.sent.length,1);
+ h.frame('playlist',{tracks:[track(1,'Current','alice'),track(2,'Next','bob')]});
+ assert.equal(h.ctx.youtube.queue.length,1);
+ h.ui.section.querySelector('.yt-queue-head').children.at(-1).click();assert.equal(h.sent.length,2,'manual refresh still works without captured self handle');
+});
+test('regular viewers can load the server queue read-only; an absent response does not reopen or repeatedly request it',()=>{
+ const h=setup();h.ui.setAccess(false);
+ h.ui.setExpanded(true);h.ctx.requestYoutubePlaylist();
+ assert.equal(h.sent.filter(m=>m.type==='playlist').length,1);
+ h.frame('playlist',{tracks:[track(1,'Current','alice'),track(2,'Next','bob')]});
+ assert.equal(h.ctx.youtube.queue.length,1);
+ assert.ok(h.ui.section.querySelectorAll('.yt-remove').every(n=>n.hidden));
+ assert.equal(h.ctx.youtubeAdd('blocked'),false);
+ h.ctx.requestYoutubePlaylist();h.advance(5100);h.ctx.tickYoutube();
+ assert.match(h.ui.section.querySelector('.yt-empty').textContent,/known tracks/);
+ const requests=h.sent.length;
+ assert.equal(h.ctx.requestYoutubePlaylist(),false);
+ h.ui.setExpanded(false);h.ui.setExpanded(true);h.advance(10000);assert.equal(h.sent.length,requests);
+ h.ui.setAccess(true);assert.equal(h.ctx.requestYoutubePlaylist(),true);
 });

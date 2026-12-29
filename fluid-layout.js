@@ -36,7 +36,7 @@
     const maxW=clamp(Math.floor((profile.largest/(full?1:dpr)+GAP)/Math.max(cw,.001)),1,COLS);
     // Compact viewports use a smaller readability floor, not illegibly tiny video.
     const minWidth=w<500?88:118,minHeight=w<500?60:76;
-    return {x:bounds.x+Math.floor((w-width)/2),y:bounds.y+h-height,w:width,h:height,cw,ch,maxW,
+    return {x:bounds.x+Math.floor((w-width)/2),y:bounds.y+Math.floor((h-height)/2),w:width,h:height,cw,ch,maxW,
       minW:Math.ceil((minWidth+GAP)/Math.max(cw,.001)),minH:Math.ceil((minHeight+GAP)/Math.max(ch,.001)),rail};
   }
   function pixels(r,s){
