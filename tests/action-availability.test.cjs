@@ -69,3 +69,17 @@ test('street market checks inventory quantity, reservation, funds and location w
   assert.equal(reason('sell #12 420.22',s),'Already on sale');
   s.district='market';assert.equal(reason('market buy 1',s),'Visit Street Market');
 });
+test('luxury vault and pawn buttons check ownership, location, equipment and reservations',()=>{
+  const s=state({inventory:[{key:'gold-watch',name:'Gold Watch',code:31,quantity:1,valuable:true,equipped:true}]});
+  s.items=[...items,{key:'gold-watch',name:'Gold Watch',shortcut:31,meta:{slot:'accessory',valuable:true}}];
+  s.summary.home={home:{here:true,valuables:[]},gear:{items:[{key:'gold-watch',name:'Gold Watch',slot:'accessory',code:31,equipped:true}]}};
+  assert.equal(reason('vault store 31',s),'Unequip first');
+  s.summary.availability.inventory[0].equipped=false;
+  assert.equal(reason('vault store 31',s),'');
+  s.summary.home.home.here=false;assert.equal(reason('vault store 31',s),'Travel home');
+  s.summary.home.home.here=true;s.summary.home.home.valuables=[{key:'gold-watch',name:'Gold Watch',code:31}];
+  assert.equal(reason('vault take 31',s),'Already carrying this item');
+  s.summary.availability.inventory=[];assert.equal(reason('vault take 31',s),'');
+  s.summary.availability.inventory=[{key:'gold-watch',name:'Gold Watch',quantity:1,equipped:false}];
+  s.district='market';s.summary.availability.district='market';assert.equal(reason('pawn 31',s),'Visit Diamond Pawn or Street Market');
+});

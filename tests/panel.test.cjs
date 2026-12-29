@@ -76,8 +76,10 @@ test('side panel reads server district, renders live market art and preserves di
   assert.match(main.text,/Street Market/);assert.match(main.text,/2 sellers/);assert.match(main.text,/70% condition · lining/);
   assert.ok(button('market take coffee 20'));assert.ok(button('market buy 21'));assert.ok(button('market cancel 23'));
   assert.ok(descendants(main).some(n=>n.src?.endsWith('businesses/street-market.webp')));
-  const price=descendants(main).find(n=>n.attrs['aria-label']==='Price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
-  price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell coffee 420 2'));
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
+  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  const price=descendants(main).find(n=>n.attrs['aria-label']==='Asking price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
+  price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell 1 420 2'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='People')});
   assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});

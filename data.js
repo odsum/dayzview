@@ -372,6 +372,121 @@ window.DZV = {
         "firearm": true,
         "illegal": true
       }
+    },
+    {
+      "shortcut": 30,
+      "key": "steel-watch",
+      "name": "Steel Watch",
+      "emoji": "⌚",
+      "price": 65,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "common"
+      }
+    },
+    {
+      "shortcut": 31,
+      "key": "gold-watch",
+      "name": "Gold Watch",
+      "emoji": "⌚",
+      "price": 380,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 32,
+      "key": "gold-chain",
+      "name": "Gold Chain",
+      "emoji": "📿",
+      "price": 240,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 33,
+      "key": "signet-ring",
+      "name": "Signet Ring",
+      "emoji": "💍",
+      "price": 125,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "common"
+      }
+    },
+    {
+      "shortcut": 34,
+      "key": "leather-purse",
+      "name": "Leather Purse",
+      "emoji": "👛",
+      "price": 90,
+      "meta": {
+        "slot": "utility",
+        "valuable": true,
+        "rarity": "common"
+      }
+    },
+    {
+      "shortcut": 35,
+      "key": "designer-handbag",
+      "name": "Designer Handbag",
+      "emoji": "👜",
+      "price": 520,
+      "meta": {
+        "slot": "utility",
+        "valuable": true,
+        "rarity": "epic"
+      }
+    },
+    {
+      "shortcut": 36,
+      "key": "rush-energy",
+      "name": "Rush Energy",
+      "emoji": "⚡",
+      "price": 12,
+      "meta": {
+        "energyDrink": true,
+        "heal": 12,
+        "crash": 5,
+        "boostSeconds": 90
+      }
+    },
+    {
+      "shortcut": 37,
+      "key": "street-burger",
+      "name": "Street Burger",
+      "emoji": "🍔",
+      "price": 22,
+      "meta": {
+        "heal": 20
+      }
+    },
+    {
+      "shortcut": 38,
+      "key": "orchard-apples",
+      "name": "Orchard Apples",
+      "emoji": "🍎",
+      "price": 8,
+      "meta": {
+        "heal": 7
+      }
+    },
+    {
+      "shortcut": 39,
+      "key": "chicken-sandwich",
+      "name": "Chicken Sandwich",
+      "emoji": "🥪",
+      "price": 15,
+      "meta": {
+        "heal": 14
+      }
     }
   ],
   "BUSINESSES": [
@@ -394,7 +509,11 @@ window.DZV = {
       "name": "Satriale's Diner",
       "emoji": "🍝",
       "district": "downtown",
-      "sells": []
+      "sells": [
+        "rush-energy",
+        "street-burger",
+        "chicken-sandwich"
+      ]
     },
     {
       "key": "grocery",
@@ -406,7 +525,10 @@ window.DZV = {
         "medkit",
         "bluecaps",
         "deli-wrap",
-        "clinic-wrap"
+        "clinic-wrap",
+        "rush-energy",
+        "orchard-apples",
+        "chicken-sandwich"
       ]
     },
     {
@@ -469,6 +591,20 @@ window.DZV = {
         "midnight-compact",
         "iron-sentinel",
         "nightwatch-carbine"
+      ]
+    },
+    {
+      "key": "gilded",
+      "name": "Gilded Luxury",
+      "emoji": "💎",
+      "district": "downtown",
+      "sells": [
+        "steel-watch",
+        "gold-watch",
+        "gold-chain",
+        "signet-ring",
+        "leather-purse",
+        "designer-handbag"
       ]
     }
   ],

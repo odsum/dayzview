@@ -71,3 +71,13 @@ items are mapped by engine item key, not by user-supplied external URLs.
 ## 0.17.26 expansion
 
 Original generated portraits matched to the existing amber/teal cinematic game art: Celeste, Elias, Captain Vega, Rico, Dante and Rafael. Rafael is the featured kingpin; Dante is his rival. Four new original weapon item tiles use metallic warm highlights, teal rims and dark backgrounds consistent with the existing inventory. All portraits 320×320 and weapon tiles 240×240 WebP. No external art URLs required.
+
+
+### 0.17.33 — Gilded
+
+Ten original local illustrated item tiles (384×384 WebP): steel and gold
+watches, gold chain, signet ring, leather purse, designer handbag, Rush Energy
+(fictional brand), street burger, orchard apples and chicken sandwich.
+The Gilded Luxury storefront is a 512×512 WebP. The same art keys are used in
+both repositories. No external asset requests and no visual vault puzzle;
+vault cracking is an engine-side randomized gameplay check.

@@ -207,3 +207,28 @@ nav .icon{width:22px;height:22px}
 .person-row.kingpin .person-info b{color:#f1ca81}
 
 .market-price{width:85px;min-width:0;background:#12171b;border:1px solid #5c5140;border-radius:5px;color:inherit;padding:6px}.player-avatar{object-fit:cover;width:100%;height:100%;border-radius:50%}
+
+/* Gilded character loadout: compact, readable at narrow widths, no animated layers. */
+.character-dashboard{padding:10px;background:linear-gradient(140deg,#292218,#10161c 62%);border-radius:8px}
+.character-hero p{margin:1px 0;color:var(--muted)}
+.loadout{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,1.15fr) minmax(0,1fr);gap:5px;align-items:stretch;margin:10px 0}
+.loadout-side{display:grid;gap:5px;grid-template-rows:1fr 1fr}
+.loadout-slot{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px;border:1px dashed #54636d;border-radius:5px;background:#101922;color:#a4adba;text-align:center}
+.loadout-slot.filled{border-style:solid;border-color:#b28d45;background:#272219;color:#f0dfb9}
+.loadout-slot small{font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.loadout-slot b{font-size:10px;overflow-wrap:anywhere;line-height:1.2}
+.loadout-slot .game-art{width:42px;height:42px;object-fit:cover;border-radius:4px}.loadout-slot .icon{width:26px;height:26px}
+.loadout-slot button{font-size:10px;padding:3px 4px;width:100%}
+.character-portrait{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;text-align:center;min-width:0;background:radial-gradient(ellipse,#52412a,#151a20 70%);border:1px solid #756141;border-radius:6px;padding:5px}
+.character-portrait>.game-art,.character-portrait>.icon{width:100%;max-width:94px;aspect-ratio:1;height:auto;object-fit:cover;border:2px solid #c69a50;border-radius:50%;color:#d3ba8d}
+.character-portrait>span{font-size:10px;color:#d9c6a2;overflow-wrap:anywhere}
+.combat-stats{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}.combat-stats b{font-size:10px;padding:3px 5px;background:#0c141b;color:#ead6a5;border-radius:3px}
+.character-meter-wrap{margin:7px 0}.meter-label{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}.character-meter{height:5px;border-radius:3px;background:#302b2d;overflow:hidden}.character-meter span{display:block;height:100%;background:#d7af58}.character-meter.health span{background:linear-gradient(90deg,#60a486,#9ee0ae)}
+.compact-inventory{display:grid;gap:6px}
+.inventory-entry{display:grid;grid-template-columns:48px minmax(0,1fr);gap:9px;align-items:start;background:#131e27;border:1px solid #34434b;padding:7px;border-radius:5px}
+.inventory-entry.equipped{border-color:#a68952}.inventory-entry>.game-art,.inventory-entry>.icon{width:48px;height:48px;object-fit:cover;border-radius:5px}
+.inventory-info{display:flex;min-width:0;flex-direction:column;gap:3px}.inventory-info>b{font-size:12px;color:#f3e6cc;overflow-wrap:anywhere}.inventory-info>small{font-size:10px;color:#aebdc4}
+.inventory-info .acts{margin:3px 0 0;gap:4px;flex-wrap:wrap}.inventory-info button,.sell-disclosure summary{font-size:10px;padding:5px 6px}
+.sell-disclosure{min-width:0;max-width:100%;flex:1 1 72px}.sell-disclosure summary,.player-options summary{cursor:pointer;color:#eac989;border:1px solid #715d3e;background:#201d18;padding:6px;border-radius:4px}
+.sell-disclosure[open]{flex:1 1 100%}.sell-disclosure .market-price{flex:1;min-width:50px;max-width:100%;font-size:12px}.player-options{margin:10px 0}.player-options[open] summary{margin-bottom:6px}
+@media(max-width:290px){.loadout{gap:3px}.loadout-slot{padding:4px}.loadout-slot .game-art{width:34px;height:34px}.character-dashboard{padding:7px}.inventory-entry{grid-template-columns:40px minmax(0,1fr)}.inventory-entry>.game-art{width:40px;height:40px}}

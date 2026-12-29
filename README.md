@@ -1,9 +1,9 @@
 # DAYZVIEW — NSS Game Network
 
 StumbleChat custom room interface and HU$TLE City game client.
-**Current version: 0.17.32 (Street Market).** Use the matching
+**Current version: 0.17.33 (Gilded).** Use the matching
 [city engine](https://github.com/odsum/engine) with migrations through
-`018_short_codes_names_trades_armour.sql`.
+`020_food_and_energy.sql`.
 
 ![HU$TLE City — NSS Presents: Mo’ Money Mo’ Problems](assets/ui/title-screen.png)
 
@@ -646,3 +646,22 @@ private inbox conversations or hide cameras. Native room view is not modified by
 - Type your configured prefix plus `join` or `hustle` to join using the registered account. Bot-only players can receive the welcome and download link by PM. Use `link` to renew a one-time link code for newly bot-created accounts; enter it in the popup's Game server settings. Previously reserved bot accounts may need administrator recovery.
 - The updated engine supports direct gifts and bank transfers, short reusable IDs, equipment condition, and equipped-armour max health. Private game results stay in the player interface; native bot replies follow the public/private policy. Marketplace announcement cards are independent of ambient public city news.
 - Upgrade both repositories together. Reload the extension and room after updating the engine and applying migration 018. The previous YouTube final fixes and existing camera controls are retained. No new browser host permissions are needed.
+
+
+### 0.17.33 — Gilded
+
+![Gilded Luxury](assets/businesses/gilded.webp)
+
+The **You** tab combines a character dashboard, avatar, four equipment slots,
+health/XP, finances and a single actionable carried inventory. Equip, unequip,
+consume, list/sell, pawn, repair and store actions are surfaced where appropriate;
+disabled controls explain requirements. The **Estate** tab separates owned
+home-vault contents from carried valuables and shows the outcome of the server
+vault check in the security log. The **Market** tab combines private listings
+and real used pawn lots, preserving condition and pricing. Gilded Luxury in
+Downtown and the existing grocery/diner now have ten new illustrated goods.
+Rush Energy is a fictional timed health effect. Home and bank details stay in
+the personal game panel, or private bot replies for native players.
+
+Install matching engine migrations 019–020 first, back up your database,
+then reload the extension and room. Popup should show 0.17.33 (Gilded).

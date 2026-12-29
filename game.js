@@ -20,7 +20,7 @@
     gear: 'Gear', street: 'Street', stash: 'Stash', grow:'Grow', skills:'Skills', training:'Skills', estate:'Property', home:'Home', hospital:'Hospital', power:'Power', police: 'Police', job: 'Job', hustle: 'Hustle', crime: 'Crime',
     heist: 'Heist', crew: 'Crew', player: 'Join', organization: 'Crew', character: 'News', engine: 'Server' };
   const EXACT = { 'character.levelled_up': 'Level up', 'police.wanted.changed': 'Alert', 'police.released': 'Alert',
-    'police.court':'Court','court.verdict':'Court','crime.mugged': 'Alert', 'home.raid.alert':'Alert', 'estate.home':'Home','estate.select':'Home','estate.travel':'Home','estate.deposit':'Home','estate.withdraw':'Home', 'npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
+    'police.court':'Court','court.verdict':'Court','energy.crash':'Alert','crime.mugged': 'Alert', 'home.raid.alert':'Alert', 'estate.home':'Home','estate.select':'Home','estate.travel':'Home','estate.deposit':'Home','estate.withdraw':'Home','estate.store':'Home','estate.take':'Home', 'npc.crime':'News', 'city.news':'News', 'character.travelled': 'City' };
   const labelOf = (action) => EXACT[action] ?? AREA[String(action).split('.')[0]] ?? 'News';
 
   // First word of a command -> label, so a card can wait for its answer.
@@ -95,7 +95,7 @@
       let explicit=false;
       const add=(cmd,label=cmd)=>{found.set(cmd,label);explicit=true;};
       for(const m of part.matchAll(/\?(market (?:buy|cancel)|property (?:buy|sell|mortgage)|home|grow (?:start|plant|abandon|harvest)|hustle (?:run|accept|complete)|gig|accept|deliver|patrol|investigate|plant|harvest) (\d+)\b/gi))add(m[1].toLowerCase()+' '+m[2],m[1]==='property buy'?'Buy #'+m[2]:m[1]==='property sell'?'Sell #'+m[2]:m[1]+' '+m[2]);
-      for(const m of part.matchAll(/\?(go|travel|buy|pawn|use|equip|repair|train|apply|treat|deal|stash put|stash take) ([a-z0-9_-]+)(?: (\d+))?\b/gi))add(m[1].toLowerCase()+' '+m[2]+(m[3]?' '+m[3]:''));
+      for(const m of part.matchAll(/\?(go|travel|buy|pawn|use|equip|unequip|vault store|vault take|repair|train|apply|treat|deal|stash put|stash take) ([a-z0-9_-]+)(?: (\d+))?\b/gi))add(m[1].toLowerCase()+' '+m[2]+(m[3]?' '+m[3]:''));
       for(const m of part.matchAll(/\?(heist (?:plan|join|go)|property collect|home (?:go|status|security|alarm|police|patrol)|crew (?:leave|info)|help full)\b/gi))add(m[1].toLowerCase());
       for(const m of part.matchAll(/\?(map|jobs|work|skills|academy|properties|vault|ranks|career|event|challenge|election|campaign|court|hospital|bail|look|news|cases|hustle|grow)(?=$|[,.;]|\s+(?:to|for|or|again|and)\b)/gi))add(m[1].toLowerCase());
       const invitation=part.match(/\?crew join (.+)$/i);
