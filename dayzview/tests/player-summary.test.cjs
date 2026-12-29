@@ -1,0 +1,74 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+const code=fs.readFileSync(require.resolve('../engine.js'),'utf8'),DZVMode=require('../mode.js');
+const base='https://engine.example',url=base+'/v1/rooms/alpha',sender={id:'ext',url:'chrome-extension://ext/sidepanel.html',frameId:0};
+const profile='👤 Alice\n⭐ Level 4 · 360/800 XP · ❤️ 93\n🤝 Rep 12 · 🚨 clean\n💼 Courier · 🏴 no crew\n💵 Wallet 200 · 🏦 Bank 1234';
+function setup({legacy=false}={}){
+  let now=10000,fail=false,gate=null;
+  const local={enabled:true,botEnabled:false,serverUrl:base},session={'tab:7':{room:'alpha',url,username:'alice',token:'private-token',enteredAt:100}};
+  const requests=[],storage=obj=>({get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,obj[k]])),set:async vals=>Object.assign(obj,vals),remove:async key=>delete obj[key]});
+  const chrome={storage:{local:storage(local),session:storage(session)},runtime:{id:'ext',getURL:f=>'chrome-extension://ext/'+f},
+    tabs:{get:async()=>({id:7,url:'https://stumblechat.com/room/alpha'}),onRemoved:{addListener(){}},onUpdated:{addListener(){}}}};
+  const fetch=async(u,o)=>{requests.push({u,o});if(gate)await gate;if(fail)throw new Error('offline');if(legacy&&u.endsWith('/panel-state'))return{ok:false,status:404,json:async()=>({error:'not found'})};return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
+  class Clock extends Date{static now(){return now;}}
+  const ctx=vm.createContext({chrome,DZVMode,fetch,AbortSignal,Date:Clock,console,crypto});
+  vm.runInContext(code,ctx);
+  return {ctx,local,session,requests,advance:ms=>now+=ms,fail:()=>fail=true,setGate:p=>gate=p};
+}
+const call=(h,s=sender)=>h.ctx.playerSummary({payload:{tabId:7,username:'someone-else'}},s);
+test('player stats use the active stored player token, only expose dashboard fields, and are cached',async()=>{
+  const h=setup(),r=await call(h);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.profile)),{level:4,experience:360,nextLevelAt:800,bank:1234,wallet:200,name:"Alice",health:93,reputation:12,wanted:0,job:"Courier",crew:"no crew"});
+  assert.ok(!JSON.stringify(r).includes('private-token'));assert.ok(!JSON.stringify(r).includes('Wallet'));
+  assert.equal(h.requests[0].u,url+'/panel-state');assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
+  assert.equal(h.requests[0].o.method,'GET');assert.equal(h.requests[0].o.body,undefined);
+  assert.equal(h.requests.length,1);await call(h);assert.equal(h.requests.length,1);
+  h.advance(10000);h.fail();const stale=await call(h);assert.equal(stale.stale,true);assert.equal(stale.profile.bank,1234);
+  assert.equal(h.requests.length,2);
+});
+test('room content scripts, host mode and mismatched seats cannot read personal header stats',async()=>{
+  const h=setup();
+  assert.equal((await call(h,{id:'ext',url:'https://stumblechat.com/room/alpha',tab:{id:7}})).error,'player panel only');
+  h.local.botEnabled=true;assert.equal((await call(h)).off,true);
+  h.local.botEnabled=false;h.session['tab:7'].url=base+'/v1/rooms/wrong';assert.equal((await call(h)).off,true);
+  assert.equal(h.requests.length,0);
+});
+test('inflight summary is discarded when operator mode or the active player changes',async()=>{
+  const h=setup();let release;
+  h.setGate(new Promise(r=>release=r));const pending=call(h);
+  await new Promise(setImmediate);h.local.botEnabled=true;release();assert.equal((await pending).off,true);
+  h.local.botEnabled=false;h.advance(10000);h.setGate(null);
+  h.session['tab:7']={...h.session['tab:7'],username:'bob',token:'new-token',enteredAt:200};
+  await call(h);assert.equal(h.requests.at(-1).o.headers.authorization,'Bearer new-token');
+});
+
+test('court and hospital HUD summaries distinguish recovery from bail availability',()=>{
+  const h=setup(),make=text=>h.ctx.parsePlayerSummary({ok:true,action:'profile.get',text});
+  const recovery=make(profile.replace('👤 Alice','👤 Alice (🏥 hospital)')+'\n🏥 Hospital: 100s left');
+  assert.equal(recovery.name,'Alice');assert.equal(recovery.hospital.remainingSeconds,100);assert.equal(recovery.jail,undefined);
+  const hearing=make(profile.replace('👤 Alice','👤 Alice (🔒 in jail)')+'\n⚖️ Court hearing: 90s · Bail unavailable');
+  assert.equal(hearing.name,'Alice');assert.equal(hearing.court.remainingSeconds,90);assert.equal(hearing.jail,undefined);
+  const sentence=make(profile+'\n🔒 Jail: 135s left · Bail 300 · Repeat offence');
+  assert.equal(sentence.jail.bailCost,300);assert.equal(sentence.jail.repeat,true);assert.equal(sentence.court,undefined);
+});
+test('live catalogue only uses the matching panel seat and discards a switched player',async()=>{
+  const h=setup(),req={op:'catalog',payload:{tabId:7,username:'alice'}};
+  const page={id:'ext',url:'https://stumblechat.com/room/alpha',tab:{id:7}};
+  assert.equal((await h.ctx.engineRequest(req,page)).error,'Player panel only');
+  assert.equal(h.requests.length,0);
+  await h.ctx.engineRequest(req,sender);
+  assert.equal(h.requests[0].u,url+'/catalog');
+  assert.equal(h.requests[0].o.headers.authorization,'Bearer private-token');
+  let release;h.setGate(new Promise(r=>release=r));
+  const pending=h.ctx.engineRequest(req,sender);
+  await new Promise(setImmediate);
+  h.session['tab:7']={...h.session['tab:7'],username:'bob',token:'other-token',enteredAt:200};
+  release();assert.equal((await pending).off,true);
+});
+
+test('old server fallback only attempts a profile command after a 404',async()=>{
+  const h=setup({legacy:true});const r=await call(h);
+  assert.equal(r.profile.bank,1234);
+  assert.equal(h.requests[0].u,url+'/panel-state');
+  assert.equal(h.requests[1].u,url+'/commands');
+  assert.equal(JSON.parse(h.requests[1].o.body).text,'?me');
+});

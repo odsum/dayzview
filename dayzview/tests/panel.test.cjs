@@ -1,0 +1,89 @@
+// Minimal DOM + Chrome-API contract test for the actual sidepanel.js event wiring.
+// Not a browser rendering test; no live server or extension installation needed.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+class Node{
+  constructor(tag,id){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.disabled=false;this.style={setProperty:(k,v)=>this.style[k]=v,removeProperty:k=>delete this.style[k]};this.classList={toggle:()=>{}};}
+  append(...kids){this.children.push(...kids);}
+  replaceChildren(...kids){this.children=kids;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  querySelector(tag){return this.children.find(n=>n?.tag===tag);}
+  get text(){return (this.textContent??'')+this.children.map(n=>typeof n==='string'?n:n?.text??'').join('');}
+  closest(tag){return this.tag===tag?this:null;}
+}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+test('side panel reads server district, renders live market art and preserves district after item purchase',async()=>{
+  const head=new Node('header','hud'),where=new Node('h1','where'),city=new Node('span','city'),status=new Node('p','status'),security=new Node('div','security'),map=new Node('div','map');
+  security.append(new Node('b'));const playerSummary=new Node('div','player-summary');const atlas=new Node('div','travel-atlas');atlas.hidden=true;atlas.append(map);head.append(where,city,status,security,playerSummary,atlas);
+  const focus=new Node('div','focus'),focusArt=new Node('div','focus-art'),focusName=new Node('b','focus-name');focus.append(focusArt,focusName);
+  const main=new Node('main'),nav=new Node('nav'),reply=new Node('div','reply'),body=new Node('body');body.append(head,focus,main,nav,reply);
+  const descendants=n=>[n,...(n.children??[]).filter(x=>typeof x==='object').flatMap(descendants)];
+  const listeners={};
+  const document={createElement:tag=>new Node(tag),getElementById:id=>descendants(body).find(n=>n.id===id),
+    querySelector:sel=>descendants(body).find(n=>n.tag===sel),
+    querySelectorAll:sel=>sel==='nav button'?nav.children:descendants(body).filter(n=>n.dataset.cmd),
+    addEventListener:(k,f)=>listeners[k]=f};
+  const at=Date.now(),seat={username:'player',room:'alpha',city:'Port Vale',url:'https://engine.example/v1/rooms/alpha',enteredAt:at-100,district:{slug:'market',name:'Little Italy'}};
+  let logs=[{text:'?look',reply:'📍 Little Italy\n🏪 Sal’s Bodega\n👥 Mama Rosalia, Officer Kline, Sal the Clerk',ok:true,action:'city.look',visual:{district:seat.district},at}];
+  let storageHook,botEnabled=false,serverCatalog,marketState={};const commands=[];
+  const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
+    tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
+    runtime:{sendMessage:async({op,payload})=>{if(op==='events')return{events:[],cursor:0};
+      if(op==='catalog')return {catalog:serverCatalog};
+      if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
+        ...marketState,home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]}};
+      const text=payload.text;commands.push(text);let visual,action,reply;
+      if(text==='?shop'){action='shop.list';visual={goods:[{key:'coffee',name:'Server Espresso',shop:'Sal’s Bodega',shopKey:'grocery',price:19,stock:3}]};reply='🛒 For sale here\n☕ Server Espresso (coffee) · 💵 19 · 3 left · Sal’s Bodega';}
+      else if(text==='?buy coffee'){action='shop.buy';visual={primary:{kind:'item',key:'coffee'}};reply='🛍️ Bought 1× Server Espresso for 19';}
+      else if(text==='?go docks'){action='city.travel';seat.district={slug:'docks',name:'The Docks'};visual={district:seat.district};reply='🚶 You arrived at The Docks';}
+      else{action='city.look';visual={district:seat.district};reply='📍 '+seat.district.name;}
+      logs.unshift({text,action,visual,reply,ok:true,silent:payload.notify===false,at:Math.max(Date.now(),logs[0].at+1)});storageHook({},'session');return{reply:{text:reply,action,visual,ok:true}};
+    }}};
+  const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
+  for(const file of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox);
+  serverCatalog={...win.DZV,JOBS:win.DZV.JOBS.map(j=>j.key==='dj'?{...j,title:'Live DJ',pay:999}:j)};
+  win.__SUI_CTX.icon=()=>new Node('svg');
+  vm.runInContext(fs.readFileSync(path.join(root,'sidepanel.js'),'utf8'),sandbox);
+  await pause(180);
+  assert.equal(where.textContent,'Little Italy');
+  assert.match(head.style['--district-art'],/districts\/market.webp/);
+  assert.equal(status.hidden,true);assert.equal(playerSummary.hidden,false);
+  assert.match(playerSummary.text,/Level4Experience360\/800Bank\$1,234/);
+  assert.doesNotMatch(playerSummary.text,/wallet|health|job|crew/i);
+  const toggle=descendants(playerSummary).find(n=>n.className==='travel-toggle');
+  assert.equal(atlas.hidden,true);toggle.onclick();assert.equal(atlas.hidden,false);toggle.onclick();assert.equal(atlas.hidden,true);
+  assert.ok(nav.children.every(n=>n.attrs['aria-label']&&n.children.every(x=>x.tag==='svg')));
+
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Jobs')});
+  assert.match(main.text,/Live DJ/);assert.match(main.text,/\$999/);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
+  const button=cmd=>descendants(body).find(n=>n.dataset.cmd===cmd);
+  await listeners.click({target:button('shop')});await pause(160);
+  assert.ok(main.text.includes('Server Espresso'));assert.ok(main.text.includes('$19'));assert.ok(main.text.includes('3 in stock'));
+  assert.ok(descendants(main).some(n=>n.src?.endsWith('items/coffee.webp')));
+  await listeners.click({target:button('buy coffee')});await pause(160);
+  assert.ok(reply.text.includes('Server Espresso'));assert.equal(focusName.textContent,'Double Espresso');assert.equal(where.textContent,'Little Italy');
+  await listeners.click({target:button('go docks')});await pause(160);
+  assert.equal(where.textContent,'The Docks');assert.match(head.style['--district-art'],/districts\/docks.webp/);
+  assert.deepEqual(commands,['?hustle','?shop','?buy coffee','?shop','?go docks','?shop']);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});await pause(160);
+  assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
+  assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
+  // Live board, group purchase and registered avatar stay within their intended tabs.
+  marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},roomAvatars:{ricky_account:{avatar:1,online:true}},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3}]};
+  seat.district={slug:'downtown',name:'Downtown'};storageHook({},'session');await pause(180);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
+  assert.match(main.text,/Street Market/);assert.match(main.text,/2 sellers/);assert.match(main.text,/70% condition · lining/);
+  assert.ok(button('market take coffee 20'));assert.ok(button('market buy 21'));assert.ok(button('market cancel 23'));
+  assert.ok(descendants(main).some(n=>n.src?.endsWith('businesses/street-market.webp')));
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
+  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  const price=descendants(main).find(n=>n.attrs['aria-label']==='Asking price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
+  price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell 1 420 2'));
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='People')});
+  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});
+  assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/ricky_account/')));
+  botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
+  assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
+});

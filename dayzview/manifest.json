@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "DAYZVIEW",
+  "version": "0.17.35",
+  "version_name": "0.17.35 (Milestone)",
+  "description": "Modern StumbleChat room UI: Smart Grid, Pinch & Squeeze, private inbox, YouTube controls and optional HU$TLE City.",
+  "permissions": [
+    "storage",
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://stumblechat.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "DAYZVIEW",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "minimum_chrome_version": "116",
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/districts/*",
+        "assets/npcs/*",
+        "assets/items/*",
+        "assets/businesses/*",
+        "assets/missions/*",
+        "assets/ui/title-screen.png",
+        "assets/ui/title-screen.webp",
+        "assets/ui/hustle-wordmark.webp"
+      ],
+      "matches": [
+        "https://stumblechat.com/*"
+      ]
+    }
+  ]
+}
