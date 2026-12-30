@@ -30,8 +30,8 @@ test('side panel reads server district, renders live market art and preserves di
     tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
     runtime:{sendMessage:async({op,payload})=>{if(op==='events'){const events=newsEvents;newsEvents=[];return{events,cursor:events.at(-1)?.id??0};}
       if(op==='catalog')return {catalog:serverCatalog};
-      if(op==='player-summary')return {profile:{level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
-        ...marketState,home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]}};
+      if(op==='player-summary')return {profile:{name:'Game Name',reputation:25,level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
+        home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]},...marketState};
       const text=payload.text;commands.push(text);let visual,action,reply;
       if(text==='?shop'){action='shop.list';visual={goods:[{key:'coffee',name:'Server Espresso',shop:'Sal’s Bodega',shopKey:'grocery',price:19,stock:3}]};reply='🛒 For sale here\n☕ Server Espresso (coffee) · 💵 19 · 3 left · Sal’s Bodega';}
       else if(text==='?buy coffee'){action='shop.buy';visual={primary:{kind:'item',key:'coffee'}};reply='🛍️ Bought 1× Server Espresso for 19';}
@@ -70,18 +70,20 @@ test('side panel reads server district, renders live market art and preserves di
   assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
   assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
   // Live board, group purchase and registered avatar stay within their intended tabs.
-  marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},roomAvatars:{ricky_account:{avatar:1,online:true}},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3}]};
+  marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},roomAvatars:{ricky_account:{avatar:1,online:true}},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3},{name:'Offline',username:'offline_account',npc:false,level:3},{name:'Game Name',username:'player',self:true,npc:false,level:4}]};
   seat.district={slug:'downtown',name:'Downtown'};storageHook({},'session');await pause(180);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Market')});
   assert.match(main.text,/Street Market/);assert.match(main.text,/2 sellers/);assert.match(main.text,/70% condition · lining/);
   assert.ok(button('market take coffee 20'));assert.ok(button('market buy 21'));assert.ok(button('market cancel 23'));
   assert.ok(descendants(main).some(n=>n.src?.endsWith('businesses/street-market.webp')));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
-  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/ReputationRespected/);assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp'));assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
   const price=descendants(main).find(n=>n.attrs['aria-label']==='Asking price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
   price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell 1 420 2'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='People')});
-  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));
+  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/offline_account/')));assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp'));
+  marketState.home={home:null,incidents:[],alerts:[{type:'crime.mugged',text:'You were robbed of 30 credits.',at},{type:'home.raid.alert',text:'Your vault was targeted.',at}]};storageHook({},'session');await pause(180);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});assert.match(main.text,/Pinned personal alerts/);assert.match(main.text,/You were robbed of 30 credits/);assert.match(main.text,/Your vault was targeted/);assert.match(main.text,/You do not have a home base yet/);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});
   assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/ricky_account/')));
   const npc=win.DZV.NPCS[0];

@@ -207,26 +207,45 @@ async function playerSummary({payload={}},sender){
   let roomAvatars={};
   if(entry.value?.profile)try{
     const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:'MAIN',func:()=>{
-      const snapshot=window.DZVRoomSession?.snapshot();
-      const rows=new Map([...(snapshot?.users??[]),...(window.__SUI_CTX?.users?.entries()??[])]);
-      const icons=new Map([...document.querySelectorAll('.bar[user-id]')].map(e=>[e.getAttribute('user-id'),e.querySelector('img')?.getAttribute('src')]));
+      const snapshot=window.DZVRoomSession?.snapshot?.();
+      const custom=window.__SUI_CTX;
+      // The native joined/quit roster is authoritative, including in regular
+      // view. A stale custom roster must not resurrect an offline user.
+      const rows=new Map(snapshot?.users??(custom?.roomPath===location.pathname&&custom?.roomSocket?.readyState===1?[...custom.users.entries()]:[]));
+      const nativeRows=(snapshot||window.wss?.readyState===1)?document.querySelectorAll('#userlist .bar[user-id]'):[];
+      const icons=new Map();
+      for(const e of nativeRows){
+        const handle=String(e.getAttribute('user-id'));
+        const username=e.querySelector('.username')?.textContent?.trim();
+        const src=e.querySelector('img')?.getAttribute('src');
+        icons.set(handle,{username:username?.toLowerCase(),src});
+        if(!snapshot&&!rows.has(handle)&&username&&username.toLowerCase()!=='guest'){
+          rows.set(handle,{username,avatar:src??null,guest:0});
+        }
+      }
       const result=Object.create(null);
+      const safeUrl=value=>{
+        if(typeof value!=='string'||!value.trim()||/^[01]$/.test(value.trim()))return null;
+        try{const url=new URL(value,location.origin);return url.origin===location.origin&&url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}
+      };
       for(const [handle,u] of rows){
-        const name=String(u?.username??'').toLowerCase();
-        if(Number(u?.guest)===1||! /^[a-z0-9_.-]{2,32}$/.test(name)||name==='guest')continue;
-        let avatar=u.avatar??icons.get(String(handle));
-        if(typeof avatar==='string'&&!/^[01]$/.test(avatar))try{
-          const url=new URL(avatar,location.origin);
-          avatar=url.origin===location.origin&&!url.username&&!url.password?url.href:false;
-        }catch{avatar=false;}
-        result[name]={avatar:avatar??null,online:true};
+        const name=String(u?.username??'').trim().toLowerCase();
+        if(Number(u?.guest)===1||! /^[a-z0-9_.-]{1,64}$/.test(name)||name==='guest')continue;
+        const icon=icons.get(String(handle));
+        const nativeImage=icon?.username===name?safeUrl(icon.src):null;
+        const knownAbsent=u.avatar===false||u.avatar===0||u.avatar==='0';
+        // Avatar flags are often omitted in joined.self or after a native
+        // reload. Use the real image URL, otherwise the account's cached URL.
+        const avatar=nativeImage??safeUrl(u.avatar)??(knownAbsent?false:location.origin+'/profile/'+encodeURIComponent(name)+'/cached/small_avatar.webp');
+        result[name]={avatar,online:true};
       }
       return result;
     }});
     roomAvatars=r?.result??{};
   }catch{}
   const finalSeat=(await chrome.storage.session.get(key))[key];
-  if(!sameSeat(finalSeat)||summaryCache.get(id)!==entry)return {off:true};
+  const finalConfig=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+  if(!DZVMode.playerAllowed(finalConfig)||finalConfig.serverUrl!==cfg.serverUrl||!sameSeat(finalSeat)||summaryCache.get(id)!==entry)return {off:true};
   return entry.value?{...entry.value,roomAvatars}:{error:'Player data unavailable'};
 }
 

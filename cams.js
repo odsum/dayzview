@@ -454,12 +454,12 @@
         const name = el('span', 'cam-name');
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;
         const levelText=el('span','cam-level-text');
-        const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');
-        const xp=el('span','cam-xp');xp.hidden=true;xp.setAttribute('role','img');
-        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health,xp);
+        const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');health.append(ctx.icon('heart'));
+        const xp=el('span','cam-xp');xp.hidden=true;xp.setAttribute('role','img');xp.append(ctx.icon('star'));
+        const levelRow=el('div','cam-level-row');levelRow.append(health,xp);
         const location=el('span','cam-location');location.hidden=true;
         const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
-        levelBadge.append(location,levelRow);
+        levelBadge.append(levelText,levelRow);
         const muted = el('span', 'cam-muted');
         muted.append(ctx.icon('volume-x'));
         muted.hidden = true;
@@ -489,7 +489,7 @@
         moderationActions.append(closeCamera, kickUser, banUser);
         moderationActions.hidden = true;
         const bottomControls = el('div', 'cam-bottom-controls');
-        bottomControls.append(levelBadge,label);
+        bottomControls.append(location,label);
         const centerActions=el('div','cam-center-actions');centerActions.hidden=true;
         const pmButton=ctx.iconButton('message','Private message','ibtn glass');
         const fightButton=ctx.iconButton('fight','Fight player','ibtn glass cam-game-action');
@@ -498,8 +498,8 @@
         const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
         centerActions.append(pmButton,fightButton,mugButton,hideButton,voteUp,voteDown);
         const tools=el('div','cam-tools');
-        tools.append(centerActions,moderationActions,hoverControls);
-        box.append(video,bottomControls,tools);
+        tools.append(centerActions,hoverControls,moderationActions);
+        box.append(video,levelBadge,tools,bottomControls);
         ui.cams.append(box);
         cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,xp,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };

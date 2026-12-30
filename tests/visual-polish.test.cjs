@@ -52,11 +52,24 @@ test('visual polish CSS keeps complete nicknames, compact rings, dark background
  assert.match(theme,/\.cam-bottom-controls \.nick\{[^}]*width:max-content;max-width:100%;min-width:0;flex:0 0 auto/);
  assert.match(theme,/\.cam \.nick \.cam-name\{[^}]*white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip/);
  assert.doesNotMatch(theme,/\.cam[^{}]*\.nick\s*\{[^}]*max-width:45%/);
- assert.match(theme,/--ring-size:calc\(var\(--cam-font\) \+ var\(--cam-pad\) \+ 3px\)/);
- assert.match(theme,/\.cam \.cam-hover-controls\{bottom:calc\(var\(--cam-hud-line\)/);
+ assert.match(theme,/--ring-size:calc\(var\(--cam-font\) \+ var\(--cam-pad\) \+ 1px\)/);
+ assert.match(theme,/grid-template-rows:auto minmax\(0,1fr\) auto/);
+ assert.match(theme,/\.cam-tools\{[^}]*grid-row:2[^}]*justify-content:safe center[^}]*overflow:auto/);
+ assert.match(theme,/\.cam-bottom-controls\{position:relative;grid-column:1;grid-row:3/);
+ assert.match(theme,/transition-delay:500ms/);
+ assert.match(theme,/\.cam \.cam-level\{position:relative;grid-column:1;grid-row:1;[^}]*justify-self:start;align-self:start;flex-direction:column/);
+ assert.match(theme,/mask:radial-gradient\(farthest-side,transparent 65%,#000 69%\)/);
+ assert.match(theme,/--chat-avatar-size: clamp\(36px, 5vw, 48px\)/);
+ assert.match(theme,/\.msg-body \{[^}]*padding: 4px;[^}]*box-shadow: 0 3px 10px #0006/);
  assert.match(theme,/\.app\.district-background\{background-image:linear-gradient\(#080d13a3,#080d13bf\),var\(--district-art\)/);
  assert.match(theme,/\.cams \{[^}]*padding: 3px 0/);
  assert.match(theme,/--room-side-inset: 5px/);
  assert.match(news,/\.paper\{[^}]*background:#10171e/);
  assert.match(news,/\.paper \.news-portrait \.news-art \.game-art\{object-fit:contain;object-position:center top/);
+});
+
+test('on-screen composer has only the input and contextual mentions, not a YouTube pill',()=>{
+ const dock=source('dock.js');assert.doesNotMatch(dock,/shortcut-pills|label: 'YouTube'/);
+ assert.match(dock,/dock.append\(dragHandle, mentions, form\)/);
+ assert.match(dock,/ctx.youtubeAdd/); // Legacy typed shortcut only; no on-screen control.
 });

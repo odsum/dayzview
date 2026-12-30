@@ -263,3 +263,15 @@ body[data-setup=true] :is(#hud,#focus,#reply,main,nav){display:none!important}
 .paper #police{margin:0;padding-left:15px}
 .paper #news{padding:0;list-style:none}
 @media(max-width:300px){.paper{padding:8px}.paper .news-story{grid-template-columns:56px minmax(0,1fr);gap:7px}.paper #summary .news-portrait{grid-template-columns:minmax(52px,32%) minmax(0,1fr);padding:8px}.paper .news-story b{font-size:12px}}
+
+/* Durable private home alerts (independent of property ownership). */
+.home-alerts{display:grid;gap:7px;padding:9px;border:1px solid #b96c6650;background:#241b20;border-radius:9px;min-width:0}
+.home-alert-heading,.incident-heading{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.home-alert-heading{color:#edb0a3}.home-alert-heading h2{margin:0;flex:1;font-size:12px}
+.home-alert-heading .icon,.incident-heading .icon{width:14px;height:14px;flex:none}
+.alert-count{border-radius:999px;background:#a4494940;padding:2px 7px;font-size:10px;color:#f0b5a8}
+.home-alerts .personal-incident{padding:7px 8px;margin:0;background:#ffffff08;border:1px solid #ffffff14;border-radius:6px;overflow-wrap:anywhere}
+.incident-heading b{flex:1;font-size:11px;color:#f0c1b6}
+.incident-heading time{color:#b8a8ab;font-size:10px}
+.personal-incident p{margin:4px 0 0;font-size:11px;color:#e2d9d9;line-height:1.45}
+.property-security-history summary{cursor:pointer;color:#c7b9a3;font-size:11px;padding:4px 0}

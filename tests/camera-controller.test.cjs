@@ -37,7 +37,7 @@ function fixture(storage=new Map()){
  const ctx={users,cams:new Map(),order:[...users.keys()],usersVersion:1,ui:{cams:canvas},cameraQuality:'performance',selfHandle:'0',cameraVotes:new Map(),hiddenUsers:new Set(),
    F:()=>({gamePrefix:'$'}),nameOf:h=>users.get(h)?.nick,roleOf:()=>null,statsOf:()=>null,scoreOf:()=>0,
    el:(t,c,txt)=>Object.assign(new Element(t),{className:c,textContent:txt??''}),node:(tag,cls)=>Object.assign(new Element(tag),{className:cls}),
-   icon:()=>new Element('svg'),iconButton:()=>new Element('button'),setIcon:(el,icon)=>el.dataset.icon=icon,setLabel:(el,label)=>el.title=label,
+   icon:name=>Object.assign(new Element('svg'),{iconName:name}),iconButton:()=>new Element('button'),setIcon:(el,icon)=>el.dataset.icon=icon,setLabel:(el,label)=>el.title=label,
    userVolume:h=>volumes.get(String(h))??100,canModerateUser:()=>true,native:{selfHandle:()=>ctx.selfHandle},
    subscribe:(k,f)=>events.set(k,f),emit:(k,...args)=>events.get(k)?.(...args),listen:(target,n,fn)=>target.addEventListener?.(n,fn),onCleanup:f=>cleanup.push(f),
    createAvatar:()=>new Element('span'),store:{json:(k,d)=>storage.has(k)?JSON.parse(storage.get(k)):d,set:(k,v)=>storage.set(k,v)},roomPath:'/room/test',timeout:(fn)=>{timers.set(++seq,fn);return seq;},clear:id=>timers.delete(id),
@@ -79,6 +79,7 @@ test('camera labels preserve the entire nickname and update its tooltip when the
  ctx.syncCams(now);flush();
  const cam=ctx.cams.get(video);
  assert.equal(cam.name.textContent,'Nickname_Long_16');
+ assert.equal(cam.health.children[0].iconName,'heart');assert.equal(cam.xp.children[0].iconName,'star');assert.equal(cam.node.children[1],cam.levelBadge);assert.equal(cam.bottomControls.children[0],cam.location);
  assert.equal(cam.label.title,'Nickname_Long_16');
  ctx.users.get('1').nick='New_Nickname_123';
  ctx.usersVersion++;ctx.syncCams(now+2000);flush();

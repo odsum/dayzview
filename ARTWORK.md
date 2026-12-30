@@ -81,3 +81,7 @@ watches, gold chain, signet ring, leather purse, designer handbag, Rush Energy
 The Gilded Luxury storefront is a 512×512 WebP. The same art keys are used in
 both repositories. No external asset requests and no visual vault puzzle;
 vault cracking is an engine-side randomized gameplay check.
+
+## 0.17.37 — Gilded boutique
+
+Original generated WebP art for Pearl Necklace, Gemstone Earrings, Silk Clutch and Boutique Sunglasses. These four DB-defined items from migration 022 are now included in the local artwork registry and offline catalogue. Both repositories carry the same 384×384 optimized images; connected shops remain server-authoritative.

@@ -2,12 +2,15 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const code=fs.readFileSync(require.resolve('../engine.js'),'utf8'),DZVMode=require('../mode.js');
 const base='https://engine.example',url=base+'/v1/rooms/alpha',sender={id:'ext',url:'chrome-extension://ext/sidepanel.html',frameId:0};
 const profile='👤 Alice\n⭐ Level 4 · 360/800 XP · ❤️ 93\n🤝 Rep 12 · 🚨 clean\n💼 Courier · 🏴 no crew\n💵 Wallet 200 · 🏦 Bank 1234';
-function setup({legacy=false}={}){
+function setup({legacy=false,roomWindow=null,nativeRows=[]}={}){
   let now=10000,fail=false,gate=null;
   const local={enabled:true,botEnabled:false,serverUrl:base},session={'tab:7':{room:'alpha',url,username:'alice',token:'private-token',enteredAt:100}};
   const requests=[],storage=obj=>({get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,obj[k]])),set:async vals=>Object.assign(obj,vals),remove:async key=>delete obj[key]});
   const chrome={storage:{local:storage(local),session:storage(session)},runtime:{id:'ext',getURL:f=>'chrome-extension://ext/'+f},
     tabs:{get:async()=>({id:7,url:'https://stumblechat.com/room/alpha'}),onRemoved:{addListener(){}},onUpdated:{addListener(){}}}};
+  if(roomWindow)chrome.scripting={executeScript:async({func})=>[{result:vm.runInNewContext('('+func.toString()+')()',{
+    window:roomWindow,location:{origin:'https://stumblechat.com',pathname:'/room/alpha'},URL,document:{querySelectorAll:()=>nativeRows}
+  })}]};
   const fetch=async(u,o)=>{requests.push({u,o});if(gate)await gate;if(fail)throw new Error('offline');if(legacy&&u.endsWith('/panel-state'))return{ok:false,status:404,json:async()=>({error:'not found'})};return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
   class Clock extends Date{static now(){return now;}}
   const ctx=vm.createContext({chrome,DZVMode,fetch,AbortSignal,Date:Clock,console,crypto});
@@ -71,4 +74,22 @@ test('old server fallback only attempts a profile command after a 404',async()=>
   assert.equal(h.requests[0].u,url+'/panel-state');
   assert.equal(h.requests[1].u,url+'/commands');
   assert.equal(JSON.parse(h.requests[1].o.body).text,'?me');
+});
+
+test('player summary uses only live room accounts, preserves native avatar URL and ignores nicknames and stale handles',async()=>{
+ const native=(handle,username,src)=>({getAttribute:k=>handle,querySelector:s=>s==='img'?(src?{getAttribute:()=>src}:null):{textContent:username}});
+ const snap={users:[['1',{username:'ActualAccount',nick:'NotTheAccount',avatar:1}],['2',{username:'NoPicture',avatar:0}],['3',{username:'Unknown',nick:'FakeName'}],['4',{username:'Guest123',guest:1,avatar:1}],['5',{username:'External',avatar:'https://external.example/a.png'}]]};
+ const window={DZVRoomSession:{snapshot:()=>snap},__SUI_CTX:{roomPath:'/room/alpha',roomSocket:{readyState:1},users:new Map([['6',{username:'Stale',avatar:1}]])}};
+ const rows=[native('1','ActualAccount','/profile/actualaccount/cached/small_avatar.webp?v=3'),native('3','PreviousAccount','/profile/previousaccount/cached/small_avatar.webp'),native('7','Offline','/profile/offline/cached/small_avatar.webp')];
+ const h=setup({roomWindow:window,nativeRows:rows});
+ assert.deepEqual(JSON.parse(JSON.stringify((await call(h)).roomAvatars)),{
+   actualaccount:{online:true,avatar:'https://stumblechat.com/profile/actualaccount/cached/small_avatar.webp?v=3'},
+   nopicture:{online:true,avatar:false},
+   unknown:{online:true,avatar:'https://stumblechat.com/profile/unknown/cached/small_avatar.webp'},
+   external:{online:true,avatar:'https://stumblechat.com/profile/external/cached/small_avatar.webp'}
+ });
+ const regular=setup({roomWindow:{wss:{readyState:1}},nativeRows:[native('8','RegularUser','/profile/regularuser/cached/small_avatar.webp')]});
+ assert.equal((await call(regular)).roomAvatars.regularuser.online,true);
+ const disconnected=setup({roomWindow:{wss:{readyState:3}},nativeRows:rows});
+ assert.deepEqual(JSON.parse(JSON.stringify((await call(disconnected)).roomAvatars)),{});
 });

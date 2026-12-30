@@ -46,14 +46,27 @@ const local = (title, cards) => cards.length ? section(title,...cards) : [el('h2
 const peopleHere = () => present??[];
 let roomAvatars = {};
 function playerAvatar(n){
-  const username=String(n.username??'').toLowerCase();
+  const username=String(n.username??(n.self?seat?.username:'')??'').trim().toLowerCase();
   const current=Object.hasOwn(roomAvatars,username)?roomAvatars[username]:null;
-  // The room roster decides whether an avatar actually exists; use a known
-  // room URL instead of guessing a profile from the player's game nickname.
-  if(current?.avatar===false||current?.avatar===0||current?.avatar==='0')return icon('user');
-  if(!current||current.avatar==null||!n.username||!(/^[a-z0-9_.-]{2,32}$/i.test(n.username)))return icon('user');
-  const fallback=icon('user'),img=el('img','game-art player-avatar');img.alt=n.name;img.loading='lazy';img.referrerPolicy='no-referrer';img.src=typeof current?.avatar==='string'&&current.avatar.startsWith('https://')?current.avatar:'https://stumblechat.com/profile/'+encodeURIComponent(n.username.toLowerCase())+'/cached/small_avatar.webp';img.onerror=()=>img.replaceWith(fallback);return img;
+  const self=n.self===true||username===seat?.username?.toLowerCase();
+  const fallback=icon('user');
+  if(!/^[a-z0-9_.-]{1,64}$/.test(username)||username==='guest'||(!self&&current?.online!==true))return fallback;
+  if(current?.avatar===false||current?.avatar===0||current?.avatar==='0')return fallback;
+  // A profile uses the account, never its mutable game nickname. If native
+  // presence has not loaded yet, the signed-in player's cached URL is valid.
+  const defaultUrl='https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/small_avatar.webp';
+  let src=defaultUrl;
+  if(typeof current?.avatar==='string'&&current.avatar!=='1'){
+    try{const url=new URL(current.avatar,'https://stumblechat.com');if(url.origin==='https://stumblechat.com'&&!url.username&&!url.password)src=url.href;}catch{}
+  }
+  const img=el('img','game-art player-avatar');img.alt=n.name||username;img.loading='lazy';img.referrerPolicy='no-referrer';img.src=src;img.onerror=()=>img.replaceWith(fallback);return img;
 }
+function reputationLabel(value){
+  if(value==null||!Number.isFinite(Number(value)))return '—';
+  const n=Number(value);
+  return n<0?'Disreputable':n<5?'Unknown':n<20?'Recognized':n<50?'Respected':n<100?'Influential':'Renowned';
+}
+
 const whereAreYou = () => [el('h2','','Find your district'),text('Your location updates once the game server confirms it.'),row(act('Look around','look'),act('Map','map'))];
 const businessCard = b => card({ art:A.ref('business',b.key),title:b.name,note:districtName(b.district),fallback:'city',actions:b.key==='street-market'?[jump('Browse','Market'),act('Travel','go downtown')]:b.key==='gilded'||b.key==='pawn'?[jump('Shop','Market'),act('Raid business','heist business '+b.key)]:b.key==='bank'?[act('Plan bank job','heist plan')]:[act('Raid business','heist business '+b.key)] });
 function storeHeading(name, key, live) {
@@ -143,26 +156,43 @@ function carriedInventory(){
   const items=playerSummary?.availability?.inventory??playerSummary?.home?.bag??[];
   return el('section','carried-inventory',el('h2','', 'Inventory · '+items.length),text('Equipment and carried goods. Vault items are separate.'),items.length?inventoryRows(items,{home:!!playerSummary?.home?.home}):text('Your bag is empty.'),row(jump('Street Market','Market'),jump('Home vault','Home')));
 }
+const personalAlertTitles={'home.raid.alert':'Home incident','crime.mugged':'Street robbery','crime.attacked':'Street attack','npc.protection.retaliation':'Crew retaliation','npc.protection.warning':'Protection warning','police.searched':'Police search','police.arrest.details':'Arrest','police.released':'Released','court.verdict':'Court verdict','hospital.admitted':'Hospital admission','hospital.recovered':'Recovered','trade.received':'Transfer received','organization.invited':'Crew invitation'};
+function propertyIncident(i){
+  return el('article','incident',el('b','',i.outcome==='arrested'?'Suspect arrested':i.outcome==='success'?(i.vaultOpened===false?'Vault stayed locked':'Vault breached'):'Attempt stopped'),el('small','',i.property+' · '+i.attacker+(i.sleeping?' · Sleeping':'')+(i.alarm?' · Alarm triggered':'')+(i.patrol?' · Police detail':'')+' · Loss '+dollar(i.loss)+(i.lostItem?' + '+i.lostItem:'')));
+}
+function homeAlerts(details){
+  const incidents=details?.incidents??[],hasAlerts=Array.isArray(details?.alerts);
+  // Old engines supply property incidents only. Never use unfiltered public news
+  // to infer a victim's identity or pull another player's personal information.
+  const alerts=hasAlerts?details.alerts.filter(a=>Object.hasOwn(personalAlertTitles,a.type)&&typeof a.text==='string'):[];
+  const cards=alerts.map(a=>{
+    const date=new Date(a.at),when=Number.isFinite(+date)?date.toLocaleString():'';
+    return el('article','incident personal-incident',el('div','incident-heading',icon('bell'),el('b','',personalAlertTitles[a.type]),when?el('time','',when):null),el('p','',display(a.text)));
+  });
+  if(!hasAlerts||!alerts.some(a=>a.type==='home.raid.alert'))cards.push(...incidents.map(propertyIncident));
+  return el('section','home-alerts',el('div','home-alert-heading',icon('bell'),el('h2','','Pinned personal alerts'),el('span','alert-count',String(cards.length))),
+    cards.length?el('div','home-incidents',...cards):text(details?'No personal incidents recorded.':'Waiting for your personal history.'),
+    hasAlerts&&alerts.some(a=>a.type==='home.raid.alert')&&incidents.length?el('details','property-security-history',el('summary','','Property security details'),el('div','home-incidents',...incidents.map(propertyIncident))):null);
+}
 function homeDashboard(){
   const details=playerSummary?.home,home=details?.home;
   if(!details)return el('section','home-dashboard',el('h2','','Home base'),text('Connect to the updated engine to load your home.'),row(act('Home status','home status')));
-  if(!home)return el('section','home-dashboard',el('h2','','Home base'),text('You do not have a home base yet. Buy a property below and choose Set home to unlock your vault and security. Until then, carried valuables are at risk.'),row(jump('Open inventory','You')));
+  if(!home)return el('section','home-dashboard',homeAlerts(details),el('h2','','Home base'),text('You do not have a home base yet. Buy a property below and choose Set home to unlock your vault and security. Until then, carried valuables are at risk.'),row(jump('Open inventory','You')));
   const stash=el('div','home-vault',el('small','','HOUSE VAULT'),el('b','',dollar(home.vault)),el('small','',home.here?'Access available':'Travel home to access vault'));
   const bag=details.bag??[],stored=home.valuables??[],carried=bag.filter(i=>i.valuable||item(i.key)?.meta?.valuable);
-  const incidents=details.incidents??[],security=home.security;
+  const security=home.security;
   const patrol=security?.patrolUntil&&Date.parse(security.patrolUntil)>Date.now();
   const securityCards=security?el('div','home-security',
     el('article','security-option',icon('shield'),el('div','',el('b','','Basic alarm'),el('small','',security.alarm?'Installed · Permanent':'Reduces successful raids and alerts police')),act(security.alarm?'Installed':'Install · '+dollar(security.alarmCost),'home alarm')),
     el('article','security-option',icon('shield-check'),el('div','',el('b','','Police detail'),el('small','',patrol?'Active · '+Math.ceil((Date.parse(security.patrolUntil)-Date.now())/60000)+' min left':'NPC patrol · '+Math.ceil(security.patrolSeconds/60)+' min')),act(patrol?'On duty':'Hire · '+dollar(security.patrolCost),'home police'))):null;
   return el('section','home-dashboard',
-    el('div','home-banner',image(A.ref('district',home.district),icon('home')),el('div','',el('small','','YOUR BASE'),el('h2','',home.name),el('small','',home.districtName)),act(home.here?'Home district':'Go home','home go')),
+    homeAlerts(details),el('div','home-banner',image(A.ref('district',home.district),icon('home')),el('div','',el('small','','YOUR BASE'),el('h2','',home.name),el('small','',home.districtName)),act(home.here?'Home district':'Go home','home go')),
     stash,text('Vault cash and stored valuables are exposed to home raids. Carried valuables are exposed to street robbery.'),
     row(...[50,100,500].flatMap(n=>[act('Store '+dollar(n),'vault deposit '+n),act('Take '+dollar(n),'vault withdraw '+n)])),
     ...(securityCards?[el('h2','','Home security'),securityCards]:[]),
     el('h2','','Vault valuables · '+stored.length),stored.length?inventoryRows(stored,{vault:true}):text('No valuables stored.'),
     el('h2','','Carried valuables · '+carried.length),carried.length?inventoryRows(carried,{home:true}):text('No valuables carried.'),
-    row(jump('Full inventory','You')),
-    el('h2','','Security log'),incidents.length?el('div','home-incidents',...incidents.map(i=>el('article','incident',el('b','',i.outcome==='arrested'?'Suspect arrested':i.outcome==='success'?(i.vaultOpened===false?'Vault stayed locked':'Vault breached'):'Attempt stopped'),el('small','',i.property+' · '+i.attacker+(i.sleeping?' · Sleeping':'')+(i.alarm?' · Alarm triggered':'')+(i.patrol?' · Police detail':'')+' · Loss '+dollar(i.loss)+(i.lostItem?' + '+i.lostItem:''))))):text('No incidents recorded.'));
+    row(jump('Full inventory','You')));
 }
 function estate(){
   return [homeDashboard(),el('h2','','Property portfolio'),row(act('Refresh','properties'),act('Collect rent','property collect')),
@@ -205,10 +235,10 @@ function characterDashboard(){
   return el('div','character-dashboard',
     el('div','character-hero',el('div','',el('h2','',p?.name??seat?.username??'Your character'),el('p','',district?districtName(district):'Choose your turf')),el('span','character-level',p?'LV '+p.level:'LV —')),
     el('div','loadout',el('div','loadout-side',slot('weapon','Attack','target'),slot('accessory','Accessory','star')),
-      el('div','character-portrait',playerAvatar({username:seat?.username,name:p?.name??'Your character'}),el('span','',p?.job??'Free agent'),el('div','combat-stats',el('b','','ATK '+(gear.attack??'—')),el('b','','DEF '+(gear.defence??'—')))),
+      el('div','character-portrait',playerAvatar({username:seat?.username,name:p?.name??'Your character',self:true}),el('span','',p?.job??'Free agent'),el('div','combat-stats',el('b','','ATK '+(gear.attack??'—')),el('b','','DEF '+(gear.defence??'—')))),
       el('div','loadout-side',slot('armour','Defence','shield'),slot('utility','Utility','bag'))),
     meter('Health',p?.health??0,p?.maxHealth??100,'health'),meter('XP',p?.experience??0,p?.nextLevelAt??100,'xp'),
-    el('div','character-grid',metric('Wallet',p?.wallet==null?'—':dollar(p.wallet)),metric('Bank',p?dollar(p.bank):'—'),metric('Reputation',p?.reputation),metric('Wanted',p?.wanted==null?'—':p.wanted?'⭐'.repeat(p.wanted):'Clean')),
+    el('div','character-grid',metric('Wallet',p?.wallet==null?'—':dollar(p.wallet)),metric('Bank',p?dollar(p.bank):'—'),metric('Reputation',reputationLabel(p?.reputation)),metric('Wanted',p?.wanted==null?'—':p.wanted?'⭐'.repeat(p.wanted):'Clean')),
     el('div','character-career',metric('Career',p?.job??'No job'),metric('Crew',p?.crew??'No crew')));
 }
 function playerPanel(){
@@ -449,16 +479,16 @@ async function refresh(){
       if(stats?.profile){
         const avatarsChanged=JSON.stringify(roomAvatars)!==JSON.stringify(stats.roomAvatars??{});
         roomAvatars=stats.roomAvatars??{};
-        if(avatarsChanged&&activeTab==='You')show(activeTab);
         const marketChanged=JSON.stringify(stats.market)!==JSON.stringify(playerSummary?.market)||JSON.stringify(stats.availability?.inventory)!==JSON.stringify(playerSummary?.availability?.inventory);
         const estateChanged=JSON.stringify(stats.estate)!==JSON.stringify(playerSummary?.estate)||JSON.stringify(stats.home)!==JSON.stringify(playerSummary?.home);
         playerSummary=stats;
+        if(avatarsChanged&&activeTab==='You')show(activeTab);
         if(marketChanged&&activeTab==='Market')show(activeTab);
         if(marketChanged&&activeTab==='You'){const old=document.querySelector('.carried-inventory');if(old)old.replaceWith(carriedInventory());}
         if(!stats.stale&&Array.isArray(stats.estate?.properties)){
           portfolio=new Map(stats.estate.properties.map(p=>[p.id,p]));portfolioCap=stats.estate.cap;
-          if(estateChanged&&activeTab==='Home')show(activeTab);
         }
+        if(estateChanged&&activeTab==='Home')show(activeTab);
         if(!stats.stale&&stats.availability?.district===district&&Array.isArray(stats.people)){
           const next=stats.people.filter(p=>typeof p.name==='string');
           if(avatarsChanged||JSON.stringify(next)!==JSON.stringify(present)){present=next;if(activeTab==='People')show(activeTab);}

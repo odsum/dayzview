@@ -2,6 +2,17 @@
 
 [Back to README](../README.md)
 
+## 0.17.37 — Personal alerts
+
+- Game profile and online People use the room account's actual avatar, independent of nicknames.
+- Home pins the latest 25 private personal incidents, including robberies, raids, attacks, police and hospital outcomes, even without a property. The updated engine supplies history after reload.
+- Reputation uses descriptive tiers; new Gilded items have individual WebP artwork.
+- All camera sizes share a flexible, scrollable overlay with a 500 ms hover delay. Smaller transparent health/XP rings use heart/star icons below LV at upper left; location and nickname remain at lower right.
+- Larger message avatars, subtle shadows and compact padding. The onscreen message input no longer has a YouTube shortcut pill; sidebar YouTube stays unchanged.
+- Custom camera kick and ban buttons require confirmation, with the existing role rules intact.
+
+Compatible with engine migration 023; earlier engines continue to show existing home property incident history.
+
 ## 0.17.36 — Visual polish
 
 - Dimmed game district backgrounds with a static painted gradient, separate

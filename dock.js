@@ -5,7 +5,7 @@
   const ctx = window.__SUI_CTX;
   const { users, el } = ctx;
 
-  const DOCK_WIDTH = 420, DOCK_HEIGHT = 102, POSITION_KEY = 'dayzview:dock-position';
+  const DOCK_WIDTH = 420, DOCK_HEIGHT = 80, POSITION_KEY = 'dayzview:dock-position';
   const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const prefix = () => String(ctx.F().gamePrefix || '?');
 
@@ -17,13 +17,12 @@
     const form = el('form');
     form.append(input);
 
-    const shortcuts = el('div', 'shortcut-pills');
     const mentions = el('div', 'mention-pills');
     mentions.hidden = true;
     const dock = el('div', 'dock');
     const dragHandle = el('div', 'dock-drag-handle');
     dragHandle.setAttribute('aria-label', 'Drag message box');
-    dock.append(dragHandle, shortcuts, mentions, form);
+    dock.append(dragHandle, mentions, form);
 
     const accent = () => {
       dock.style.setProperty('--room-accent', ctx.roomAccent || '#60a5fa');
@@ -33,15 +32,6 @@
     accent();
 
     const caretToEnd = () => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
-
-    for (const { label, command, space } of [
-      { label: 'YouTube', command: 'youtube', space: true },
-    ]) {
-      const pill = el('button', 'pill', label);
-      pill.type = 'button';
-      pill.onclick = () => { input.value = `${prefix()}${command}${space ? ' ' : ''}`; caretToEnd(); };
-      shortcuts.append(pill);
-    }
 
     // ---- @mentions ----
     const showMentions = (query) => {

@@ -487,6 +487,54 @@ window.DZV = {
       "meta": {
         "heal": 14
       }
+    },
+    {
+      "shortcut": 40,
+      "key": "pearl-necklace",
+      "name": "Pearl Necklace",
+      "emoji": "📿",
+      "price": 180,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 41,
+      "key": "gemstone-earrings",
+      "name": "Gemstone Earrings",
+      "emoji": "💎",
+      "price": 275,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 42,
+      "key": "silk-clutch",
+      "name": "Silk Clutch",
+      "emoji": "👝",
+      "price": 220,
+      "meta": {
+        "slot": "utility",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 43,
+      "key": "boutique-sunglasses",
+      "name": "Boutique Sunglasses",
+      "emoji": "🕶️",
+      "price": 95,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "common"
+      }
     }
   ],
   "BUSINESSES": [
@@ -604,7 +652,11 @@ window.DZV = {
         "gold-chain",
         "signet-ring",
         "leather-purse",
-        "designer-handbag"
+        "designer-handbag",
+        "pearl-necklace",
+        "gemstone-earrings",
+        "silk-clutch",
+        "boutique-sunglasses"
       ]
     }
   ],
