@@ -29,6 +29,7 @@ test('side panel reads server district, renders live market art and preserves di
   const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
     tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
     runtime:{sendMessage:async({op,payload})=>{if(op==='events'){const events=newsEvents;newsEvents=[];return{events,cursor:events.at(-1)?.id??0};}
+      if(op==='profile-avatar'){assert.equal(payload.tabId,1);assert.equal(payload.username,'player');return{data:'data:image/webp;base64,UklGRg=='};}
       if(op==='catalog')return {catalog:serverCatalog};
       if(op==='player-summary')return {profile:{name:'Game Name',reputation:25,level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
         home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]},...marketState};
@@ -78,10 +79,21 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(descendants(main).some(n=>n.src?.endsWith('businesses/street-market.webp')));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
   assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/ReputationRespected/);assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp'));assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  const inventoryAccordion=descendants(main).find(n=>n.dataset.section==='You:Inventory');
+  assert.ok(inventoryAccordion.open);inventoryAccordion.open=false;inventoryAccordion.ontoggle();
+  const bankAccordion=descendants(main).find(n=>n.dataset.section==='You:Bank');
+  assert.equal(bankAccordion.open,false);bankAccordion.open=true;bankAccordion.ontoggle();
+  const selfAvatar=descendants(main).find(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp');
+  await selfAvatar.onerror();assert.match(selfAvatar.src,/^data:image\/webp/);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
+  assert.equal(descendants(main).find(n=>n.dataset.section==='You:Inventory').open,false);
+  assert.equal(descendants(main).find(n=>n.dataset.section==='You:Bank').open,true);
+  assert.ok(descendants(main).some(n=>n.src==='data:image/webp;base64,UklGRg=='));
   const price=descendants(main).find(n=>n.attrs['aria-label']==='Asking price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
   price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell 1 420 2'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='People')});
-  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/offline_account/')));assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp'));
+  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/offline_account/cached/small_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='data:image/webp;base64,UklGRg=='));
   marketState.home={home:null,incidents:[],alerts:[{type:'crime.mugged',text:'You were robbed of 30 credits.',at},{type:'home.raid.alert',text:'Your vault was targeted.',at}]};storageHook({},'session');await pause(180);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});assert.match(main.text,/Pinned personal alerts/);assert.match(main.text,/You were robbed of 30 credits/);assert.match(main.text,/Your vault was targeted/);assert.match(main.text,/You do not have a home base yet/);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});

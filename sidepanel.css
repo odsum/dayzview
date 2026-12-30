@@ -275,3 +275,18 @@ body[data-setup=true] :is(#hud,#focus,#reply,main,nav){display:none!important}
 .incident-heading time{color:#b8a8ab;font-size:10px}
 .personal-incident p{margin:4px 0 0;font-size:11px;color:#e2d9d9;line-height:1.45}
 .property-security-history summary{cursor:pointer;color:#c7b9a3;font-size:11px;padding:4px 0}
+
+/* Collapsible player sections, with pinned profile and home incidents outside. */
+.section-accordion{margin:7px 0;min-width:0;border:1px solid #ffffff18;border-radius:7px;background:#171b1e;overflow:hidden}
+.section-summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;font-size:12px;font-weight:750;color:#e6d8b8}
+.section-summary::-webkit-details-marker{display:none}
+.section-summary::after{content:'';width:7px;height:7px;flex:none;border:solid #b5ab95;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 0;transition:transform .15s}
+.section-accordion[open]>.section-summary::after{transform:rotate(225deg);margin-top:4px}
+.section-summary:hover{background:#ffffff08}
+.section-summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.section-accordion[open]>.section-summary{border-bottom:1px solid #ffffff13}
+.accordion-content{padding:8px;min-width:0}
+.accordion-content>.acts:first-child{margin-top:0}
+.section-summary>.store-banner{border:0;margin:0;padding:0;background:none;flex:1;min-width:0}
+.section-summary .store-banner img{width:30px;height:30px}
+.home-dashboard .section-accordion{margin:0}

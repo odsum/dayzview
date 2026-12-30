@@ -4,7 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 let chromium;try{({chromium}=require('playwright'));}catch{}
 const executable=process.env.DAYZVIEW_TEST_CHROMIUM||'';
 const available=!!chromium&&(fs.existsSync(executable)||fs.existsSync(chromium.executablePath()));
-test('camera overlay centers, fits the reserved HUD rows, wraps and delays across all tile sizes',{skip:!available},async()=>{
+test('camera overlay centers, fits beside the reserved HUD column, wraps and delays across all tile sizes',{skip:!available},async()=>{
  const browser=await chromium.launch({headless:true,executablePath:fs.existsSync(executable)?executable:undefined,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:900,height:600}});
@@ -26,13 +26,14 @@ test('camera overlay centers, fits the reserved HUD rows, wraps and delays acros
    await page.mouse.move(20+w/2,20+h/2);
    const state=()=>page.evaluate(()=>{
     const c=document.getElementById('host').shadowRoot.querySelector('.cam'),r=e=>{const {left,right,top,bottom,width,height}=e.getBoundingClientRect();return {left,right,top,bottom,width,height};},t=c.querySelector('.cam-tools'),b=c.querySelector('.cam-bottom-controls'),l=c.querySelector('.cam-level'),g=c.querySelector('.cam-center-actions');
-    return {cam:r(c),tools:r(t),bottom:r(b),level:r(l),group:r(g),visibility:getComputedStyle(t).visibility,childVisibility:getComputedStyle(g).visibility,scroll:t.scrollHeight>=t.clientHeight,ring:getComputedStyle(c.querySelector('.cam-health')).backgroundColor};
+    return {cam:r(c),tools:r(t),bottom:r(b),level:r(l),health:r(c.querySelector('.cam-health')),xp:r(c.querySelector('.cam-xp')),group:r(g),visibility:getComputedStyle(t).visibility,childVisibility:getComputedStyle(g).visibility,scroll:t.scrollHeight>=t.clientHeight,ring:getComputedStyle(c.querySelector('.cam-health')).backgroundColor};
    });
    const before=await state();assert.equal(before.visibility,'hidden');assert.equal(before.childVisibility,'hidden');
    await page.waitForTimeout(550);
    const a=await state();assert.equal(a.visibility,'visible');assert.equal(a.childVisibility,'visible');
    assert.ok(a.tools.left>=a.cam.left && a.tools.right<=a.cam.right);
-   assert.ok(a.level.bottom<=a.tools.top+1 && a.tools.bottom<=a.bottom.top+1);
+   assert.ok(a.level.right<=a.tools.left+1 && a.tools.bottom<=a.bottom.top+1,'HUD and controls use distinct grid columns');
+   assert.ok(a.health.bottom<=a.xp.top+1,'XP ring stacks under health');
    assert.ok(Math.abs((a.group.left+a.group.right)/2-(a.tools.left+a.tools.right)/2)<=8);
    assert.ok(a.level.left-a.cam.left<=12);assert.equal(a.ring,'rgba(0, 0, 0, 0)');
    assert.ok(a.scroll);

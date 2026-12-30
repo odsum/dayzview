@@ -407,11 +407,37 @@
 
     // ---- Member list ----
     const entries = new Map();   // handle -> parts
+    let openMember = null, memberSeq = 0;
+    const toggleMember = handle => {
+      openMember = openMember === handle ? null : handle;
+      for (const [id,item] of entries) {
+        const expanded = id === openMember;
+        item.toggle.setAttribute('aria-expanded', String(expanded));
+        item.details.hidden = !expanded;
+        item.entry.classList.toggle('member-open', expanded);
+      }
+    };
+    const cameraActive = (handle,user) =>
+      (Array.isArray(user?.broadcasting) && user.broadcasting.includes('video')) ||
+      !!N.broadcast(handle)?.video ||
+      [...ctx.cams.values()].some(c=>String(c.owner)===String(handle)&&!!c.video);
     const buildEntry = (handle, name, user) => {
       const entry = el('div', 'member');
       const avatar = ctx.createAvatar(name, user, 'member-avatar');
       avatar.dataset.user = handle;
       const label = el('span', 'member-name', name);
+      const header = el('div','member-header');
+      const toggle = el('button','member-toggle');
+      toggle.type = 'button';
+      const chevron = el('span','member-chevron'); chevron.append(ctx.icon('chevron-down'));
+      toggle.append(avatar,label,chevron);
+      toggle.setAttribute('aria-expanded',String(openMember===handle));
+      const details = el('div','member-details');
+      details.id = 'member-details-'+(++memberSeq);
+      toggle.setAttribute('aria-controls',details.id);
+      toggle.onclick = () => { if(!side.classList.contains('expanded')){selectSection('room');open();} if(!N.isSelf(handle))toggleMember(handle); };
+      details.hidden = openMember!==handle;
+      entry.classList.toggle('member-open',openMember===handle);
       const volume = el('label', 'member-vol');
       volume.title = `Volume for ${name}`;
       const slider = range('member-range', `${name} volume`);
@@ -426,9 +452,23 @@
       hide.onclick = (e) => { e.stopPropagation(); ctx.toggleUserHidden(handle); };
       ignore.onclick = (e) => { e.stopPropagation(); ctx.toggleUserIgnored(handle); };
       pm.onclick = (e) => { e.stopPropagation(); ctx.privateMessage(handle); };
-      actions.append(hide, ignore, pm);
-      entry.append(avatar, label, volume, actions);
-      return { entry, avatar, label, volume, slider, value, hide, ignore, pm, name };
+      actions.append(pm, hide, ignore);
+      const moderation = el('div','member-moderation');
+      moderation.setAttribute('aria-label','Moderation actions');
+      const closeCam = ctx.iconButton('video-off', 'Close camera', 'ibtn xs');
+      const kick = ctx.iconButton('log-out','Kick user','ibtn xs');
+      const ban = ctx.iconButton('ban','Ban user','ibtn xs');
+      for(const [button,action,label] of [[closeCam,'close','Close camera for'],[kick,'kick','Kick'],[ban,'ban','Ban']]){
+        ctx.setLabel(button,label+' '+name);
+        button.onclick=()=>{if(ctx.canModerateUser(handle)&&(action!=='close'||cameraActive(handle,users.get(handle))))N.moderationAction(handle,action);};
+      }
+      moderation.append(closeCam,kick,ban);
+      moderation.hidden=true;
+      header.append(toggle,volume);
+      details.append(actions,moderation);
+      entry.append(header,details);
+      return { entry, avatar, label, toggle, details, volume, slider, value, hide, ignore, pm, moderation, closeCam, name,
+        avatarKey:JSON.stringify([user.username,user.avatar,user.guest]) };
     };
 
     const renderMembers = () => {
@@ -436,13 +476,13 @@
       const {ranked,ranks,list,choice}=window.DZVMemberFilter.filter(ctx.order,{choice:memberFilter.value,exists:h=>users.has(h),role:roleOf,volume:ctx.userVolume,isSelf:N.isSelf});
       const keep = new Set(list);
       for (const [handle, item] of entries) {
-        if (!keep.has(handle)) { item.entry.remove(); entries.delete(handle); }
+        if (!keep.has(handle)) { item.entry.remove(); entries.delete(handle); if(openMember===handle)openMember=null; }
       }
       list.forEach((handle, i) => {
         const user = users.get(handle);
         const name = user.nick || user.username || String(handle);
         let item = entries.get(handle);
-        if (item && item.name !== name) { item.entry.remove(); entries.delete(handle); item = null; }   // renamed: redraw the initial
+        if (item && (item.name !== name || item.avatarKey!==JSON.stringify([user.username,user.avatar,user.guest]))) { item.entry.remove(); entries.delete(handle); item = null; }   // renamed: redraw the initial
         if (!item) { item = buildEntry(handle, name, user); entries.set(handle, item); members.append(item.entry); }
 
         const member = N.member(handle);
@@ -452,7 +492,8 @@
         const level=String(ctx.userVolume(handle));
         const self=N.isSelf(handle),rank=ranks.get(handle);
         const isHidden=ctx.hiddenUsers.has(handle),isIgnored=ctx.ignoredUsers.has(handle);
-        const key=JSON.stringify([nameBg,nameColor,avatarColor,level,self,rank,i,isHidden,isIgnored]);
+        const mayModerate=!self&&ctx.canModerateUser(handle),onCam=mayModerate&&cameraActive(handle,user);
+        const key=JSON.stringify([nameBg,nameColor,avatarColor,level,self,rank,i,isHidden,isIgnored,mayModerate,onCam]);
         if(item.renderKey===key)return;
         item.renderKey=key;
         item.label.style.backgroundColor=nameBg;
@@ -461,7 +502,9 @@
         if(item.slider.value!==level)item.slider.value=level;
         item.value.textContent=`${level}%`;
         item.volume.hidden=self;
-        item.pm.hidden=self;
+        item.pm.hidden=self;item.toggle.classList.toggle('self-member',self);
+        item.hide.hidden=self; item.ignore.hidden=self;
+        item.moderation.hidden=!mayModerate;item.closeCam.hidden=!onCam;
         item.entry.style.order=i;
         item.entry.classList.toggle('extra',i>=RAIL_AVATARS);
         for(const r of [1,2,3])item.entry.classList.toggle(`rank-${r}`,rank===r-1);
@@ -482,6 +525,8 @@
     memberFilter.value='ranked';
     memberFilter.addEventListener('change',()=>{members.scrollTop=0;renderMembers();});
     ctx.subscribe('people', renderMembers);
+    ctx.subscribe('broadcast', renderMembers);
+    ctx.subscribe('reset',()=>{toggleMember(null);renderMembers();});
 
     // ---- "Speaking" pills (top right): keyed, so only changes animate ----
     const speakerOverlay = el('aside', 'speaking');

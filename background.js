@@ -154,6 +154,9 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(message?.op==='operator-authenticate'){
     operatorAuthenticate(message,sender).then(reply,()=>reply({error:'Engine authentication request failed'}));return true;
   }
+  if(message?.op==='profile-avatar'){
+    profileAvatar(message,sender).then(reply,()=>reply({}));return true;
+  }
   if(message?.op==='player-summary'){
     playerSummary(message,sender).then(reply,()=>reply({error:'Player data unavailable'}));return true;
   }

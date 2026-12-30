@@ -275,3 +275,26 @@ test('new broadcasts bypass cached discovery and reconnect reuses fresh native v
  assert.equal(ctx.cams.get(laterVideo).owner,'100');
  cleanup.slice().reverse().forEach(fn=>fn());
 });
+
+
+test('precision touchpad pinch over a visible camera button resizes, while ordinary clicks remain actions',()=>{
+ const f=fluidFixture(),{cam,rect,center,e,fire,flush,canvas,cleanup}=f;
+ const a=cam(0),initial=rect(a),p=center(a);
+ fire('pointerdown',e(a,p,1,'mouse',a.pmButton));assert.equal(canvas.captures.size,0);
+ let prevented=0;
+ for(let i=0;i<12;i++)fire('wheel',{...e(a,p,1,'mouse',a.pmButton),ctrlKey:true,deltaY:-5,preventDefault(){prevented++;}});
+ flush();assert.equal(prevented,12);assert.ok(rect(a)[2]>initial[2]);
+ cleanup.slice().reverse().forEach(fn=>fn());
+});
+
+
+test('two-finger pinch may begin on a camera action button without stealing a single tap',()=>{
+ const f=fluidFixture(),{cam,rect,center,e,fire,flush,canvas,cleanup}=f;
+ const a=cam(0),old=rect(a),p=center(a),left={x:p.x-30,y:p.y},right={x:p.x+30,y:p.y};
+ fire('pointerdown',e(a,left,1,'touch',a.pmButton));assert.equal(canvas.captures.size,0);
+ fire('pointerup',e(a,left,1,'touch',a.pmButton));assert.equal(canvas.captures.size,0);
+ fire('pointerdown',e(a,left,1,'touch',a.pmButton));
+ fire('pointerdown',e(a,right,2,'touch',a.voteUp));assert.equal(canvas.captures.size,2);
+ fire('pointermove',e(a,{x:p.x-80,y:p.y},1,'touch'));fire('pointermove',e(a,{x:p.x+80,y:p.y},2,'touch'));
+ flush();assert.ok(rect(a)[2]>old[2]);cleanup.slice().reverse().forEach(fn=>fn());
+});

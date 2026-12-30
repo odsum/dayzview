@@ -10,7 +10,7 @@
     ? (map.get(key) ?? map.get(String(key)))
     : (map?.[key] ?? map?.[String(key)]));
   const ROLE_WORDS = {
-    owner: 'owner', roomowner: 'owner', creator: 'owner',
+    admin: 'admin', administrator: 'admin', owner: 'owner', roomowner: 'owner', creator: 'owner',
     super: 'super', superuser: 'super', superadmin: 'super',
     mod: 'mod', moderator: 'mod',
     operator: 'operator', op: 'operator',
@@ -22,7 +22,7 @@
     const member = mapGet(site()?.Userlist?.User, handle);
     if (!member) return null;
     const level = Number(member.mod);
-    const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+    const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
     if (Number.isInteger(level) && levels[level]) return levels[level];
     for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
       const role = nativeRoleWord(member[key]);
@@ -70,6 +70,7 @@
       return true;
     },
     moderationAction(handle, action) {
+      if(!['close','kick','ban'].includes(action)||(!users.has(String(handle))&&!N.member(handle)))return false;
       const selfHandle = N.selfHandle();
       if (selfHandle != null && String(handle) === String(selfHandle)) return false;
       const actorRole = ctx.selfRole || ctx.roleOf?.(String(selfHandle)) || nativeRoleOf(String(selfHandle));

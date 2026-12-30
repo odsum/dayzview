@@ -13,7 +13,7 @@ window.__SUI_THEME = `
 *, *::before, *::after { box-sizing: border-box; }
 /* The collapsed rail always owns a viewport strip. The expanded panel
    intentionally floats above the stage without changing camera geometry. */
-.app { --room-inset: 10px; --room-side-inset: 5px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
+.app { --room-inset: 5px; --room-side-inset: 5px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
   background: rgba(11, 13, 18, .82); color: var(--ink);
   font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .room-stage {
@@ -210,15 +210,24 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .member-name { flex: 1 1 auto; min-width: 0; padding: 3px 10px; overflow: hidden; border-radius: 999px; background: #ffffff12; color: #dce5f7;
   font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity var(--fast); }
 .side.expanded .member-name { opacity: 1; transition: opacity var(--med) ease .06s; }
-/* Volume and actions slide in beside the name when the row is hovered or focused. */
-.member-vol { display: flex; align-items: center; gap: 6px; flex: none; width: 0; overflow: hidden; opacity: 0;
-  transition: width var(--med) var(--ease), opacity var(--fast); }
-.member-actions { display: flex; flex: none; gap: 1px; width: 0; overflow: hidden; opacity: 0;
-  transition: width var(--med) var(--ease), opacity var(--fast); }
-.side.expanded .member:hover .member-vol, .side.expanded .member:focus-within .member-vol { width: 84px; opacity: 1; }
-.side.expanded .member:hover .member-actions, .side.expanded .member:focus-within .member-actions { width: 74px; opacity: 1; }
-.member-range { width: 46px; flex: none; }
-.member-vol-value { width: 28px; flex: none; color: var(--ink-dim); font-size: 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.member-header{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
+.member-toggle{display:flex;align-items:center;gap:5px;min-width:0;flex:1;cursor:pointer;border:0;padding:0;background:none;color:inherit;text-align:left}
+.member-toggle:focus-visible{outline:2px solid var(--room-accent);outline-offset:2px;border-radius:8px}
+.member-chevron{display:grid;place-items:center;width:13px;flex:none;color:var(--ink-dim)}
+.member-chevron .icon{width:12px;height:12px;transition:transform .15s ease}
+.member-toggle.self-member .member-chevron{visibility:hidden}
+.member-open .member-chevron .icon{transform:rotate(180deg)}
+.member-vol{display:flex;align-items:center;gap:3px;flex:none}
+.member-range{width:clamp(27px,4vw,48px);flex:none}
+.member-vol-value{width:27px;flex:none;color:var(--ink-dim);font-size:10px;text-align:right;font-variant-numeric:tabular-nums}
+.member-details{display:grid;gap:4px;padding:3px 0 3px 33px}
+.member-actions,.member-moderation{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.member-moderation{border-top:1px solid #ffffff16;padding-top:5px;color:#e8a19a}
+.member-moderation .ibtn{color:inherit}
+.side.expanded .member{height:auto;min-height:34px;flex-direction:column;align-items:stretch;gap:2px;padding:3px 5px}
+.side.expanded .member.member-open{background:#ffffff0c;border:1px solid #ffffff13}
+.side:not(.expanded) :is(.member-name,.member-chevron,.member-vol,.member-details){display:none!important}
+.side:not(.expanded) .member-toggle{flex:none}
 .members-more { display: grid; place-items: center; width: 34px; height: 34px; margin: -8px 0 0 6px; flex: none;
   border: 2px solid #0b0d12; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 12px; font-weight: 700;
   max-height: 34px; transition: max-height var(--med) var(--ease), opacity var(--fast), margin var(--med) var(--ease); }
@@ -350,7 +359,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 3px 0; overflow: hidden; contain: paint; }
+.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 2px 0; overflow: hidden; contain: paint; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 7px; overflow: auto;
@@ -517,13 +526,11 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* ===== Narrow windows ===== */
 @media (max-width: 900px) {
-  .app { --room-inset: 8px; }
   .chat { top: 50px; width: min(340px, 75vw, 100%); }
   :host { --panel: min(280px, 60vw); }
 }
 @media (hover: none) {
   .cam-hover-controls, .cam-moderation-actions { opacity: 1; pointer-events: auto; transform: none; }
-  .member-actions { width: 74px; opacity: 1; }
 }
 /* Short motion only: people who ask for less motion get state changes without the travel. */
 @media (prefers-reduced-motion: reduce) {
@@ -610,7 +617,7 @@ window.__SUI_THEME += `
 .side.expanded .media,.side.expanded[data-section="private"] .media,.side.expanded .media-self{display:flex;flex-direction:row;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-start}
 .side.expanded .media-btn,.side.expanded[data-section="private"] .media .media-btn{width:34px;height:34px;flex:none}
 .side.expanded .media-btn .lbl{display:none}
-.side.expanded .member{height:32px;gap:6px}
+
 .side.expanded .member-avatar{width:28px;height:28px}
 .side.expanded .member-name{padding:2px 6px;font-size:11px}
 .cam-level{position:absolute;top:6px;right:7px;z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:2px;padding:3px 5px;border-radius:4px;background:#1119;color:#fff;font-size:10px;font-weight:800;letter-spacing:.035em;text-shadow:0 1px 4px #000;pointer-events:none;opacity:.32;transition:opacity var(--fast)}
@@ -772,23 +779,23 @@ window.__SUI_THEME += `
 
 window.__SUI_THEME += `
 /* Responsive HUD: upper-left player status, bottom-right location and nickname. */
-.cam{--ring-size:calc(var(--cam-font) + var(--cam-pad) + 1px)}
+.cam{--ring-size:calc(var(--cam-font) + var(--cam-pad) + 4px)}
 .cam-bottom-controls{z-index:7;left:var(--cam-inset);right:var(--cam-inset);width:auto;max-width:none;gap:var(--cam-gap);justify-content:flex-end;align-items:flex-end;flex-wrap:wrap;pointer-events:none}
 .cam .cam-bottom-controls .nick{visibility:visible!important;opacity:1;pointer-events:auto;width:max-content;max-width:100%;min-width:0;flex:0 0 auto}
 .cam .nick .cam-name{width:auto;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2}
 
-.cam .cam-level{position:relative;grid-column:1;grid-row:1;inset:auto;z-index:7;justify-self:start;align-self:start;flex-direction:column;align-items:flex-start;gap:2px;margin:var(--cam-inset) var(--cam-inset) 0;padding:0;max-width:calc(100% - 2 * var(--cam-inset));min-width:0;border:0;background:transparent;opacity:.52;color:#fff;transition:opacity .18s;pointer-events:auto;font-size:var(--cam-font);letter-spacing:.025em}
+.cam .cam-level{position:relative;grid-column:1;grid-row:1 / -1;inset:auto;z-index:7;justify-self:start;align-self:start;flex-direction:column;align-items:flex-start;gap:2px;margin:var(--cam-inset) var(--cam-inset) 0;padding:0;max-width:100%;min-width:0;min-height:0;max-height:calc(100% - var(--cam-inset));overflow:hidden;border:0;background:transparent;opacity:.33;color:#fff;transition:opacity .18s;pointer-events:auto;font-size:var(--cam-font);letter-spacing:.025em}
 .cam:hover .cam-level,.cam:focus-within .cam-level{opacity:1}
-.cam-level-row{display:flex;flex:0 1 auto;min-width:0;flex-wrap:wrap;gap:var(--cam-gap)}
+.cam-level-row{display:flex;flex:0 1 auto;min-width:0;flex-direction:column;align-items:center;gap:var(--cam-gap)}
 .cam-level-text,.cam-location{background:#101318b5;padding:var(--cam-pad);border-radius:999px;white-space:nowrap}
 .cam-bottom-controls .cam-location{min-width:0;max-width:min(90px,100%);justify-content:flex-end;font-size:var(--cam-loc);opacity:.52;transition:opacity .18s;pointer-events:auto}
 .cam:hover .cam-location,.cam:focus-within .cam-location{opacity:1}
-.cam[data-size=tiny] .cam-level{flex-direction:row;align-items:center;flex-wrap:wrap;gap:var(--cam-gap)}
-/* Actual HUD height is measured by grid layout, not estimated from the font. */
-.cam{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.cam[data-size=tiny] .cam-level{gap:var(--cam-gap);align-items:flex-start}
+/* The HUD has a separate column: even the smallest tile can never place controls behind the stats. */
+.cam{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
 .cam>video{position:absolute;inset:0}
-.cam-bottom-controls{position:relative;grid-column:1;grid-row:3;inset:auto;margin:0 var(--cam-inset) var(--cam-inset);min-width:0}
-.cam-tools{position:relative;grid-column:1;grid-row:2;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;gap:var(--cam-gap);padding:var(--cam-inset);background:#10131b66;visibility:hidden;pointer-events:none;transition:visibility 0s linear 450ms}
+.cam-bottom-controls{position:relative;grid-column:2;grid-row:2;inset:auto;margin:0 var(--cam-inset) var(--cam-inset);min-width:0}
+.cam-tools{position:relative;grid-column:2;grid-row:1;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;gap:var(--cam-gap);padding:var(--cam-inset);background:transparent;visibility:hidden;pointer-events:none;transition:visibility 0s linear 450ms}
 .cam .cam-tools :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions){position:static;inset:auto;margin:0;padding:0;width:100%;min-width:0;max-width:100%;height:auto;flex:none;flex-wrap:wrap;justify-content:center;align-items:center;transform:none;opacity:1;background:none;gap:var(--cam-gap);visibility:inherit;pointer-events:inherit;transition:none}
 .cam .cam-tools .cam-hover-actions{flex-wrap:wrap;justify-content:center;gap:var(--cam-gap)}
 .cam .cam-hover-volume{max-width:100%;min-width:0}
@@ -814,4 +821,18 @@ window.__SUI_THEME += `
 .yt-volume-pill .yt-rail-close{color:#fca5a5;flex:none}
 .yt-volume-pill .yt-rail-close:not(:disabled):hover,.yt-head .yt-head-close:not(:disabled):hover{background:#a23742;color:#fff}
 .yt-volume-pill .yt-rail-close:disabled,.yt-head .yt-head-close:disabled{opacity:.4}
+`;
+
+window.__SUI_THEME += `
+.yt-requester,.yt-notice-meta small{display:flex;align-items:center;gap:4px;min-width:0}
+.yt-requester-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt-requester-avatar{position:relative;display:grid;place-items:center;flex:none;width:19px;height:19px;border:1px solid #fff3;border-radius:50%;overflow:hidden;background:#2b3246;color:#e0e7f5;font-size:9px;font-weight:700}
+.yt-requester-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.yt-requester-avatar.has-image .yt-requester-avatar-fallback{display:none}
+/* A pinch must target the camera surface, not the covering controls layer.
+   The actual controls remain clickable; the rest is transparent to input. */
+.cams.fluid-mode .cam-tools{touch-action:none;pointer-events:none!important;background:transparent}
+.cams.fluid-mode .cam .cam-tools :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions,.cam-hover-actions){pointer-events:none}
+.cams.fluid-mode .cam .cam-tools :is(button,input,label){pointer-events:auto;touch-action:none}
+.cams.fluid-mode :is(.fluid-held,.fluid-dragging) .cam-tools :is(button,input,label),.cams.fluid-mode.fluid-pinching .cam-tools :is(button,input,label){pointer-events:none!important}
 `;

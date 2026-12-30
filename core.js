@@ -123,9 +123,9 @@
     return (Number.isFinite(score) ? score : 0) + votes;
   };
 
-  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
   const ROLE_WORDS = {
-    owner: 'owner', roomowner: 'owner', creator: 'owner',
+    admin: 'admin', administrator: 'admin', owner: 'owner', roomowner: 'owner', creator: 'owner',
     super: 'super', superuser: 'super', superadmin: 'super',
     mod: 'mod', moderator: 'mod',
     operator: 'operator', op: 'operator',
@@ -171,13 +171,13 @@
     const normalized = typeof role === 'string'
       ? ROLE_WORDS[role.toLowerCase().trim().replace(/[_\s-]+/g, '')] ?? null
       : null;
-    return { operator: 1, mod: 2, super: 3, owner: 4 }[normalized] ?? 0;
+    return { operator: 1, mod: 2, super: 3, owner: 4, admin: 5 }[normalized] ?? 0;
   };
   ctx.canModerateRoles = (actorRole, targetRole) =>
-    ctx.roleRank(actorRole) > 0 && ctx.roleRank(targetRole) > 0 &&
+    ctx.roleRank(actorRole) >= 2 &&
     ctx.roleRank(actorRole) > ctx.roleRank(targetRole);
   ctx.canModerateUser = (handle) => {
-    if (handle == null) return false;
+    if (handle == null || (!ctx.users.has(String(handle)) && !ctx.native?.member?.(handle))) return false;
     const selfHandle = ctx.native?.selfHandle?.() ?? ctx.selfHandle;
     if (selfHandle != null && String(handle) === String(selfHandle)) return false;
     const actorRole = ctx.selfRole || ctx.roleOf(String(selfHandle)) || ctx.native?.roleOf?.(String(selfHandle));

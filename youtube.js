@@ -43,7 +43,11 @@
     const id = [t.videoId, t.video_id, t.videoid, source.videoId, source.video_id, source.videoid, source.id, t.id, fromThumb].map(videoId).find(Boolean) || '';
     const actor = t.addedBy || source.addedBy || t.user || source.user || t.actor || source.actor;
     const handle = t.handle ?? source.handle ?? actor?.handle;
+    const account=text(t.username || source.username || actor?.username || (handle!=null?ctx.users?.get(String(handle))?.username:''));
     return {
+      requesterUsername: /^[a-z0-9_.-]{1,64}$/i.test(account)&&account.toLowerCase()!=='guest'?account.toLowerCase():'',
+      requesterHandle:handle!=null?String(handle):'',
+
       id, thumbnail: /^https:\/\/(?:i\.ytimg\.com|img\.youtube\.com)\//i.test(thumbnail) ? thumbnail : '', queueid: text(t.queueid ?? t.queueId ?? source.queueid ?? source.queueId),
       title: text(t.title || t.name || source.title || source.name),
       duration: Number(t.duration ?? source.duration) || 0,
@@ -51,6 +55,33 @@
         || (handle != null ? ctx.users?.get(String(handle))?.nick || ctx.users?.get(String(handle))?.username : '')),
     };
   };
+  const requesterIdentity=t=>{
+    const username=t.requesterUsername||'';
+    const handle=t.requesterHandle;
+    let user=handle?ctx.users?.get(String(handle)):null;
+    if(user&&username&&text(user.username).toLowerCase()!==username)user=null;
+    if(!user&&username)user=[...(ctx.users?.values()??[])].find(u=>text(u.username).toLowerCase()===username);
+    if(!user&&!username&&t.requester){
+      const name=text(t.requester).toLowerCase(),rows=[...(ctx.users?.values()??[])];
+      const account=rows.filter(u=>text(u.username).toLowerCase()===name);
+      const nick=rows.filter(u=>text(u.nick).toLowerCase()===name);
+      user=account.length===1?account[0]:nick.length===1?nick[0]:null;
+    }
+    // The native playlist carries the account username, not a game nickname.
+    // A departed DJ can still have a public cached profile image.
+    if(!user&&username)user={username,avatar:1};
+    return user;
+  };
+  const requesterKey=t=>{const u=requesterIdentity(t);return JSON.stringify([t.requester,t.requesterUsername,t.requesterHandle,u?.username,u?.avatar]);};
+  const renderRequester=(node,t,prefix='',suffix='')=>{
+    const key=requesterKey(t)+'|'+prefix+'|'+suffix;
+    if(node.dataset.requesterKey===key)return;
+    node.dataset.requesterKey=key;
+    const user=requesterIdentity(t);
+    const avatar=t.requester&&user?ctx.createAvatar?.(t.requester,user,'yt-requester-avatar'):null;
+    node.replaceChildren(...(avatar?[avatar]:[]),el('span','yt-requester-text',t.requester?prefix+t.requester+suffix:suffix.replace(/^ · /,'')));
+  };
+  ctx.subscribe('people',()=>{dirty=true;});
   const valid = t => !!(t.id || t.queueid || t.title);
   const same = (a,b) => !!a && !!b && (a.queueid && b.queueid ? a.queueid === b.queueid :
     a.id && b.id ? a.id === b.id : !a.queueid && !b.queueid && !!a.title && a.title === b.title);
@@ -458,7 +489,7 @@
     const hideNotice = () => {ctx.clear(noticeTimer);notice.hidden=true;announced=null;};
     const drawNotice = cur => {
       noticeTitle.textContent=cur.title || 'YouTube video';
-      noticeBy.textContent=cur.requester ? `Queued by ${cur.requester}` : 'Room playlist';
+      renderRequester(noticeBy,cur,'Queued by ',cur.requester?'':'Room playlist');
     };
     ctx.subscribe('youtube-started',cur=>{
       if(!railVisible())return;
@@ -515,8 +546,7 @@
       const num = el('span', 'yt-num');
       const meta = el('span', 'yt-item-meta');
       meta.append(el('b', '', t.title || 'YouTube video'));
-      const detail=[t.duration ? clock(t.duration) : '',t.requester].filter(Boolean).join(' · ');
-      if(detail) meta.append(el('small', '', detail));
+      if(t.requester||t.duration){const detail=el('small','yt-requester');renderRequester(detail,t,'',t.duration?(t.requester?' · ':'')+clock(t.duration):'');meta.append(detail);}
       a.append(num, thumb(t.id, 'yt-thumb sm',t.thumbnail), meta);
       li.append(a);
       if(t.queueid){
@@ -545,7 +575,7 @@
       if (playing) {
         nowTitle.textContent = cur.title || 'YouTube video';
         now.title = nowTitle.textContent;
-        nowRequester.textContent=cur.requester ? `Queued by ${cur.requester}` : '';
+        renderRequester(nowRequester,cur,'Queued by ');
         if (shownId !== (cur.thumbnail || cur.id)) {                               // new video: new thumbnail, bar restarts
           shownId = cur.thumbnail || cur.id;
           now.firstChild.replaceWith(thumb(cur.id, 'yt-thumb',cur.thumbnail));
@@ -558,7 +588,7 @@
         const key = t.queueid || `${t.id || t.title}#${i}`;
         keep.add(key);
         let li = items.get(key);
-        const signature=JSON.stringify(t);
+        const signature=JSON.stringify(t)+'|'+requesterKey(t);
         if (!li || li.dataset.track!==signature) {if(li)li.remove();li=buildItem(t);li.dataset.track=signature;items.set(key,li);}
         const remove = li.querySelector('.yt-remove');
         if (remove) remove.disabled = !mutationReady() || pendingRemovals.has(t.queueid);

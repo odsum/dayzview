@@ -2,6 +2,16 @@
 
 [Back to README](../README.md)
 
+## 0.17.38 — Accordions
+
+- Health and XP rings stack vertically, slightly larger and fainter until hovered. The HUD has its own column, outside camera controls.
+- Room member rows expand on click; nickname and volume remain at the top. The first row contains PM, hide and ignore; moderators see permitted close-camera, kick and ban actions. Kick and ban still require confirmation.
+- Player panel sections collapse independently and remember their state during routine refresh. Home incident alerts and the profile dashboard remain visible.
+- Playlist entries, now playing and collapsed playback notices resolve the DJ's account avatar. The game panel can retrieve cached public StumbleChat avatars through the existing extension worker when a direct image is blocked.
+- Pinch and Squeeze captures touchpad zoom even over camera controls; the blank overlay surface no longer intercepts gestures. Reduced outer camera spacing.
+
+Extension-only; no new permissions or database migrations.
+
 ## 0.17.37 — Personal alerts
 
 - Game profile and online People use the room account's actual avatar, independent of nicknames.

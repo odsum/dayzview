@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const code=fs.readFileSync(require.resolve('../engine.js'),'utf8'),DZVMode=require('../mode.js');
 const base='https://engine.example',url=base+'/v1/rooms/alpha',sender={id:'ext',url:'chrome-extension://ext/sidepanel.html',frameId:0};
 const profile='👤 Alice\n⭐ Level 4 · 360/800 XP · ❤️ 93\n🤝 Rep 12 · 🚨 clean\n💼 Courier · 🏴 no crew\n💵 Wallet 200 · 🏦 Bank 1234';
-function setup({legacy=false,roomWindow=null,nativeRows=[]}={}){
+function setup({legacy=false,roomWindow=null,nativeRows=[],avatarFetch=null}={}){
   let now=10000,fail=false,gate=null;
   const local={enabled:true,botEnabled:false,serverUrl:base},session={'tab:7':{room:'alpha',url,username:'alice',token:'private-token',enteredAt:100}};
   const requests=[],storage=obj=>({get:async keys=>Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,obj[k]])),set:async vals=>Object.assign(obj,vals),remove:async key=>delete obj[key]});
@@ -11,9 +11,9 @@ function setup({legacy=false,roomWindow=null,nativeRows=[]}={}){
   if(roomWindow)chrome.scripting={executeScript:async({func})=>[{result:vm.runInNewContext('('+func.toString()+')()',{
     window:roomWindow,location:{origin:'https://stumblechat.com',pathname:'/room/alpha'},URL,document:{querySelectorAll:()=>nativeRows}
   })}]};
-  const fetch=async(u,o)=>{requests.push({u,o});if(gate)await gate;if(fail)throw new Error('offline');if(legacy&&u.endsWith('/panel-state'))return{ok:false,status:404,json:async()=>({error:'not found'})};return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
+  const fetch=async(u,o)=>{requests.push({u,o});if(u.startsWith('https://stumblechat.com/')&&avatarFetch)return avatarFetch(u,o);if(gate)await gate;if(fail)throw new Error('offline');if(legacy&&u.endsWith('/panel-state'))return{ok:false,status:404,json:async()=>({error:'not found'})};return{ok:true,status:200,json:async()=>({reply:{ok:true,action:'profile.get',text:profile}})};};
   class Clock extends Date{static now(){return now;}}
-  const ctx=vm.createContext({chrome,DZVMode,fetch,AbortSignal,Date:Clock,console,crypto});
+  const ctx=vm.createContext({chrome,DZVMode,fetch,AbortSignal,Date:Clock,console,crypto,btoa});
   vm.runInContext(code,ctx);
   return {ctx,local,session,requests,advance:ms=>now+=ms,fail:()=>fail=true,setGate:p=>gate=p};
 }
@@ -92,4 +92,22 @@ test('player summary uses only live room accounts, preserves native avatar URL a
  assert.equal((await call(regular)).roomAvatars.regularuser.online,true);
  const disconnected=setup({roomWindow:{wss:{readyState:3}},nativeRows:rows});
  assert.deepEqual(JSON.parse(JSON.stringify((await call(disconnected)).roomAvatars)),{});
+});
+
+
+test('avatar fallback is scoped to the active player panel, bounded and cached without engine credentials',async()=>{
+ const bytes=Uint8Array.from([82,73,70,70,1,2,3,4,87,69,66,80]);
+ const h=setup({avatarFetch:async()=>new Response(bytes,{headers:{'content-type':'image/webp','content-length':String(bytes.length)}})});
+ const avatar=(username,s=sender)=>h.ctx.profileAvatar({payload:{tabId:7,username}},s);
+ assert.equal((await avatar('ALICE')).data,'data:image/webp;base64,'+Buffer.from(bytes).toString('base64'));
+ assert.equal(h.requests.length,1);assert.equal(h.requests[0].u,'https://stumblechat.com/profile/alice/cached/small_avatar.webp');
+ assert.equal(h.requests[0].o.headers,undefined);assert.equal(h.requests[0].o.redirect,'error');
+ await avatar('alice');assert.equal(h.requests.length,1);
+ assert.equal((await avatar('alice',{...sender,url:'https://stumblechat.com/room/alpha'})).error,'player panel only');
+ await avatar('https://evil.example');await avatar('..');assert.equal(h.requests.length,1);
+ h.local.botEnabled=true;assert.equal((await avatar('alice')).data,undefined);
+ const bad=setup({avatarFetch:async()=>new Response('<html>Not an avatar</html>',{headers:{'content-type':'text/html'}})});
+ assert.equal((await bad.ctx.profileAvatar({payload:{tabId:7,username:'alice'}},sender)).data,undefined);
+ const oversized=setup({avatarFetch:async()=>new Response(new Uint8Array(300*1024),{headers:{'content-type':'image/webp'}})});
+ assert.equal((await oversized.ctx.profileAvatar({payload:{tabId:7,username:'alice'}},sender)).data,undefined);
 });
