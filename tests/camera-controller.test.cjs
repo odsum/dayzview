@@ -30,7 +30,7 @@ function fixture(storage=new Map()){
    video.srcObject={id:'stream'+i,active:true,getTracks:()=>[track],getAudioTracks:()=>[]};
    wrapper.append(video);body.append(wrapper);sources.push({video,wrapper,stream:video.srcObject});
  }
- const document={body,hidden:false,createComment:()=>new Element('comment'),querySelectorAll(sel){
+ const document={body,hidden:false,createElementNS:(_ns,tag)=>new Element(tag),createComment:()=>new Element('comment'),querySelectorAll(sel){
    assert.equal(sel,'video');discoveries++;return sources.filter(x=>x.video.parentNode===x.wrapper).map(x=>x.video);
  }};
  const users=new Map(sources.map((_,i)=>[String(i),{nick:'User '+i,username:'user'+i,guest:0}]));
@@ -79,7 +79,7 @@ test('camera labels preserve the entire nickname and update its tooltip when the
  ctx.syncCams(now);flush();
  const cam=ctx.cams.get(video);
  assert.equal(cam.name.textContent,'Nickname_Long_16');
- assert.equal(cam.health.children[0].iconName,'heart');assert.equal(cam.xp.children[0].iconName,'star');assert.equal(cam.node.children[1],cam.levelBadge);assert.equal(cam.bottomControls.children[0],cam.location);
+ assert.equal(cam.health.children[0].getAttribute('viewBox'),'0 0 24 24');assert.equal(cam.health.children[0].children[1].getAttribute('pathLength'),'100');assert.equal(cam.health.children[1].iconName,'heart');assert.equal(cam.xp.children[1].iconName,'star');assert.equal(cam.node.children[1],cam.levelBadge);assert.equal(cam.bottomControls.children[0],cam.location);
  assert.equal(cam.label.title,'Nickname_Long_16');
  ctx.users.get('1').nick='New_Nickname_123';
  ctx.usersVersion++;ctx.syncCams(now+2000);flush();
@@ -227,7 +227,8 @@ test('center minimize button moves a camera to the shared avatar bar without cha
  ctx.syncCams(Date.now());flush();
  const cam=ctx.cams.get(sources[1].video),stream=cam.video.srcObject;
  let nativeCalls=0;ctx.toggleUserHidden=()=>nativeCalls++;
- assert.ok(cam.centerActions.children.includes(cam.hideButton));
+ assert.ok(cam.centerActions.children.some(p=>p.children.includes(cam.hideButton)));
+ assert.deepEqual(cam.centerActions.children.map(p=>p.getAttribute('aria-label')),['Room actions','Game actions','Camera votes']);
  cam.hideButton.listeners.click({preventDefault(){},stopPropagation(){}});flush();
  assert.equal(cam.manualCollapsed,true);assert.equal(cam.node.hidden,true);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
  const ranked=canvas.children.find(n=>n.className?.includes('ranked-avatar-rail'));

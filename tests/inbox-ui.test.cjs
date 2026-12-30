@@ -56,3 +56,12 @@ test('actual inbox UI: total badge, rail avatars, search, private composer and m
   assert.equal(ui.inbox.querySelector('.pm-count').textContent,'2');
   ui.wrap.querySelector('.pm-conversation-head').children[0].click();assert.equal(ctx.pm.active,null);
 });
+
+test('inbox hover remove control clears the corresponding thread and rail shortcut without selecting it',()=>{
+ const h=setup(); h.receive('2','private');h.receive('3','another');h.ui.inbox.click();
+ const row=h.ui.wrap.querySelectorAll('.pm-thread-row').find(r=>r.querySelector('.pm-thread').dataset.handle==='2');
+ const close=row.querySelector('.pm-thread-close');assert.equal(close.title,'Remove conversation with Alice');close.click();
+ assert.equal(h.ctx.pm.active,null);assert.equal(h.ctx.pm.total,1);assert.equal(h.ui.wrap.querySelectorAll('.pm-thread').length,1);
+ assert.equal(h.ui.rail.querySelectorAll('.pm-shortcut').length,1);assert.equal(h.frames.length,0);
+ h.receive('2','new');assert.equal(h.ui.rail.querySelectorAll('.pm-shortcut').length,2);
+});

@@ -22,6 +22,7 @@ let tabId = null, seat = null, seatKey = '', looked = '', shown = 0, events = []
 let activeTab = 'Streets', refreshing = false, rerun = false;
 const inflight=new Set();
 let playerSummary=null,lastReply=null,portfolio=null,commandDirectory=[],travelOpen=false,peopleFilter='all';
+let activityHistory=[],replyTimer=null,serverInputValue=null;
 const display=s=>window.DZVCommandText.display(s,configuredPrefix);
 const dollar = n => '$' + Number(n).toLocaleString('en-US');
 const item = key => ITEMS.find(x => x.key === key);
@@ -78,34 +79,37 @@ function playerAvatar(n){
   const username=String(n.username??(n.self?seat?.username:'')??'').trim().toLowerCase();
   const current=Object.hasOwn(roomAvatars,username)?roomAvatars[username]:null;
   const fallback=icon('user');
-  // Profile image is independent of presence. Do not silently replace a
-  // real registered account with a generic icon if the roster is late.
   if(!/^[a-z0-9_.-]{1,64}$/.test(username)||['guest','.','..'].includes(username))return fallback;
   if(current?.avatar===false||current?.avatar===0||current?.avatar==='0')return fallback;
-  // A profile uses the account, never its mutable game nickname. If native
-  // presence has not loaded yet, the signed-in player's cached URL is valid.
-  const defaultUrl='https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/small_avatar.webp';
-  let src=defaultUrl;
+  // Use the account's cached large avatar (used in native profiles), not an
+  // enlarged room thumbnail. Keep the current cache-busting query if supplied.
+  const base='https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/';
+  let small=base+'small_avatar.webp',large=base+'large_avatar.webp';
   if(typeof current?.avatar==='string'&&current.avatar!=='1'){
-    try{const url=new URL(current.avatar,'https://stumblechat.com');if(url.origin==='https://stumblechat.com'&&!url.username&&!url.password)src=url.href;}catch{}
-  }
-  const img=el('img','game-art player-avatar');img.alt=n.name||username;img.loading='lazy';img.referrerPolicy='no-referrer';const cacheKey=username+'|'+src;
-  const cached=avatarSources.get(cacheKey);
-  if(cached?.until>Date.now()&&!cached.src)return fallback;
-  img.src=cached?.until>Date.now()?cached.src:src;
-  const remember=value=>{avatarSources.set(cacheKey,{src:value,until:Date.now()+(value?600000:60000)});while(avatarSources.size>120)avatarSources.delete(avatarSources.keys().next().value);};
-  img.onerror=async()=>{
-    // Extension-origin images may be rejected by the site's resource policy.
-    // Fetch only the public cached account avatar via the extension worker.
-    img.onerror=null;const activeKey=seatKey;
-    if(img.src.startsWith('data:')){remember(null);img.replaceWith(fallback);return;}
-    try{
-      const result=await chrome.runtime.sendMessage({op:'profile-avatar',payload:{tabId,username}});
-      if(activeKey===seatKey&&typeof result?.data==='string'&&result.data.startsWith('data:image/')){
-        remember(result.data);img.onerror=()=>{remember(null);img.replaceWith(fallback);};img.src=result.data;return;
+    try{const url=new URL(current.avatar,'https://stumblechat.com');
+      if(url.origin==='https://stumblechat.com'&&!url.username&&!url.password&&[new URL(small).pathname,new URL(large).pathname].includes(url.pathname)){
+        small+=url.search;large+=url.search;
       }
     }catch{}
-    if(activeKey===seatKey)remember(null);img.replaceWith(fallback);
+  }
+  const img=el('img','game-art player-avatar');img.alt=n.name||username;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';const cacheKey=username+'|'+large;
+  const cached=avatarSources.get(cacheKey);
+  if(cached?.until>Date.now()&&!cached.src)return fallback;
+  img.src=cached?.until>Date.now()?cached.src:large;
+  const avatarSeat=seatKey;
+  const remember=value=>{if(avatarSeat!==seatKey)return;avatarSources.set(cacheKey,{src:value,until:Date.now()+(value?600000:60000)});while(avatarSources.size>32)avatarSources.delete(avatarSources.keys().next().value);};
+  const fail=()=>{remember(null);img.replaceWith(fallback);};
+  img.onerror=async()=>{
+    img.onerror=null;const activeKey=seatKey;
+    if(img.src.startsWith('data:')||img.src===small){fail();return;}
+    try{
+      const result=await chrome.runtime.sendMessage({op:'profile-avatar',payload:{tabId,username,size:'large'}});
+      if(activeKey!==seatKey)return;
+      if(typeof result?.data==='string'&&result.data.startsWith('data:image/')){
+        remember(result.data);img.onerror=fail;img.src=result.data;return;
+      }
+    }catch{}
+    if(activeKey===seatKey){img.onerror=fail;img.onload=()=>remember(small);img.src=small;}
   };return img;
 }
 function reputationLabel(value){
@@ -208,24 +212,36 @@ const personalAlertTitles={'home.raid.alert':'Home incident','crime.mugged':'Str
 function propertyIncident(i){
   return el('article','incident',el('b','',i.outcome==='arrested'?'Suspect arrested':i.outcome==='success'?(i.vaultOpened===false?'Vault stayed locked':'Vault breached'):'Attempt stopped'),el('small','',i.property+' · '+i.attacker+(i.sleeping?' · Sleeping':'')+(i.alarm?' · Alarm triggered':'')+(i.patrol?' · Police detail':'')+' · Loss '+dollar(i.loss)+(i.lostItem?' + '+i.lostItem:'')));
 }
-function homeAlerts(details){
+function personalAlerts(details){
   const incidents=details?.incidents??[],hasAlerts=Array.isArray(details?.alerts);
-  // Old engines supply property incidents only. Never use unfiltered public news
-  // to infer a victim's identity or pull another player's personal information.
+  // Old engines supply property incidents only. Never infer a victim from
+  // public news or show another player's personal information.
   const alerts=hasAlerts?details.alerts.filter(a=>Object.hasOwn(personalAlertTitles,a.type)&&typeof a.text==='string'):[];
+  const hasRaid=alerts.some(a=>a.type==='home.raid.alert');
+  return {incidents,alerts,hasRaid,includeIncidents:!hasAlerts||!hasRaid};
+}
+function alertCount(details){
+  const {incidents,alerts,includeIncidents}=personalAlerts(details);
+  return alerts.length+(includeIncidents?incidents.length:0);
+}
+function homeAlerts(details){
+  const {incidents,alerts,hasRaid,includeIncidents}=personalAlerts(details);
   const cards=alerts.map(a=>{
     const date=new Date(a.at),when=Number.isFinite(+date)?date.toLocaleString():'';
     return el('article','incident personal-incident',el('div','incident-heading',icon('bell'),el('b','',personalAlertTitles[a.type]),when?el('time','',when):null),el('p','',display(a.text)));
   });
-  if(!hasAlerts||!alerts.some(a=>a.type==='home.raid.alert'))cards.push(...incidents.map(propertyIncident));
-  return el('section','home-alerts',el('div','home-alert-heading',icon('bell'),el('h2','','Pinned personal alerts'),el('span','alert-count',String(cards.length))),
+  if(includeIncidents)cards.push(...incidents.map(propertyIncident));
+  return el('section','home-alerts',
     cards.length?el('div','home-incidents',...cards):text(details?'No personal incidents recorded.':'Waiting for your personal history.'),
-    hasAlerts&&alerts.some(a=>a.type==='home.raid.alert')&&incidents.length?el('details','property-security-history',el('summary','','Property security details'),el('div','home-incidents',...incidents.map(propertyIncident))):null);
+    hasRaid&&incidents.length?el('details','property-security-history',el('summary','','Property security details'),el('div','home-incidents',...incidents.map(propertyIncident))):null);
+}
+function pinnedHomeAlerts(details){
+  return accordion('Home:Personal alerts','Pinned personal alerts · '+alertCount(details),[homeAlerts(details),row(jump('Open Alerts','Alerts'))],false);
 }
 function homeDashboard(){
   const details=playerSummary?.home,home=details?.home;
   if(!details)return el('section','home-dashboard',el('h2','','Home base'),text('Connect to the updated engine to load your home.'),row(act('Home status','home status')));
-  if(!home)return el('section','home-dashboard',homeAlerts(details),el('h2','','Home base'),text('You do not have a home base yet. Buy a property below and choose Set home to unlock your vault and security. Until then, carried valuables are at risk.'),row(jump('Open inventory','You')));
+  if(!home)return el('section','home-dashboard',pinnedHomeAlerts(details),el('h2','','Home base'),text('You do not have a home base yet. Buy a property below and choose Set home to unlock your vault and security. Until then, carried valuables are at risk.'),row(jump('Open inventory','You')));
   const stash=el('div','home-vault',el('small','','HOUSE VAULT'),el('b','',dollar(home.vault)),el('small','',home.here?'Access available':'Travel home to access vault'));
   const bag=details.bag??[],stored=home.valuables??[],carried=bag.filter(i=>i.valuable||item(i.key)?.meta?.valuable);
   const security=home.security;
@@ -234,7 +250,7 @@ function homeDashboard(){
     el('article','security-option',icon('shield'),el('div','',el('b','','Basic alarm'),el('small','',security.alarm?'Installed · Permanent':'Reduces successful raids and alerts police')),act(security.alarm?'Installed':'Install · '+dollar(security.alarmCost),'home alarm')),
     el('article','security-option',icon('shield-check'),el('div','',el('b','','Police detail'),el('small','',patrol?'Active · '+Math.ceil((Date.parse(security.patrolUntil)-Date.now())/60000)+' min left':'NPC patrol · '+Math.ceil(security.patrolSeconds/60)+' min')),act(patrol?'On duty':'Hire · '+dollar(security.patrolCost),'home police'))):null;
   return el('section','home-dashboard',
-    homeAlerts(details),el('div','home-banner',image(A.ref('district',home.district),icon('home')),el('div','',el('small','','YOUR BASE'),el('h2','',home.name),el('small','',home.districtName)),act(home.here?'Home district':'Go home','home go')),
+    pinnedHomeAlerts(details),el('div','home-banner',image(A.ref('district',home.district),icon('home')),el('div','',el('small','','YOUR BASE'),el('h2','',home.name),el('small','',home.districtName)),act(home.here?'Home district':'Go home','home go')),
     ...accordionize([
       el('h2','','House vault'),stash,text('Vault cash and stored valuables are exposed to home raids. Carried valuables are exposed to street robbery.'),
       row(...[50,100,500].flatMap(n=>[act('Store '+dollar(n),'vault deposit '+n),act('Take '+dollar(n),'vault withdraw '+n)])),
@@ -292,7 +308,7 @@ function characterDashboard(){
 }
 function playerPanel(){
   const advanced=el('details','player-options',el('summary','','More actions & commands'),row(act('Profile','me'),act('Bag','inv'),act('Gear','gear'),act('Crew','crew'),act('Court & bail','court'),act('Hospital','hospital'),act('Academy','academy'),act('Help','help'),act('Licence','licence'),act('Cases','cases'),act('Leave crew','crew leave'),act('Prices','prices'),act('Stash','stash'),act('Skills','skills'),act('Grow plots','grow')),commandPanel());
-  return [characterDashboard(),accordion('You:Inventory','Inventory · '+(playerSummary?.availability?.inventory??playerSummary?.home?.bag??[]).length,[carriedInventory()],true),accordion('You:Bank','Bank',[row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]),accordion('You:Commands','More actions & commands',[...Array.from(advanced.children).slice(1)])];
+  return [accordion('You:Profile','Profile',[characterDashboard()],true),accordion('You:Inventory','Inventory · '+(playerSummary?.availability?.inventory??playerSummary?.home?.bag??[]).length,[carriedInventory()],true),accordion('You:Bank','Bank',[row(act('Balance','bank'),...[50,100,500].flatMap(n=>[act('Deposit '+dollar(n),'deposit '+n),act('Take '+dollar(n),'withdraw '+n)]))]),accordion('You:Commands','More actions & commands',[...Array.from(advanced.children).slice(1)])];
 }
 function peoplePanel(){
   const people=peopleHere().filter(n=>peopleFilter==='all'||(peopleFilter==='players'?!n.npc:peopleFilter==='npcs'?n.npc:n.relationship===peopleFilter));
@@ -344,14 +360,19 @@ const TABS = {
   Home:['home',estate],
   People:['users',()=>!district?whereAreYou():peoplePanel()],
   You:['user',playerPanel],
-  News:['bell',()=>[el('div','paper',el('h2','','City news'),Object.assign(el('div'),{id:'summary'}),el('h2','','Latest stories'),Object.assign(el('div'),{id:'news'}),el('div','law',el('h2','','Police brief'),Object.assign(el('ul'),{id:'police'})))]]
+  Alerts:['bell',()=>[
+    accordion('Alerts:Personal','Personal alerts · '+alertCount(playerSummary?.home),[homeAlerts(playerSummary?.home)],true),
+    accordion('Alerts:Activity','Your activity · '+activityHistory.length,activityHistory.length?activityHistory.map(x=>activityCard(x,true)):[text('Your recent game responses will appear here.')],true)
+  ]],
+  News:['newspaper',()=>[el('div','paper',el('h2','','City news'),Object.assign(el('div'),{id:'summary'}),el('h2','','Latest stories'),Object.assign(el('div'),{id:'news'}),el('div','law',el('h2','','Police brief'),Object.assign(el('ul'),{id:'police'})))]]
 };
 function show(name,clear=false) {
   if (!TABS[name]) return;
   activeTab=name;
+  if(document.body?.dataset)document.body.dataset.tab=name;
   for(const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current',String(b.dataset.tab===name));
   document.querySelector('main').replaceChildren(...(catalogNotice()?[text(catalogNotice())]:[]),...accordionize(TABS[name][1](),name));
-  if(clear){lastReply=null;$('reply').replaceChildren();}
+  if(clear){lastReply=null;clearTimeout(replyTimer);$('reply').replaceChildren();}
   if(name==='News') renderWire();
   lock();
 }
@@ -420,14 +441,32 @@ function parseMissions(x){
   return rowsOf(x).slice(1).flatMap(line=>{const m=line.match(/^#(\d+)\s+(.+?)\s+\((.+?)\):/u);if(!m)return[];
     const template=A.match(m[2],['mission'])[0];return[{code:Number(m[1]),title:A.entry(template)?.title??m[2],boss:m[3],line,accepted:/⌛|⏳ yours/.test(line),quick:/\?gig \d+/.test(line),travel:/\?go ([a-z0-9_-]+)\b/.exec(line)?.[1]}];});
 }
-function say(x){
-  lastReply=x;
+function activityCard(x,withTime=false,existingView=null){
   const command=verbOf(x), parsed={label:x.action?ctx.wire.labelOf(x.action):'Server',ok:x.ok,rows:rowsOf(x),visual:x.visual};
-  const v=ctx.game.view({command,username:seat?.username??'',parsed});
-  const note=el('article','note-card',el('span','note-tile',image(v.art,icon(v.icon))),el('span','note-title',el('b','',v.label),el('small','',x.ok?'Server confirmed':'Game response')),
+  const v=existingView??ctx.game.view({command,username:seat?.username??'',parsed});
+  const date=new Date(x.at??0);
+  const note=el('article','note-card',el('span','note-tile',image(v.art,icon(v.icon))),el('span','note-title',el('b','',v.label),el('small','',x.ok?'Server confirmed':'Game response'),withTime&&x.at&&Number.isFinite(+date)?el('time','',date.toLocaleString()):null),
     el('div','note-body',...v.nodes));
-  note.dataset.tone=v.tone; $('reply').replaceChildren(note);
+  note.dataset.tone=v.tone;
+  return note;
+}
+function rememberActivity(x){
+  if(x.silent)return;
+  const record=x.at?x:{...x,at:Date.now()};
+  if(activityHistory.some(a=>a.at===record.at&&a.text===record.text&&a.reply===record.reply))return;
+  activityHistory=[record,...activityHistory].slice(0,20);
+}
+function say(x){
+  lastReply=x;rememberActivity(x);
+  // Command feedback remains immediately visible, but persistent history lives
+  // in Alerts. No permanent response panel consuming game dashboard space.
+  const v=ctx.game.view({command:verbOf(x),username:seat?.username??'',parsed:{label:x.action?ctx.wire.labelOf(x.action):'Server',ok:x.ok,rows:rowsOf(x),visual:x.visual}});
+  const note=activityCard(x,false,v);
+  const close=el('button','dismiss-feedback',icon('x'));close.type='button';close.title='Dismiss response';close.setAttribute('aria-label','Dismiss response');close.onclick=()=>{$('reply').replaceChildren();clearTimeout(replyTimer);};
+  $('reply').replaceChildren(el('div','feedback-card',note,close));
+  clearTimeout(replyTimer);replyTimer=setTimeout(()=>{$('reply').replaceChildren();},12000);replyTimer?.unref?.();
   if(x.ok && v.art?.kind!=='district')focus(v.art);
+  if(activeTab==='Alerts')show(activeTab);
   lock();
 }
 function applyLog(x, display, latest){
@@ -482,18 +521,24 @@ async function refresh(){
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
     const t=tab?.id;
     const {enabled,serverUrl,botEnabled,prefix}=await chrome.storage.local.get({enabled:true,serverUrl:'',botEnabled:false,prefix:'?'});
-    if($('game-setup'))$('game-setup').hidden=!!serverUrl;
-    if(document.body?.dataset)document.body.dataset.setup=String(!serverUrl);
+    const roomMatch=/^https:\/\/stumblechat\.com\/room\/([^/?#]+)/.exec(tab?.url??'');
+    let room=null;try{if(roomMatch)room=decodeURIComponent(roomMatch[1]).toLowerCase();}catch{}
+    if($('room-status'))$('room-status').hidden=!!room;
+    if($('game-server')&&serverInputValue!==serverUrl){$('game-server').value=serverUrl;serverInputValue=serverUrl;}
+    if(document.body?.dataset)document.body.dataset.room=String(!!room);
     const nextPrefix=window.DZVCommandText.valid(prefix)?prefix:'?';
     if(nextPrefix!==configuredPrefix){configuredPrefix=nextPrefix;show(activeTab);if(lastReply)say(lastReply);}
-    if(botEnabled){accordionState.clear();avatarSources.clear();seat=null;seatKey='';resetCatalog(false);lastReply=null;playerSummary=null;portfolio=null;show(activeTab);renderPlayerSummary();$('reply').replaceChildren();lock();return;}
+    if(botEnabled){accordionState.clear();avatarSources.clear();activityHistory=[];clearTimeout(replyTimer);seat=null;seatKey='';resetCatalog(false);lastReply=null;playerSummary=null;portfolio=null;show(activeTab);renderPlayerSummary();$('reply').replaceChildren();lock();return;}
     const s=await chrome.storage.session.get([`tab:${t}`,`log:${t}`]);
-    const roomMatch=/^https:\/\/stumblechat\.com\/room\/([^/?#]+)/.exec(tab?.url??'');
     const stored=s[`tab:${t}`];
-    const next=enabled && serverUrl && roomMatch && stored?.room===decodeURIComponent(roomMatch[1]).toLowerCase() && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
+    const next=enabled && serverUrl && room && stored?.room===room && stored.url?.startsWith(serverUrl.replace(/\/+$/,'')+'/v1/rooms/') ? stored : null;
     const k=next?`${t}:${next.username}:${next.room}:${next.enteredAt??''}`:'';
     tabId=t;seat=next;
-    if(k!==seatKey){accordionState.clear();avatarSources.clear();roomAvatars={};seatKey=k;commandDirectory=[];travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
+    if($('connection-header'))$('connection-header').hidden=!!next;
+    if($('game-setup'))$('game-setup').hidden=!!next||!room;
+    if($('game-setup-state'))$('game-setup-state').textContent=!enabled?'Enable DAYZVIEW in the toolbar popup to connect.':serverUrl?'No active game connection. Open or refresh your room, or change the server below.':'Connect to a HU$TLE City engine to play inside your room.';
+    if(document.body?.dataset)document.body.dataset.setup=String(!next);
+    if(k!==seatKey){activityHistory=[];clearTimeout(replyTimer);accordionState.clear();avatarSources.clear();roomAvatars={};seatKey=k;commandDirectory=[];travelOpen=false;const atlas=$('travel-atlas');if(atlas)atlas.hidden=true;resetCatalog(!!next);lastReply=null;playerSummary=null;events=[];cursor=0;shown=0;looked='';missions=[];nearbyGigs=[];boardLoaded=false;stock=null;present=null;portfolio=null;setDistrict(null);$('reply').replaceChildren();focus(null);hud();show(activeTab);}
     $('status').textContent=!enabled?'DAYZVIEW is off.':seat?'@'+seat.username+' · connected':'Connect a server and open a StumbleChat room.';
     renderPlayerSummary();lock();
     if(!seat)return;
@@ -514,7 +559,7 @@ async function refresh(){
     const logs=(s[`log:${t}`]??[]).filter(x=>!seat.enteredAt||x.at>=seat.enteredAt).slice().reverse();
     const fresh=logs.filter(x=>x.at>shown);
     const latestVisible=fresh.filter(x=>!x.silent).at(-1);
-    for (const x of fresh)applyLog(x,x===latestVisible,x===fresh.at(-1));
+    for (const x of fresh){if(x!==latestVisible)rememberActivity(x);applyLog(x,x===latestVisible,x===fresh.at(-1));}
     if(fresh.length)shown=fresh.at(-1).at;
     if(seat.district && seat.district.slug!==district)setDistrict(seat.district);
     if(!district && looked!==seatKey){looked=seatKey;run('?look',false);}
@@ -542,7 +587,7 @@ async function refresh(){
         if(!stats.stale&&Array.isArray(stats.estate?.properties)){
           portfolio=new Map(stats.estate.properties.map(p=>[p.id,p]));portfolioCap=stats.estate.cap;
         }
-        if(estateChanged&&activeTab==='Home')show(activeTab);
+        if(estateChanged&&['Home','Alerts'].includes(activeTab))show(activeTab);
         if(!stats.stale&&stats.availability?.district===district&&Array.isArray(stats.people)){
           const next=stats.people.filter(p=>typeof p.name==='string');
           if(avatarsChanged||JSON.stringify(next)!==JSON.stringify(present)){present=next;if(activeTab==='People')show(activeTab);}
@@ -552,7 +597,7 @@ async function refresh(){
       else if(playerSummary?.profile)playerSummary={...playerSummary,stale:true};
       if(!playerSummary?.profile&&stats?.error)$('status').textContent='@'+seat.username+' · player stats unavailable';
       renderPlayerSummary();lock();
-      if(activeTab==='You'){const old=document.querySelector('.character-dashboard');if(old)old.replaceWith(characterDashboard());}
+
     }
   } catch(error) { console.warn('[dayzview panel]',error); }
   finally{refreshing=false;if(rerun){rerun=false;requestRefresh();}}

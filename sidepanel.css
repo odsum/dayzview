@@ -290,3 +290,51 @@ body[data-setup=true] :is(#hud,#focus,#reply,main,nav){display:none!important}
 .section-summary>.store-banner{border:0;margin:0;padding:0;background:none;flex:1;min-width:0}
 .section-summary .store-banner img{width:30px;height:30px}
 .home-dashboard .section-accordion{margin:0}
+
+/* Inline connection status in the existing side panel, no splash or redirect. */
+body[data-room=false] :is(#hud,#focus,#reply,main,nav){display:none!important}
+.panel-connection{display:grid;gap:9px;text-align:left;padding:15px;margin:10px;border:1px solid #30454e;border-radius:8px;background:#101b24}
+.panel-connection[hidden]{display:none!important}
+.panel-connection h2{font-size:16px;margin:0;color:#e8e1d1}
+.panel-connection p{line-height:1.5;margin:0;color:var(--muted)}
+.connection-link{display:block;background:#e9b95c;border-radius:5px;color:#111921;font-weight:750;padding:9px;text-align:center;text-decoration:none}
+#game-setup{margin:10px;padding:15px;text-align:left;gap:9px}
+#game-setup input{min-width:0}
+body[data-room=false],body[data-setup=true]{overflow:auto}
+#focus{display:none!important}
+body[data-tab=Alerts] #reply{display:none}
+.feedback-card{position:relative}
+.feedback-card .note-title{padding-right:26px}
+.dismiss-feedback{position:absolute;top:5px;right:3px;display:grid;place-items:center;width:25px;height:25px;padding:4px;background:#19232a}
+.dismiss-feedback .icon{width:14px;height:14px}
+[data-section="Alerts:Activity"] .accordion-content{display:grid;gap:7px}
+[data-section="Alerts:Activity"] .note-card{width:100%;max-width:none;margin:0}
+[data-section="Alerts:Activity"] time{font-size:9px;color:var(--muted)}
+nav{grid-template-columns:repeat(9,minmax(0,1fr))}
+@media(max-width:320px){nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}nav button{min-height:32px;padding:4px 2px}}
+/* Large native profile image; keep the actual pixels and natural smoothing. */
+.player-avatar{image-rendering:auto;object-fit:cover;object-position:center}
+.person-row{grid-template-columns:44px minmax(0,1fr) auto}
+.person-avatar{width:44px;height:44px}
+.character-portrait>.player-avatar{max-width:106px}
+@media(max-width:300px){.person-row{grid-template-columns:36px minmax(0,1fr)}.person-avatar{width:36px;height:36px}}
+
+#connection-header{flex:none;display:flex;align-items:center;gap:10px;padding:14px 15px;background:linear-gradient(115deg,#1c2730,#111920);border-bottom:1px solid #a7854870}
+#connection-header img{width:38px;height:38px;object-fit:contain}
+#connection-header b{display:block;font-size:20px;line-height:1.05;letter-spacing:.02em;color:#f7f6f1}
+#connection-header b span{color:#e9b95c}
+#connection-header small{display:block;font-size:9px;font-weight:650;letter-spacing:.13em;color:#aebcc6;margin-top:4px}
+.connection-state{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:650;color:#e8b46d}
+.state-dot{width:7px;height:7px;border-radius:50%;background:#e8b46d;flex:none;box-shadow:0 0 0 3px #e8b46d18}
+.panel-connection{gap:13px;padding:14px;box-shadow:0 3px 12px #0003}
+.panel-connection h2{font-size:17px;line-height:1.3}
+.connection-actions{display:grid;gap:6px}
+.connection-actions a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:9px;border:1px solid #42545c;border-radius:6px;background:#16232c;color:#eddbad;text-decoration:none}
+.connection-actions a small{grid-row:2;color:#adbcc4;font-size:10px}
+.connection-actions a span{grid-column:2;grid-row:1 / 3;align-self:center;font-size:16px}
+.connection-actions a:hover{border-color:#e9b95c;background:#1b2b35}
+#game-setup form{border-top:1px solid #354650;padding-top:12px;gap:8px}
+#game-setup label{font-weight:700;color:#f3e9d2}
+#game-setup form button{background:#e9b95c;border-color:#e9b95c;color:#17191b;padding:10px}
+.server-hint{color:var(--muted);font-size:10px}
+#game-setup-status:empty{display:none}

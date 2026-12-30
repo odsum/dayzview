@@ -442,27 +442,31 @@ async function profileAvatar({payload={}},sender){
   const tab=await chrome.tabs.get(id),room=roomOf(tab.url),key='tab:'+id;
   const seat=(await chrome.storage.session.get(key))[key];
   if(!room||seat?.room!==room||!seat.token||seat.url!==cfg.serverUrl.replace(/\/+$/,'')+'/v1/rooms/'+encodeURIComponent(room))return {};
-  const cached=avatarCache.get(username);if(cached&&cached.until>Date.now())return cached.result;
-  if(avatarPending.has(username))return avatarPending.get(username);
+  const requested=payload.size==='large'?'large':'small',cacheKey=username+'|'+requested;
+  const cached=avatarCache.get(cacheKey);if(cached&&cached.until>Date.now())return cached.result;
+  if(avatarPending.has(cacheKey))return avatarPending.get(cacheKey);
   // Bound concurrent fetches and retained image bytes in the worker.
   if(avatarPending.size>=12)return {};
   const task=(async()=>{
     let result={};
+    for(const size of requested==='large'?['large','small']:['small']){
     try{
-      const response=await fetch('https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/small_avatar.webp',
+      const response=await fetch('https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/'+size+'_avatar.webp',
         {credentials:'include',redirect:'error',cache:'force-cache',signal:AbortSignal.timeout(5000)});
       const mime=(response.headers.get('content-type')??'').split(';')[0].trim().toLowerCase();
-      const limit=256*1024;
+      const limit=(size==='large'?512:256)*1024;
       if(response.ok&&['image/webp','image/png','image/jpeg','image/gif','image/avif'].includes(mime)&&Number(response.headers.get('content-length')??0)<=limit){
         const reader=response.body.getReader(),chunks=[];let size=0,valid=true;
         while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();valid=false;break;}chunks.push(value);}
         if(valid&&size){let binary='';for(const chunk of chunks)for(let i=0;i<chunk.length;i+=8192)binary+=String.fromCharCode(...chunk.subarray(i,i+8192));result={data:'data:'+mime+';base64,'+btoa(binary)};}
       }
     }catch{}
-    avatarCache.delete(username);avatarCache.set(username,{result,until:Date.now()+(result.data?600000:60000)});
-    while(avatarCache.size>96)avatarCache.delete(avatarCache.keys().next().value);
+    if(result.data)break;
+    }
+    avatarCache.delete(cacheKey);avatarCache.set(cacheKey,{result,until:Date.now()+(result.data?600000:60000)});
+    while(avatarCache.size>32)avatarCache.delete(avatarCache.keys().next().value);
     return result;
   })();
-  avatarPending.set(username,task);
-  try{return await task;}finally{avatarPending.delete(username);}
+  avatarPending.set(cacheKey,task);
+  try{return await task;}finally{avatarPending.delete(cacheKey);}
 }

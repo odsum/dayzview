@@ -17,7 +17,7 @@ test('camera overlay centers, fits beside the reserved HUD column, wraps and del
    const buttons=count=>Array.from({length:count},(_,i)=>'<button class="ibtn glass">'+i+'</button>').join('');
    app.innerHTML='<div class="cam" data-user="u" tabindex="0" style="top:20px;left:20px"><video></video>'+
     '<div class="cam-level"><span class="cam-level-text">LV 5</span><div class="cam-level-row"><span class="cam-health" style="--pct:60"><svg class="icon"></svg></span><span class="cam-xp" style="--pct:40"><svg class="icon"></svg></span></div></div>'+
-    '<div class="cam-tools"><div class="cam-center-actions">'+buttons(6)+'</div><div class="cam-hover-controls"><label class="cam-hover-volume"><input type="range" class="cam-hover-volume-range"></label><div class="cam-hover-actions">'+buttons(1)+'</div></div><div class="cam-moderation-actions">'+buttons(3)+'</div></div>'+
+    '<div class="cam-tools"><div class="cam-center-actions">'+Array.from({length:3},()=>'<div class="cam-action-pill">'+buttons(2)+'</div>').join('')+'</div><div class="cam-hover-controls"><label class="cam-hover-volume"><input type="range" class="cam-hover-volume-range"></label><div class="cam-hover-actions">'+buttons(1)+'</div></div><div class="cam-moderation-actions">'+buttons(3)+'</div></div>'+
     '<div class="cam-bottom-controls"><span class="cam-location">Downtown</span><span class="nick"><span class="cam-name">Nickname_Long_16</span></span></div></div>';
   });
   const check=async(size,w,h)=>{

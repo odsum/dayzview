@@ -13,7 +13,7 @@ window.__SUI_THEME = `
 *, *::before, *::after { box-sizing: border-box; }
 /* The collapsed rail always owns a viewport strip. The expanded panel
    intentionally floats above the stage without changing camera geometry. */
-.app { --room-inset: 5px; --room-side-inset: 5px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
+.app { --room-inset: 0px; --room-side-inset: 0px; position: fixed; inset: 0; z-index: 2147483647; display: block; padding: 0; overflow: hidden;
   background: rgba(11, 13, 18, .82); color: var(--ink);
   font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .room-stage {
@@ -359,7 +359,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 2px 0; overflow: hidden; contain: paint; }
+.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; contain: paint; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 7px; overflow: auto;
@@ -480,7 +480,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .youtube-link:hover { background: #ffffff22; }
 
 /* ===== Cameras ===== */
-.cam { position: absolute; z-index: 2; box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 2px; overflow: hidden; contain: layout style; border: 1px solid #0007; border-radius: var(--cam-radius); background: #000;
+.cam { position: absolute; z-index: 2; box-sizing: border-box; max-width: 100%; max-height: 100%; padding: 0; overflow: hidden; contain: layout style; border: 1px solid #0007; border-radius: var(--cam-radius); background: #000;
   /* No entrance animation or geometry interpolation: camera tiles are live video surfaces. */
   transition: border-color 120ms linear; }
 .cams.resizing .cam, .cams.relayout .cam { transition: none; }
@@ -626,7 +626,7 @@ window.__SUI_THEME += `
 .cam-health{display:block;width:38px;height:4px;border-radius:2px;background:#aa3338;overflow:hidden}
 .cam-health-fill{display:block;height:100%;background:#62d88b}
 .cam-location{display:flex;align-items:center;gap:2px;font-size:9px;font-weight:500;max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cam-location .icon{width:9px;height:9px;flex:none}
+.cam-location .icon{width:calc(var(--cam-loc,9px) + 4px);height:calc(var(--cam-loc,9px) + 4px);flex:none}
 .cam-location span{overflow:hidden;text-overflow:ellipsis}
 .cam-level[hidden],.cam-health[hidden],.cam-location[hidden]{display:none!important}
 @media(hover:none){.cam-level{opacity:.85}}
@@ -650,7 +650,7 @@ window.__SUI_THEME += `
 .app[data-camera-quality=performance] :is(.side,.side.expanded){transition:none}
 .app[data-camera-quality=performance] :is(.msg,.note-card,.speaking-pill,.yt-item,.media-self){animation:none}
 .app[data-camera-quality=performance] .note-track i.drain{animation-timing-function:steps(20,end)}
-.cam{--cam-btn:30px;--cam-icon:16px;--cam-gap:4px;--cam-inset:7px;--cam-volume:72px;--cam-font:11px;--cam-loc:9px;--cam-health:38px;--cam-pad:4px;contain:layout style paint;transition:none;padding:1px}
+.cam{--cam-btn:30px;--cam-icon:16px;--cam-gap:4px;--cam-inset:7px;--cam-volume:72px;--cam-font:11px;--cam-loc:9px;--cam-health:38px;--cam-pad:4px;contain:layout style paint;transition:none;padding:0}
 .cam[data-size=compact]{--cam-btn:24px;--cam-icon:13px;--cam-gap:3px;--cam-inset:4px;--cam-volume:56px;--cam-font:10px;--cam-loc:8px;--cam-health:28px;--cam-pad:3px}
 .cam[data-size=small]{--cam-btn:19px;--cam-icon:11px;--cam-gap:2px;--cam-inset:3px;--cam-volume:42px;--cam-font:9px;--cam-loc:8px;--cam-health:22px;--cam-pad:2px}
 .cam[data-size=tiny]{--cam-btn:15px;--cam-icon:9px;--cam-gap:2px;--cam-inset:2px;--cam-volume:33px;--cam-font:8px;--cam-loc:7px;--cam-health:15px;--cam-pad:1px}
@@ -779,7 +779,10 @@ window.__SUI_THEME += `
 
 window.__SUI_THEME += `
 /* Responsive HUD: upper-left player status, bottom-right location and nickname. */
-.cam{--ring-size:calc(var(--cam-font) + var(--cam-pad) + 4px)}
+.cam{--ring-size:22px}
+.cam[data-size=compact]{--ring-size:20px}
+.cam[data-size=small]{--ring-size:16px}
+.cam[data-size=tiny]{--ring-size:14px}
 .cam-bottom-controls{z-index:7;left:var(--cam-inset);right:var(--cam-inset);width:auto;max-width:none;gap:var(--cam-gap);justify-content:flex-end;align-items:flex-end;flex-wrap:wrap;pointer-events:none}
 .cam .cam-bottom-controls .nick{visibility:visible!important;opacity:1;pointer-events:auto;width:max-content;max-width:100%;min-width:0;flex:0 0 auto}
 .cam .nick .cam-name{width:auto;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;line-height:1.2}
@@ -803,8 +806,11 @@ window.__SUI_THEME += `
 .cam .cam-level :is(.cam-health,.cam-xp){display:grid;place-items:center;width:var(--ring-size);height:var(--ring-size);flex:none;border-radius:50%;background:none;position:relative;overflow:hidden}
 .cam-health{--ring-color:#77df9a;--ring-track:#8d3744aa}
 .cam-xp{--ring-color:#f2ca7e;--ring-track:#41414aaa}
-.cam .cam-level :is(.cam-health,.cam-xp)::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--ring-color) calc(var(--pct)*1%),var(--ring-track) 0);mask:radial-gradient(farthest-side,transparent 65%,#000 69%);pointer-events:none}
-.cam .cam-level :is(.cam-health,.cam-xp) .icon{position:relative;width:55%;height:55%;color:var(--ring-color);stroke-width:2.5;pointer-events:none}
+/* Crisp vector rings at every tile size, with a genuinely transparent centre. */
+.cam-ring{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:2.2;pointer-events:none}
+.cam-ring .ring-track{stroke:var(--ring-track)}
+.cam-ring .ring-progress{stroke:var(--ring-color);stroke-dashoffset:calc(100 - var(--pct,0));stroke-linecap:butt}
+.cam .cam-level :is(.cam-health,.cam-xp) .icon{position:relative;width:55%;height:55%;color:var(--ring-color);stroke-width:2;pointer-events:none}
 .cam .cam-level :is(.cam-health,.cam-xp)[hidden]{display:none!important}
 .cam[data-size=tiny] .cam-location{max-width:49px}
 @media(hover:hover) and (pointer:fine){
@@ -835,4 +841,23 @@ window.__SUI_THEME += `
 .cams.fluid-mode .cam .cam-tools :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions,.cam-hover-actions){pointer-events:none}
 .cams.fluid-mode .cam .cam-tools :is(button,input,label){pointer-events:auto;touch-action:none}
 .cams.fluid-mode :is(.fluid-held,.fluid-dragging) .cam-tools :is(button,input,label),.cams.fluid-mode.fluid-pinching .cam-tools :is(button,input,label){pointer-events:none!important}
+`;
+
+window.__SUI_THEME += `
+/* Inbox remove action is independent of the thread selection button. */
+.pm-thread-row{display:flex;align-items:center;min-width:0;gap:2px}
+.pm-thread-row .pm-thread{flex:1;min-width:0;width:auto}
+.pm-thread-close{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:4px;border-radius:50%;border:1px solid transparent;color:var(--ink-dim);background:transparent;opacity:0;pointer-events:none}
+.pm-thread-close .icon{width:14px;height:14px}
+.pm-thread-row:is(:hover,:focus-within) .pm-thread-close{opacity:1;pointer-events:auto}
+.pm-thread-close:hover,.pm-thread-close:focus-visible{background:#662b34;border-color:#e99c9c;color:#fff}
+@media(hover:none){.pm-thread-close{opacity:1;pointer-events:auto}}
+/* Group only related controls, keeping the camera HUD in its own column. */
+.cam .cam-tools .cam-center-actions{gap:var(--cam-gap)}
+.cam .cam-tools :is(.cam-action-pill,.cam-hover-controls,.cam-moderation-actions){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--cam-gap);width:max-content;max-width:100%;min-width:0;padding:clamp(1px,var(--cam-pad),3px);border:1px solid #c6d0e14a;border-radius:999px;background:#10151bd9;box-sizing:border-box}
+.cam .cam-action-pill:not(:has(>button:not([hidden]))){display:none}
+.cam .cam-tools :is(.cam-action-pill,.cam-hover-controls,.cam-moderation-actions) .ibtn.glass{border:0;border-radius:50%;background:transparent}
+.cam .cam-tools :is(.cam-action-pill,.cam-hover-controls,.cam-moderation-actions) .ibtn.glass:hover{background:#ffffff20}
+.cam .cam-tools :is(.cam-center-actions,.cam-hover-controls,.cam-moderation-actions)[hidden]{display:none!important}
+.cams.fluid-mode .cam-action-pill{pointer-events:none}
 `;

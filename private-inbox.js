@@ -84,26 +84,33 @@
     search.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePicker();newButton.focus();}else if(e.key==='Enter'){e.preventDefault();candidates.querySelector('button')?.click();}});
 
     function makeEntry(t,short){
-      const item=el('button',short?'pm-shortcut':'pm-thread');item.type='button';item.dataset.handle=t.handle;
-      const holder=el('span','pm-avatar-wrap'), unread=badge();holder.append(unread);item.append(holder);
-      let nameNode,preview;
-      if(!short){const info=el('span','pm-thread-info');nameNode=el('b','');preview=el('small','');info.append(nameNode,preview);item.append(info,el('small','pm-thread-time'));}
-      item.onclick=()=>openThread(t.handle);
-      return {item,holder,unread,nameNode,preview,key:null};
+      const open=el('button',short?'pm-shortcut':'pm-thread');open.type='button';open.dataset.handle=t.handle;
+      const item=short?open:el('div','pm-thread-row');
+      const holder=el('span','pm-avatar-wrap'), unread=badge();holder.append(unread);open.append(holder);
+      let nameNode,preview,close;
+      if(!short){
+        const info=el('span','pm-thread-info');nameNode=el('b','');preview=el('small','');info.append(nameNode,preview);open.append(info,el('small','pm-thread-time'));
+        close=button('x','Remove conversation','pm-thread-close');close.type='button';
+        close.onclick=()=>{pm.close(t.handle);(list.querySelector('.pm-thread')??newButton).focus({preventScroll:true});};
+        item.append(open,close);
+      }
+      open.onclick=()=>openThread(t.handle);
+      return {item,open,close,holder,unread,nameNode,preview,key:null};
     }
     function updateEntry(row,t,short){
       const key=avatarKey(t);
       if(key!==row.key){row.holder.replaceChildren(ctx.createAvatar(t.name,t.peer,'pm-avatar'),row.unread);row.key=key;}
       setBadge(row.unread,t.unread);
-      row.item.classList.toggle('unread',!!t.unread);
-      row.item.classList.toggle('selected',pm.active===t.handle);
-      ctx.setLabel(row.item,'Open conversation with '+t.name+(t.unread?', '+t.unread+' unread':''));
-      row.item.classList.toggle('offline',!pm.online(t.handle));
+      row.open.classList.toggle('unread',!!t.unread);
+      row.open.classList.toggle('selected',pm.active===t.handle);
+      ctx.setLabel(row.open,'Open conversation with '+t.name+(t.unread?', '+t.unread+' unread':''));
+      row.open.classList.toggle('offline',!pm.online(t.handle));
       if(!short){
         const last=t.messages.at(-1);
+        ctx.setLabel(row.close,'Remove conversation with '+t.name);
         row.nameNode.textContent=t.name;
         row.preview.textContent=last?(last.out?'You: ':'')+last.text:pm.online(t.handle)?'New conversation':'Offline';
-        row.item.querySelector('.pm-thread-time').textContent=last?time(last.at):'';
+        row.open.querySelector('.pm-thread-time').textContent=last?time(last.at):'';
       }
     }
     function syncEntries(entries,container,threads,short){

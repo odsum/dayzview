@@ -3,13 +3,11 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.17.38 — Accordions** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.17.39 — Clear View** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 
 *Chrome Web Store promotional artwork illustrating the DAYZVIEW experience. Some panels are mock-ups, not live captures of the current release.*
-
-[HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) · One shared gameplay reference maintained in the engine repository.
 
 ## Features
 
@@ -93,7 +91,7 @@ Keeping the same unpacked extension ID preserves your saved settings. Use the to
 - **Operator mode:** host a city for people in the room, including players without DAYZVIEW. Use a neutral host account and a scoped room key.
 - **Native chat:** use your configured prefix and game commands even with the custom layout switched off.
 
-Connect an engine in the toolbar popup; the game is entirely optional. The matching engine for this release uses PostgreSQL migrations through 021_npc_economy.sql.
+Connect an engine in the toolbar popup; the game is entirely optional. The matching engine for this release uses PostgreSQL migrations through 023 for durable personal alerts. No new engine migration is required for this extension release.
 
 [Game engine repository](https://github.com/odsum/engine) · [Game connection and bot setup](docs/GAME-SETUP.md)
 
@@ -102,6 +100,7 @@ Connect an engine in the toolbar popup; the game is entirely optional. The match
 - [DAYZVIEW on GitHub](https://github.com/odsum/dayzview)
 - [HU$TLE City engine on GitHub](https://github.com/odsum/engine)
 - [New Secret Society room](https://stumblechat.com/room/newsecretsociety)
+- [HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) — shared gameplay reference.
 - [Release history](docs/RELEASE-NOTES.md) · [Development and testing](docs/DEVELOPMENT.md) · [Artwork](ARTWORK.md)
 
 DAYZVIEW is an independent community extension. Room media, chat and moderation continue to use StumbleChat's native connection. It does not replace the underlying service.

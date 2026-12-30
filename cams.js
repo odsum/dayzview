@@ -454,8 +454,18 @@
         const name = el('span', 'cam-name');
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;
         const levelText=el('span','cam-level-text');
-        const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');health.append(ctx.icon('heart'));
-        const xp=el('span','cam-xp');xp.hidden=true;xp.setAttribute('role','img');xp.append(ctx.icon('star'));
+        const makeRing=(cls,ic)=>{
+          const ring=el('span',cls);ring.hidden=true;ring.setAttribute('role','img');
+          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+          svg.setAttribute('class','cam-ring');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+          for(const part of ['track','progress']){
+            const c=document.createElementNS(ns,'circle');c.setAttribute('class','ring-'+part);c.setAttribute('cx','12');c.setAttribute('cy','12');c.setAttribute('r','10');c.setAttribute('pathLength','100');
+            if(part==='progress'){c.setAttribute('transform','rotate(-90 12 12)');c.setAttribute('stroke-dasharray','100 100');}
+            svg.append(c);
+          }
+          ring.append(svg,ctx.icon(ic));return ring;
+        };
+        const health=makeRing('cam-health','heart'),xp=makeRing('cam-xp','star');
         const levelRow=el('div','cam-level-row');levelRow.append(health,xp);
         const location=el('span','cam-location');location.hidden=true;
         const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
@@ -496,7 +506,8 @@
         const mugButton=ctx.iconButton('coin','Mug player','ibtn glass cam-game-action');
         const voteUp=ctx.iconButton('arrow-up','Upvote camera','ibtn glass cam-vote');
         const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
-        centerActions.append(pmButton,fightButton,mugButton,hideButton,voteUp,voteDown);
+        const group=(label,...actions)=>{const pill=el('div','cam-action-pill');pill.setAttribute('role','group');pill.setAttribute('aria-label',label);pill.append(...actions);return pill;};
+        centerActions.append(group('Room actions',pmButton,hideButton),group('Game actions',fightButton,mugButton),group('Camera votes',voteUp,voteDown));
         const tools=el('div','cam-tools');
         tools.append(centerActions,hoverControls,moderationActions);
         box.append(video,levelBadge,tools,bottomControls);

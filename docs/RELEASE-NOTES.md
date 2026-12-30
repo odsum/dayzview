@@ -2,6 +2,18 @@
 
 [Back to README](../README.md)
 
+## 0.17.39 — Clear View
+
+- Private inbox rows reveal a remove button on hover or keyboard focus; touch devices show it directly. Removal clears that conversation and its local draft and unread count, not messages on another user's device.
+- Camera surface uses zero outer edge padding, preserving the permanent 5px collapsed-sidebar clearance, ranked aspect-ratio fit and performance limits.
+- Health/XP use crisp SVG rings with transparent centers and responsive sizes. Location pins are larger. Room, game, vote, volume and moderation actions are grouped into distinct outlined pills; the HUD column and pinch controls remain independent.
+- The player panel has an independently collapsible Profile and an Alerts tab, with personal alerts and recent personal game responses in separate accordions. Home retains a collapsible pinned-incident shortcut; command feedback is temporary.
+- Higher-resolution native profile avatars for Profile and People, with bounded cached thumbnail fallback.
+- Inline connection status in the existing side panel: open StumbleChat when no room is active, or get server setup instructions and enter an engine URL if the game is disconnected.
+- Wiki link moved to the bottom of the README.
+
+Extension-only; no new host permissions or database migrations.
+
 ## 0.17.38 — Accordions
 
 - Health and XP rings stack vertically, slightly larger and fainter until hovered. The HUD has its own column, outside camera controls.

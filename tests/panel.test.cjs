@@ -3,33 +3,36 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 class Node{
-  constructor(tag,id){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.disabled=false;this.style={setProperty:(k,v)=>this.style[k]=v,removeProperty:k=>delete this.style[k]};this.classList={toggle:()=>{}};}
+  constructor(tag,id){this.tag=tag;this.id=id;this.children=[];this.dataset={};this.attrs={};this.hidden=false;this.disabled=false;this.style={setProperty:(k,v)=>this.style[k]=v,removeProperty:k=>delete this.style[k]};this.classList={toggle:()=>{}};this.listeners={};}
   append(...kids){this.children.push(...kids);}
   replaceChildren(...kids){this.children=kids;}
   setAttribute(k,v){this.attrs[k]=v;}
   querySelector(tag){return this.children.find(n=>n?.tag===tag);}
   get text(){return (this.textContent??'')+this.children.map(n=>typeof n==='string'?n:n?.text??'').join('');}
   closest(tag){return this.tag===tag?this:null;}
+  addEventListener(name,fn){this.listeners[name]=fn;}
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 test('side panel reads server district, renders live market art and preserves district after item purchase',async()=>{
   const head=new Node('header','hud'),where=new Node('h1','where'),city=new Node('span','city'),status=new Node('p','status'),security=new Node('div','security'),map=new Node('div','map');
   security.append(new Node('b'));const playerSummary=new Node('div','player-summary');const atlas=new Node('div','travel-atlas');atlas.hidden=true;atlas.append(map);head.append(where,city,status,security,playerSummary,atlas);
   const focus=new Node('div','focus'),focusArt=new Node('div','focus-art'),focusName=new Node('b','focus-name');focus.append(focusArt,focusName);
-  const main=new Node('main'),nav=new Node('nav'),reply=new Node('div','reply'),body=new Node('body');body.append(head,focus,main,nav,reply);
+  const main=new Node('main'),nav=new Node('nav'),reply=new Node('div','reply'),body=new Node('body');
+  const roomStatus=new Node('section','room-status'),gameSetup=new Node('section','game-setup'),gameServer=new Node('input','game-server'),setupState=new Node('p','game-setup-state'),connectionHeader=new Node('header','connection-header');const setupForm=new Node('form','game-setup-form'),setupButton=new Node('button'),setupFeedback=new Node('p','game-setup-status');setupForm.append(gameServer,setupButton,setupFeedback);gameSetup.append(setupForm,setupState);
+  body.append(head,focus,main,nav,reply,roomStatus,gameSetup,connectionHeader);
   const descendants=n=>[n,...(n.children??[]).filter(x=>typeof x==='object').flatMap(descendants)];
   const listeners={};
-  const document={createElement:tag=>new Node(tag),getElementById:id=>descendants(body).find(n=>n.id===id),
+  const document={body,createElement:tag=>new Node(tag),getElementById:id=>descendants(body).find(n=>n.id===id),
     querySelector:sel=>descendants(body).find(n=>n.tag===sel),
     querySelectorAll:sel=>sel==='nav button'?nav.children:descendants(body).filter(n=>n.dataset.cmd),
     addEventListener:(k,f)=>listeners[k]=f};
   const at=Date.now(),seat={username:'player',room:'alpha',city:'Port Vale',url:'https://engine.example/v1/rooms/alpha',enteredAt:at-100,district:{slug:'market',name:'Little Italy'}};
   let logs=[{text:'?look',reply:'📍 Little Italy\n🏪 Sal’s Bodega\n👥 Mama Rosalia, Officer Kline, Sal the Clerk',ok:true,action:'city.look',visual:{district:seat.district},at}];
-  let storageHook,botEnabled=false,serverCatalog,marketState={},newsEvents=[];const commands=[];
-  const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl:'https://engine.example',botEnabled})},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
-    tabs:{query:async()=>[{id:1,url:'https://stumblechat.com/room/alpha'}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
-    runtime:{sendMessage:async({op,payload})=>{if(op==='events'){const events=newsEvents;newsEvents=[];return{events,cursor:events.at(-1)?.id??0};}
-      if(op==='profile-avatar'){assert.equal(payload.tabId,1);assert.equal(payload.username,'player');return{data:'data:image/webp;base64,UklGRg=='};}
+  let storageHook,botEnabled=false,serverCatalog,marketState={},newsEvents=[],activeUrl='https://stumblechat.com/room/alpha',serverUrl='https://engine.example',apiCalls=0,grants=[],healthCalls=[];const commands=[];
+  const chrome={storage:{local:{get:async()=>({enabled:true,serverUrl,botEnabled}),set:async update=>{if(update.serverUrl!==undefined)serverUrl=update.serverUrl;}},session:{get:async()=>({'tab:1':seat,'log:1':logs})},onChanged:{addListener:f=>storageHook=f}},
+    permissions:{request:async x=>{grants.push(x);return true;}},tabs:{query:async()=>[{id:1,url:activeUrl}],onActivated:{addListener(){}},onUpdated:{addListener(){}}},
+    runtime:{sendMessage:async({op,payload})=>{apiCalls++;if(op==='events'){const events=newsEvents;newsEvents=[];return{events,cursor:events.at(-1)?.id??0};}
+      if(op==='profile-avatar'){assert.equal(payload.tabId,1);assert.equal(payload.username,'player');assert.equal(payload.size,'large');return{data:'data:image/webp;base64,UklGRg=='};}
       if(op==='catalog')return {catalog:serverCatalog};
       if(op==='player-summary')return {profile:{name:'Game Name',reputation:25,level:4,experience:360,nextLevelAt:800,bank:1234},updatedAt:Date.now(),
         home:{home:{name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,security:{alarm:false,alarmCost:120,patrolCost:100,patrolSeconds:1800,patrolUntil:null}},bag:[{key:'coffee',name:'Double Espresso',quantity:1}],gear:{items:[]},incidents:[]},...marketState};
@@ -40,7 +43,7 @@ test('side panel reads server district, renders live market art and preserves di
       else{action='city.look';visual={district:seat.district};reply='📍 '+seat.district.name;}
       logs.unshift({text,action,visual,reply,ok:true,silent:payload.notify===false,at:Math.max(Date.now(),logs[0].at+1)});storageHook({},'session');return{reply:{text:reply,action,visual,ok:true}};
     }}};
-  const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
+  const win={};const sandbox=vm.createContext({window:win,document,chrome,crypto:require('node:crypto').webcrypto,URL,AbortSignal,fetch:async url=>{healthCalls.push(url);return{ok:true,json:async()=>({ok:true})};},location:{protocol:'chrome-extension:',href:'chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sidepanel.html'},console,setTimeout,clearTimeout,setInterval:()=>0});
   for(const file of ['command-prefix.js','data.js','visuals.js','cardstub.js','game.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),sandbox);
   serverCatalog={...win.DZV,JOBS:win.DZV.JOBS.map(j=>j.key==='dj'?{...j,title:'Live DJ',pay:999}:j)};
   win.__SUI_CTX.icon=()=>new Node('svg');
@@ -78,24 +81,31 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(button('market take coffee 20'));assert.ok(button('market buy 21'));assert.ok(button('market cancel 23'));
   assert.ok(descendants(main).some(n=>n.src?.endsWith('businesses/street-market.webp')));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
-  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/ReputationRespected/);assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp'));assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  assert.match(main.text,/Attack/);assert.match(main.text,/Defence/);assert.match(main.text,/ReputationRespected/);assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/player/cached/large_avatar.webp'));assert.match(main.text,/Inventory/);assert.ok(button('pawn 1'));
+  const profileAccordion=descendants(main).find(n=>n.dataset.section==='You:Profile');assert.ok(profileAccordion.open);profileAccordion.open=false;profileAccordion.ontoggle();
   const inventoryAccordion=descendants(main).find(n=>n.dataset.section==='You:Inventory');
   assert.ok(inventoryAccordion.open);inventoryAccordion.open=false;inventoryAccordion.ontoggle();
   const bankAccordion=descendants(main).find(n=>n.dataset.section==='You:Bank');
   assert.equal(bankAccordion.open,false);bankAccordion.open=true;bankAccordion.ontoggle();
-  const selfAvatar=descendants(main).find(n=>n.src==='https://stumblechat.com/profile/player/cached/small_avatar.webp');
+  const selfAvatar=descendants(main).find(n=>n.src==='https://stumblechat.com/profile/player/cached/large_avatar.webp');
   await selfAvatar.onerror();assert.match(selfAvatar.src,/^data:image\/webp/);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='You')});
   assert.equal(descendants(main).find(n=>n.dataset.section==='You:Inventory').open,false);
+  assert.equal(descendants(main).find(n=>n.dataset.section==='You:Profile').open,false);
   assert.equal(descendants(main).find(n=>n.dataset.section==='You:Bank').open,true);
   assert.ok(descendants(main).some(n=>n.src==='data:image/webp;base64,UklGRg=='));
   const price=descendants(main).find(n=>n.attrs['aria-label']==='Asking price for Double Espresso'),qty=descendants(main).find(n=>n.attrs['aria-label']==='Quantity for Double Espresso');
   price.value='420.22';qty.value='2';price.oninput();assert.ok(button('sell 1 420 2'));
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='People')});
-  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/small_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/offline_account/cached/small_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='data:image/webp;base64,UklGRg=='));
+  assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/ricky_account/cached/large_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='https://stumblechat.com/profile/offline_account/cached/large_avatar.webp'));assert.ok(descendants(main).some(n=>n.src==='data:image/webp;base64,UklGRg=='));
   marketState.home={home:null,incidents:[],alerts:[{type:'crime.mugged',text:'You were robbed of 30 credits.',at},{type:'home.raid.alert',text:'Your vault was targeted.',at}]};storageHook({},'session');await pause(180);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});assert.match(main.text,/Pinned personal alerts/);assert.match(main.text,/You were robbed of 30 credits/);assert.match(main.text,/Your vault was targeted/);assert.match(main.text,/You do not have a home base yet/);
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Alerts')});
+  assert.match(main.text,/Your activity/);assert.match(main.text,/You were robbed of 30 credits/);assert.match(main.text,/Server Espresso/);
+  const activity=descendants(main).find(n=>n.dataset.section==='Alerts:Activity');assert.ok(activity.open);activity.open=false;activity.ontoggle();
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});
+  await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Alerts')});assert.equal(descendants(main).find(n=>n.dataset.section==='Alerts:Activity').open,false);
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Streets')});
   assert.ok(!descendants(main).some(n=>n.src?.includes('/profile/ricky_account/')));
   const npc=win.DZV.NPCS[0];
@@ -113,6 +123,16 @@ test('side panel reads server district, renders live market art and preserves di
   assert.ok(descendants(document.getElementById('news')).some(n=>n.className==='news-story news-district'));
   assert.match(document.getElementById('police').text,/Police made an arrest/);
   assert.doesNotMatch(main.text,/Private transaction/);
+  const callsBefore=apiCalls;
+  activeUrl='https://example.com';storageHook({},'session');await pause(150);
+  assert.equal(roomStatus.hidden,false);assert.equal(gameSetup.hidden,true);assert.equal(connectionHeader.hidden,false);assert.equal(apiCalls,callsBefore);assert.equal(body.dataset.room,'false');
+  serverUrl='';storageHook({serverUrl:{newValue:''}},'local');await pause(150);
+  assert.equal(gameSetup.hidden,true);assert.equal(gameServer.value,'');
+  activeUrl='https://stumblechat.com/room/alpha';storageHook({},'session');await pause(150);
+  assert.equal(roomStatus.hidden,true);assert.equal(gameSetup.hidden,false);assert.equal(gameServer.value,'');assert.equal(apiCalls,callsBefore);
+  gameServer.value='https://engine.example';
+  await setupForm.listeners.submit({preventDefault(){},target:setupForm});await pause(150);
+  assert.equal(serverUrl,'https://engine.example');assert.equal(healthCalls[0],'https://engine.example/v1/health');assert.equal(grants[0].origins[0],'https://engine.example/*');assert.equal(gameSetup.hidden,true);
   botEnabled=true;storageHook({botEnabled:{newValue:true}},'local');await pause(150);
   assert.equal(playerSummary.hidden,true);assert.equal(playerSummary.text,'');
 });

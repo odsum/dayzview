@@ -111,3 +111,11 @@ test('avatar fallback is scoped to the active player panel, bounded and cached w
  const oversized=setup({avatarFetch:async()=>new Response(new Uint8Array(300*1024),{headers:{'content-type':'image/webp'}})});
  assert.equal((await oversized.ctx.profileAvatar({payload:{tabId:7,username:'alice'}},sender)).data,undefined);
 });
+
+test('large avatars use the canonical account URL, fall back to small and keep a separate cache',async()=>{
+ const h=setup({avatarFetch:async(u)=>u.endsWith('/large_avatar.webp')?new Response('',{status:404}):new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'image/webp'}})});
+ const avatar=size=>h.ctx.profileAvatar({payload:{tabId:7,username:'alice',size}},sender);
+ const result=await avatar('large');assert.match(result.data,/^data:image\/webp/);
+ assert.deepEqual(h.requests.map(r=>r.u),['https://stumblechat.com/profile/alice/cached/large_avatar.webp','https://stumblechat.com/profile/alice/cached/small_avatar.webp']);
+ await avatar('large');assert.equal(h.requests.length,2);await avatar('small');assert.equal(h.requests.length,3);
+});
