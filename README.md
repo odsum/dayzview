@@ -3,7 +3,9 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.18.0 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.18.1 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+
+Choose Settings → Message pills to set one colour and opacity for room messages and both sides of private conversations. The composer retains its own styling. Moderators and higher roles can open Bans from the room sidebar.
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 

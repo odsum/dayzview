@@ -367,7 +367,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .native-back:hover { background: #1b2540; }
 
 /* ===== Chat overlay ===== */
-.cams { position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; contain: paint; }
+.cams { transition:none!important; position: absolute; inset: 0 auto 0 0; z-index: 1; width: var(--cams-width, 100%); max-width: 100%; min-width: 0; min-height: 0; padding: 0; overflow: hidden; contain: paint; }
 .chat { position: absolute; z-index: 5; top: 54px; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
   width: min(340px, 40vw, 100%); padding: 10px; overflow: hidden; pointer-events: none; }
 .log { flex: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; padding: 8px 7px; overflow: auto;
@@ -719,7 +719,7 @@ window.__SUI_THEME += `
 .fluid-drop-target{position:absolute;z-index:3;box-sizing:border-box;display:grid;place-items:center;pointer-events:none;border:2px dashed #eac36c;background:#eac36c1b;color:#ffe7b0;border-radius:5px;font-size:12px}
 .fluid-drop-target:after{content:'Drop here'}
 .fluid-avatar-rail{position:absolute;left:0;right:0;bottom:0;width:auto;max-width:100%;z-index:5;box-sizing:border-box;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;padding:3px 5px;scrollbar-width:thin;touch-action:pan-x;border-top:1px solid #ffffff1a;background:#11151b}
-.fluid-avatar-list{display:flex;gap:7px;align-items:center;min-width:max-content;margin-inline:auto}
+.fluid-avatar-list{display:flex;gap:7px;align-items:center;min-width:max-content;margin-inline:0}
 .fluid-avatar-button{border:1px solid #ffffff4a;border-radius:50%;padding:0;background:#242d38;display:grid;place-items:center;width:37px;height:37px;flex:none;overflow:hidden;cursor:zoom-in;color:#f5f6fa}
 .fluid-avatar-button:hover,.fluid-avatar-button:focus-visible{border-color:#eac36c;outline:1px solid #eac36c;outline-offset:-2px}
 .fluid-avatar-button.speaking{border-color:#4ade80}.app[data-camera-info=false] .fluid-avatar-button.speaking{border-color:#ffffff4a}
@@ -928,8 +928,23 @@ window.__SUI_THEME += `
 .custom-color-settings{display:grid;gap:8px}
 .custom-color-setting span{min-width:74px;font-size:11px}
 .custom-color-setting input[type=color]{width:28px;height:28px;padding:0}
-.custom-color-setting input[type=range]{width:65px}
-.dock .chat-input{resize:none;max-height:132px;min-height:46px;border-radius:16px;background:var(--dzv-composer-color,#191c23f2);line-height:22px;white-space:pre-wrap}
+.settings-row{justify-content:space-evenly}
+.custom-color-setting{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(42px,30%) 36px;gap:8px;align-items:center;border-radius:999px;background:#ffffff09;border:1px solid #ffffff19;padding:6px 12px;color:#eff3fa}
+.custom-color-setting span{min-width:0;font-weight:500}
+.custom-color-setting output{font:500 11px system-ui;text-align:right;color:#bdcadb;font-variant-numeric:tabular-nums}
+.custom-color-setting input[type=color]{border:1px solid #ffffff50;border-radius:50%;width:25px;height:25px;overflow:hidden;cursor:pointer}
+.custom-color-setting input::-webkit-color-swatch-wrapper{padding:0}
+.custom-color-setting input::-webkit-color-swatch{border:0;border-radius:50%}
+.custom-color-setting input[type=range]{width:100%;min-width:0;margin:0;accent-color:#dae6f4;cursor:pointer}
+.custom-color-settings{margin-bottom:14px}
+.msg:not(.system) .msg-text{background-color:var(--dzv-message-color,var(--sender-bg,#242c3c))}
+.pm-line .pm-bubble{background-color:var(--dzv-message-color,#202733)}
+.pm-line.outgoing .pm-bubble{background-color:var(--dzv-message-color,color-mix(in srgb,var(--room-accent) 22%,#171c25))}
+.dock .chat-composer-btn[type=submit],.side .pm-send{background:#def0ff;color:#102235;flex-shrink:0}
+.dock .chat-composer-btn[type=submit] svg,.side .pm-send svg,.sidebar-section-button[data-section=bans] svg{display:block;width:19px;height:19px;stroke:currentColor;stroke-width:2;fill:none}
+.sidebar-section-button[data-section=bans]{color:#ffb6ae}
+.side.expanded .sidebar-section-nav{flex-shrink:0}
+.dock .chat-input{resize:none;max-height:132px;min-height:46px;border-radius:16px;line-height:22px;white-space:pre-wrap}
 .dock .chat-composer{align-items:flex-end}
 .dock .chat-composer-btn[type=submit]{display:grid!important;visibility:visible!important;opacity:1!important}
 

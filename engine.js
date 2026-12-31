@@ -129,7 +129,7 @@ async function performEngineRequest({ op, payload = {} }, sender) {
     }
     if (op === 'events') {
       const visible=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100);
-      const suffix=visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
+      const suffix=(payload.cityNews===true?'&cityNews=1':'')+visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
       const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}&nickname=${encodeURIComponent(payload.nickname??'')}`,{token});
       const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
       const current=(await chrome.storage.session.get(seatKey))[seatKey];

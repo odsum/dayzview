@@ -268,6 +268,10 @@
       // can still complete while a different native dialog is being shown.
       if(ws===ctx.roomSocket && ctx.youtube && (!ctx.nativeView || ctx.isCustomYoutubeRequest?.(ws)) &&
         m.stumble==='youtube' && m.type==='playlist') e.stopImmediatePropagation?.();
+      if(m.stumble==='banlist'){
+        if(ws===ctx.roomSocket){if(!ctx.nativeView)e.stopImmediatePropagation?.();applyFrame(m);}
+        return;
+      }
       SUI.frames.push(m);
       if (SUI.frames.length > 300) SUI.frames.shift();
       ctx.listeners.forEach((fn) => { try { fn(m); } catch {} });

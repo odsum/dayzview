@@ -262,15 +262,20 @@
     time.oninput=()=>{seconds.textContent=time.value+'s';ctx.store.set('dayzview.chatSeconds',time.value);};
     const marks=el('div','timer-marks');for(const m of ['5,000 ms','62,500 ms','120,000 ms'])marks.append(el('small','',m));duration.append(header,time,marks);
     const colorSetting=(label,key,defaultColor,defaultOpacity,apply)=>{
-      const box=el('label','custom-color-setting'),color=el('input',''),alpha=el('input','');
+      const box=el('div','custom-color-setting'),color=el('input',''),alpha=el('input',''),value=el('output','');
+      color.setAttribute('aria-label',label+' color');alpha.setAttribute('aria-label',label+' opacity');
       color.type='color';color.value=ctx.store.get(key,defaultColor);alpha.type='range';alpha.min='0';alpha.max='100';alpha.value=ctx.store.get(key+'.opacity',String(defaultOpacity));
-      const change=()=>{ctx.store.set(key,color.value);ctx.store.set(key+'.opacity',alpha.value);apply(color.value+Math.round(Number(alpha.value)*2.55).toString(16).padStart(2,'0'));};
-      color.oninput=alpha.oninput=change;box.append(el('span','',label),color,alpha);change();return box;
+      const change=(event)=>{
+        value.textContent=alpha.value+'%';
+        if(event){ctx.store.set(key,color.value);ctx.store.set(key+'.opacity',alpha.value);}
+        if(event||ctx.store.get(key,''))apply(color.value+Math.round(Number(alpha.value)*255/100).toString(16).padStart(2,'0'));
+      };
+      color.oninput=alpha.oninput=change;box.append(el('span','',label),color,alpha,value);change();return box;
     };
     const originalVars=new Map();const setVar=(key,v)=>{if(!originalVars.has(key))originalVars.set(key,document.documentElement.style.getPropertyValue(key));document.documentElement.style.setProperty(key,v);};ctx.onCleanup(()=>{for(const [key,v] of originalVars)if(v)document.documentElement.style.setProperty(key,v);else document.documentElement.style.removeProperty(key);});
     const colors=el('div','custom-color-settings');
-    colors.append(colorSetting('Side panel','dayzview.sideColor','#000000',80,v=>setVar('--dzv-side-color',v)),colorSetting('Message box','dayzview.composerColor','#191c23',95,v=>setVar('--dzv-composer-color',v)),colorSetting('Background tint','dayzview.tintColor','#0b0d12',0,v=>setVar('--dzv-bg-tint',v)));
-    const reset=el('button','pinch-reset','Reset room rankings');reset.type='button';reset.onclick=()=>{if(confirm('Reset local activity and camera votes for this room?')){ctx.activity.clear();ctx.cameraVotes.clear();for(const h of users.keys())ctx.statsOf(h,true);ctx.emit('people');}};
+    colors.append(colorSetting('Side panel','dayzview.sideColor','#000000',80,v=>setVar('--dzv-side-color',v)),colorSetting('Message pills','dayzview.messageColor','#242c3c',100,v=>setVar('--dzv-message-color',v)),colorSetting('Background tint','dayzview.tintColor','#0b0d12',0,v=>setVar('--dzv-bg-tint',v)));
+    const reset=el('button','pinch-reset','Reset room rankings');reset.type='button';reset.onclick=()=>{if(confirm('Reset local activity and camera votes for this room?')){ctx.activity.clear();ctx.cameraVotes.clear();ctx.order.splice(0,ctx.order.length,...users.keys());for(const h of users.keys())ctx.statsOf(h,true);ctx.emit('people');}};
     settings.append(settingsRow,colors,duration,pinchSetting,camWidth,qualitySetting,reset);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
@@ -315,9 +320,15 @@
 
     const bans=el('section','settings sidebar-section'),banRows=el('div','ban-rows'),refreshBans=el('button','pinch-reset','Refresh bans');
     bans.dataset.section='bans';bans.append(el('b','','Room bans'),refreshBans,banRows);
-    const canBans=()=>Number(N.member(String(ctx.selfHandle))?.mod)>=2||['mod','super','owner','admin'].includes(ctx.selfRole);
+    const canBans=()=>{
+      const h=N.selfHandle();
+      if(h==null)return false;
+      const id=String(h), level=users.get(id)?.mod??N.member(id)?.mod;
+      if(level!=null)return [2,3,4,5].includes(Number(level));
+      return ['mod','moderator','super','owner','admin'].includes(ctx.selfRole||ctx.roleOf(id)||nativeRoleOf(id));
+    };
     let lastBanRequest=0;
-    const requestBans=()=>{if(!canBans()||Date.now()-lastBanRequest<2000)return;lastBanRequest=Date.now();ctx.SUI.send({stumble:'banlist'});};
+    const requestBans=()=>{if(!canBans()||Date.now()-lastBanRequest<2000)return;lastBanRequest=Date.now();banRows.replaceChildren(el('p','',ctx.SUI.send({stumble:'banlist'})?'Loading bans…':'Reconnect to view bans.'));};
     refreshBans.onclick=requestBans;
     ctx.subscribe('banlist',rows=>{if(!canBans())return;banRows.replaceChildren();for(const pair of rows){if(!Array.isArray(pair)||pair.length<2)continue;const line=el('div','ban-row'),name=String(pair[1]),button=el('button','pinch-reset','Unban');line.append(el('span','',name),button);button.onclick=()=>{if(canBans()&&confirm('Remove ban for '+name+'?')){ctx.SUI.send({stumble:'unban',username:name,id:String(pair[0])});button.disabled=true;ctx.timeout(requestBans,2100);}};banRows.append(line);}if(!banRows.children.length)banRows.append(el('p','','No bans.'));});
     const sections = { room: membersWrap, settings, private: privateWrap, playlist:yt.section,bans };
@@ -339,7 +350,7 @@
     };
     sectionButtons.forEach((button, name) => button.addEventListener('click', () => selectSection(name)));
     const syncBans=()=>{sectionButtons.get('bans').hidden=!canBans();if(!canBans()&&currentSection==='bans')selectSection('room');};
-    ctx.subscribe('people',syncBans);syncBans();
+    ctx.subscribe('roster',syncBans);ctx.subscribe('people',syncBans);syncBans();
     selectSection('room');
     const syncPlaylistTab=()=>{const allowed=yt.canAccess();sectionButtons.get('playlist').hidden=!allowed;if(!allowed&&currentSection==='playlist')selectSection('room');};
     ctx.subscribe('youtube-access',syncPlaylistTab);syncPlaylistTab();
@@ -360,6 +371,7 @@
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
     const setExpanded=value=>{
       if(side.classList.contains('expanded')===value)return;
+      if(value){ctx.clear(flyTimer);memberFly.hidden=true;}
       side.classList.toggle('expanded',value);yt.setExpanded(value);yt.setPlaylistActive(value&&currentSection==='playlist');
     };
     const open = () => { collapsedByUser=false;ctx.clear(leaveTimer);setExpanded(true);inboxUI.refreshVisibility(); };
@@ -437,7 +449,7 @@
     const hideFly=()=>{ctx.clear(flyTimer);flyTimer=ctx.timeout(()=>{memberFly.hidden=true;},220);};
     memberFly.onpointerenter=()=>ctx.clear(flyTimer);memberFly.onpointerleave=hideFly;
     function showMemberFly(handle,user,anchor){
-      if(N.isSelf(handle))return;ctx.clear(flyTimer);
+      if(side.classList.contains('expanded')||N.isSelf(handle))return;ctx.clear(flyTimer);
       const title=el('b','',user.nick||user.username||handle),sub=el('small','',Number(user.guest)===1?'Guest':'@'+user.username),actions=el('div','member-fly-actions');
       for(const [ic,label,fn] of [['message','Message',()=>ctx.privateMessage(handle)],['volume-x','Mute / unmute',()=>ctx.toggleUserMuted(handle)],['eye-off','Hide / show',()=>ctx.toggleUserHidden(handle)]]){const btn=ctx.iconButton(ic,label,'ibtn xs');btn.onclick=fn;actions.append(btn);}
       memberFly.replaceChildren(title,sub,actions);memberFly.hidden=false;
@@ -498,7 +510,7 @@
       toggle.type = 'button';
       const chevron = el('span','member-chevron'); chevron.append(ctx.icon('chevron-down'));
       toggle.append(avatar,label,chevron);
-      toggle.onpointerenter=()=>showMemberFly(handle,user,side.classList.contains('expanded')?label:avatar);toggle.onpointerleave=hideFly;
+      toggle.onpointerenter=()=>showMemberFly(handle,user,avatar);toggle.onpointerleave=hideFly;
       toggle.setAttribute('aria-expanded',String(openMember===handle));
       const details = el('div','member-details');
       details.id = 'member-details-'+(++memberSeq);

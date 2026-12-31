@@ -3,7 +3,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const chromium=process.env.DAYZVIEW_TEST_CHROMIUM||'/usr/bin/chromium';
 const available=fs.existsSync(chromium)&&spawnSync(chromium,['--version'],{timeout:3000}).status===0;
-test('real browser: emoji search, insertion at caret, Imgur link and native send',{skip:!available},()=>{
+test('real browser: emoji search, insertion at caret, Imgur link and native send',{skip:!available},async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dzv-composer-'));
  try{
   const code=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8').replace(/<\/script/gi,'<\\/script');
@@ -29,8 +29,8 @@ test('real browser: emoji search, insertion at caret, Imgur link and native send
   }catch(e){document.querySelector('#result').textContent='FAIL: '+e.message;}
   </script>`;
   const file=path.join(dir,'index.html');fs.writeFileSync(file,html);
-  const run=spawnSync(chromium,['--headless','--no-sandbox','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',file],{encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
-  assert.equal(run.status,0,run.error?.message||run.stderr);
-  assert.match(run.stdout,/<pre id="result">PASS<\/pre>/,run.stdout.match(/<pre id="result">.*?<\/pre>/)?.[0]||'fixture result missing');
+  const browser=await require('playwright').chromium.launch({executablePath:chromium,args:['--no-sandbox']});
+  try{const page=await browser.newPage();await page.goto('file://'+file);assert.equal(await page.locator('#result').textContent(),'PASS');}
+  finally{await browser.close();}
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

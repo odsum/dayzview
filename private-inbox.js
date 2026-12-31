@@ -42,7 +42,7 @@
     const messages=el('div','pm-messages');messages.setAttribute('role','log');messages.setAttribute('aria-label','Private conversation');messages.setAttribute('aria-live','off');
     const form=el('form','pm-compose');
     const input=el('textarea','pm-input');input.rows=2;input.maxLength=pm.limit();input.placeholder='Private message…';input.setAttribute('aria-label','Private message');
-    const send=button('arrow-up','Send private message','pm-send');send.type='submit';
+    const send=button('send','Send private message','pm-send');send.type='submit';
     const status=el('div','pm-status');status.setAttribute('role','status');
     form.append(input,send,status);conversation.append(conversationHead,messages,form);
     wrap.append(listView,conversation);

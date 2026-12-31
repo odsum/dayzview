@@ -32,7 +32,7 @@ test('camera overlay centers, fits beside the reserved HUD column, wraps and del
    await page.waitForTimeout(550);
    const a=await state();assert.equal(a.visibility,'visible');assert.equal(a.childVisibility,'visible');
    assert.ok(a.tools.left>=a.cam.left && a.tools.right<=a.cam.right);
-   assert.ok(a.level.right<=a.tools.left+1 && a.tools.bottom<=a.bottom.top+1,'HUD and controls use distinct grid columns');
+   assert.ok(a.tools.bottom<=a.bottom.top+1 && a.tools.width>=a.cam.width-2,'controls occupy the full camera above the nickname');
    assert.ok(a.health.bottom<=a.xp.top+1,'XP ring stacks under health');
    assert.ok(Math.abs((a.group.left+a.group.right)/2-(a.tools.left+a.tools.right)/2)<=8);
    assert.ok(a.level.left-a.cam.left<=12);assert.equal(a.ring,'rgba(0, 0, 0, 0)');

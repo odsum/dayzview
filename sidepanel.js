@@ -504,7 +504,7 @@ function applyLog(x, display, latest){
 }
 function renderWire(){
   if(activeTab!=='News'||!$('summary'))return;
-  const recent=[...events].reverse().filter(e=>!e.private&&Number.isFinite(+new Date(e.at))&&Date.now()-new Date(e.at)<=172800000),law=e=>/^(police|crime|heist|court)/.test(e.type);
+  const recent=[...events].reverse().filter(e=>!e.private&&Number.isFinite(+new Date(e.at))&&+new Date(e.at)<=Date.now()+60000&&Date.now()-new Date(e.at)<=172800000),law=e=>/^(police|crime|heist|court)/.test(e.type);
   const news=recent.filter(e=>!law(e)),major=news.filter(e=>/election|challenge|level|crew|luxury|economy/.test(e.type));
   const lead=major[0]??news[0];
   const story=e=>{
@@ -583,8 +583,8 @@ async function refresh(){
     if(seat.district && seat.district.slug!==district)setDistrict(seat.district);
     if(!district && looked!==seatKey){looked=seatKey;run('?look',false);}
     if(!district && fresh.some(x=>x.action==='player.join'&&x.ok))run('?look',false);
-    const res=await chrome.runtime.sendMessage({op:'events',payload:{tabId:t,username:seat.username,after:cursor}});
-    if(res?.events && seatKey===k){cursor=res.cursor??cursor;events=[...events,...res.events].slice(-60);renderWire();}
+    const res=await chrome.runtime.sendMessage({op:'events',payload:{tabId:t,username:seat.username,after:cursor,cityNews:true}});
+    if(res?.events && seatKey===k){cursor=res.cursor??cursor;events=[...new Map([...events,...res.events].filter(e=>e&&!e.private&&typeof e.text==="string"&&e.text.trim()).map(e=>[e.id??e.at+e.text,e])).values()].slice(-60);renderWire();}
     const stats=await summary;
     if(seatKey===k){
       const mine=(Array.isArray(res?.players)?res.players:[]).find(p=>p.username===seat.username);
