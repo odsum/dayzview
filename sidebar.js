@@ -274,7 +274,7 @@
     };
     const originalVars=new Map();const setVar=(key,v)=>{if(!originalVars.has(key))originalVars.set(key,document.documentElement.style.getPropertyValue(key));document.documentElement.style.setProperty(key,v);};ctx.onCleanup(()=>{for(const [key,v] of originalVars)if(v)document.documentElement.style.setProperty(key,v);else document.documentElement.style.removeProperty(key);});
     const colors=el('div','custom-color-settings');
-    colors.append(colorSetting('Side panel','dayzview.sideColor','#000000',80,v=>setVar('--dzv-side-color',v)),colorSetting('Message pills','dayzview.messageColor','#242c3c',100,v=>setVar('--dzv-message-color',v)),colorSetting('Background tint','dayzview.tintColor','#0b0d12',0,v=>setVar('--dzv-bg-tint',v)));
+    colors.append(colorSetting('Side panel','dayzview.sideColor','#000000',80,v=>setVar('--dzv-side-color',v)),colorSetting('Background tint','dayzview.tintColor','#0b0d12',0,v=>setVar('--dzv-bg-tint',v)));
     const reset=el('button','pinch-reset','Reset room rankings');reset.type='button';reset.onclick=()=>{if(confirm('Reset local activity and camera votes for this room?')){ctx.activity.clear();ctx.cameraVotes.clear();ctx.order.splice(0,ctx.order.length,...users.keys());for(const h of users.keys())ctx.statsOf(h,true);ctx.emit('people');}};
     settings.append(settingsRow,colors,duration,pinchSetting,camWidth,qualitySetting,reset);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';

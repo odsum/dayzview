@@ -111,13 +111,13 @@
     body.append(nameElement, textElement);
 
     if (!system) {
-      const member = N.member(userId);
+      const member = {...users.get(String(userId)), ...N.member(userId)};
       const nameBackground = N.color(member, 'namebackgroundcolor');
       const background = N.color(member, 'backgroundcolor');
       const messageText = N.color(member, 'messagetextcolor');
-      nameElement.style.backgroundColor = background;
+      nameElement.style.backgroundColor = nameBackground;
       nameElement.style.color = messageText;
-      if(nameBackground)textElement.style.setProperty('--sender-bg',nameBackground);
+      if(background) textElement.style.backgroundColor = background;
       textElement.style.color = messageText;
     }
 
@@ -148,7 +148,7 @@
     if (system) row.append(body);
     else {
       const avatar = ctx.createAvatar(name, users.get(String(userId)));
-      const member = N.member(userId);
+      const member = {...users.get(String(userId)), ...N.member(userId)};
       avatar.style.border = `2px solid ${N.color(member, 'backgroundcolor') || N.color(member, 'namebackgroundcolor') || '#2b3246'}`;
       row.append(avatar, body);
     }

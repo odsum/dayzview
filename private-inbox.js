@@ -142,6 +142,10 @@
         for(const m of t.messages){
           const row=el('div',m.out?'pm-line outgoing':'pm-line incoming');
           const bubble=el('div','pm-bubble',m.text), meta=el('small','pm-time',time(m.at));
+          const sender=m.out?ctx.selfHandle:h;
+          const profile={...person(String(sender)),...ctx.native?.member?.(sender)};
+          if(profile.backgroundcolor)bubble.style.backgroundColor=profile.backgroundcolor;
+          if(profile.messagetextcolor)bubble.style.color=profile.messagetextcolor;
           if(m.out)meta.title=m.confirmed?'Confirmed by room echo':'Sent to room socket';
           row.append(bubble,meta);messages.append(row);
         }

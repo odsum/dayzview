@@ -20,7 +20,15 @@ test('ranked tile grids fit and do not overlap for 1–50 cameras, varied viewpo
       if(mode!=='full'){
         assert.ok(a.physicalPixels<=g.profiles[mode].pixels+1e-6);
         assert.ok(a.cellWidth*Math.max(...spans)*dpr<=g.profiles[mode].largest+1e-6);
-      } else assert.ok(a.cellWidth*Math.max(...spans)<=1920);
+      } else {
+        const rects=g.fullRects(w,h,a);
+        assert.equal(rects.length,count);
+        assert.equal(rects.reduce((sum,r)=>sum+r.width*r.height,0),w*h);
+        for(const [i,r] of rects.entries()){
+          assert.ok(r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.left+r.width<=w&&r.top+r.height<=h);
+          for(const t of rects.slice(0,i))assert.ok(r.left>=t.left+t.width||t.left>=r.left+r.width||r.top>=t.top+t.height||t.top>=r.top+r.height);
+        }
+      }
       assert.ok(Number.isInteger(a.cellWidth));
     }
   }

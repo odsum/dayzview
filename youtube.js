@@ -412,7 +412,10 @@
     quickForm.append(quickInput, quickSubmit);
     const permissionHint = el('small','yt-permission','Adding videos requires a room operator role.'); permissionHint.hidden=true;
     const quickStatus=el('small','yt-status');quickStatus.setAttribute('role','status');
-    fly.append(volumePill,quickForm,permissionHint,quickStatus);
+    const preview=el('div','yt-rail-preview'), previewTitle=el('strong','');
+    preview.hidden=true;
+    preview.append(el('span','yt-thumb'),previewTitle);
+    fly.append(preview,volumePill,quickForm,permissionHint,quickStatus);
     ctx.subscribe('youtube-status',msg=>{status.textContent=quickStatus.textContent=msg;});
     const notice = el('div','yt-rail-notice'); notice.hidden=true; notice.setAttribute('role','status');
     const noticeMeta = el('div','yt-notice-meta'), noticeTitle = el('b',''), noticeBy = el('small','');
@@ -442,6 +445,7 @@
     const showFly = (add = false) => {
       if (!railVisible()) return;
       ctx.clear(hideTimer);
+      if(dirty){dirty=false;draw();}
       if(add) adding=true;
       fly.hidden=false; quickForm.hidden=!(adding && canAdd);
       permissionHint.hidden=!(adding && !canAdd);
@@ -567,6 +571,10 @@
       title.textContent = playing ? 'Now playing' : 'YouTube';
       if (playing && cur.id) now.href=watchUrl(cur.id); else now.removeAttribute('href');
       ctx.setLabel(rail, playing ? `YouTube · ${cur.title || 'Now playing'} · Add video or change volume` : 'YouTube · Add video or change volume');
+      preview.hidden=!playing;
+      previewTitle.textContent=cur?.title || 'YouTube video';
+      if(playing && shownId!==(cur.thumbnail || cur.id))
+        preview.firstChild.replaceWith(thumb(cur.id,'yt-thumb',cur.thumbnail));
       now.hidden = !playing; nowWrap.hidden = !playing;
       nowClose.hidden = railClose.hidden = !playing || !canAdd;
       nowClose.disabled = railClose.disabled = !cur?.queueid || !mutationReady() || pendingRemovals.has(cur.queueid);
@@ -598,6 +606,7 @@
       for (const [key, li] of items) if (!keep.has(key)) { li.remove(); items.delete(key); }
       queueCount.textContent = state.queue.length ? String(state.queue.length) : '';
       queueHead.hidden = false; list.hidden = state.queue.length === 0;
+      if(!fly.hidden)position();
       const unavailable=!canManage;
       refresh.disabled=requestPending||unavailable||Date.now()<requestBlockedUntil||Date.now()-lastRequestAt<15000;
       ctx.setLabel(refresh,unavailable?'Playlist requires operator role':requestPending?'Loading playlist':'Refresh YouTube playlist (15-second cooldown)');

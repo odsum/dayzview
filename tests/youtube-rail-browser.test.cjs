@@ -39,6 +39,7 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   for(const width of [800,375,240]){
    await page.setViewportSize({width,height:500});
    await page.mouse.move(width-2,2);await rail.hover();await fly.waitFor({state:'visible'});
+   const preview=fly.locator(".yt-rail-preview");assert.equal(await preview.isVisible(),true);assert.equal(await preview.textContent(),"Example track");assert.ok((await preview.boundingBox()).y<(await fly.locator(".yt-volume-pill").boundingBox()).y);
    const f=await fly.boundingBox(),r=await rail.boundingBox(),s=await page.locator('.room-stage').boundingBox();
    assert.ok(f.x>=r.x+r.width);assert.ok(f.x+f.width<=width+1);assert.ok(f.y>=0&&f.y+f.height<=500);
    assert.ok(Math.abs(s.x-67)<1,'popover must not move the camera stage');

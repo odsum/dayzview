@@ -320,7 +320,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .pm-start { text-align: center; margin: auto 0; }
 .pm-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: none; }
 .pm-line.outgoing { align-items: flex-end; }
-.pm-bubble { max-width: 90%; min-width: 0; color: #f0f3f7; font-size: 12px; line-height: 1.4; background: #202733; border: 1px solid #ffffff12; border-radius: 11px 11px 11px 3px; padding: 8px 10px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.pm-bubble { max-width: 90%; min-width: 0; color: #f0f3f7; font-size: 12px; line-height: 1.4; background: #202733; border: 1px solid #ffffff12; border-radius: 11px 11px 11px 3px; padding: 10px 13px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .pm-line.outgoing .pm-bubble { background: color-mix(in srgb,var(--room-accent) 22%,#171c25); border-color: color-mix(in srgb,var(--room-accent) 30%,#252b36); border-radius: 11px 11px 3px 11px; }
 .pm-time { font-size: 9px; color: var(--ink-dim); font-variant-numeric: tabular-nums; margin: 0 2px; }
 .pm-compose { display: grid; grid-template-columns: minmax(0,1fr) 34px; align-items: end; gap: 6px; flex: none; border-top: 1px solid #ffffff19; padding: 8px 0 0; }
@@ -382,8 +382,8 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .msg-avatar.has-image .msg-avatar-fallback { display: none; }
 .msg-body { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: calc(100% - var(--chat-avatar-size) - 9px); padding: 4px;
   border: 1px solid #ffffff14; border-radius: 17px; background: #101522d9; box-shadow: 0 3px 10px #0006; }
-.msg-name { margin: 0 0 4px; padding: 0 5px; border-radius: 999px; color: #d3def3; font-size: 11px; font-weight: 600; }
-.msg-text { display: block; max-width: 100%; padding: 9px 12px; overflow-wrap: anywhere; white-space: pre-wrap; border-radius: 14px 14px 4px 14px;
+.msg-name { margin: 0 0 4px; padding: 2px 8px; border-radius: 999px; color: #d3def3; font-size: 11px; font-weight: 600; }
+.msg-text { display: block; max-width: 100%; padding: 11px 15px; overflow-wrap: anywhere; white-space: pre-wrap; border-radius: 14px 14px 4px 14px;
   background: #242c3c; color: var(--ink); font-size: clamp(16px, calc(1rem + .3vw), 18px); line-height: 1.45; }
 .msg-thumbnails { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
 .msg-thumbnail-link { display: block; max-width: 100%; overflow: hidden; border-radius: 10px; }
@@ -756,6 +756,8 @@ window.__SUI_THEME += `
 .side:not(.expanded)[data-section="private"] .yt-rail{display:grid!important}
 .yt-flyouts{position:absolute;inset:0;z-index:42;pointer-events:none}
 .yt-rail-popover,.yt-rail-notice{position:absolute;left:calc(100% + var(--room-gap));width:min(250px,calc(100vw - var(--rail) - 15px));pointer-events:auto;color:#f4f5f7;background:#14171e;border:1px solid #ffffff30;box-shadow:0 3px 12px #0005}
+.yt-rail-preview{display:grid;grid-template-columns:min(34%,76px) minmax(0,1fr);align-items:center;gap:9px;padding:3px 4px 6px;border-bottom:1px solid #ffffff18}
+.yt-rail-preview strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .yt-rail-popover{padding:7px;border-radius:18px;display:flex;flex-direction:column;gap:7px}
 .yt-volume-pill{display:flex;align-items:center;gap:8px;min-width:0;padding:0 4px}
 .yt-volume-pill .ibtn{border:0;background:transparent;box-shadow:none;color:#fff}
@@ -937,9 +939,6 @@ window.__SUI_THEME += `
 .custom-color-setting input::-webkit-color-swatch{border:0;border-radius:50%}
 .custom-color-setting input[type=range]{width:100%;min-width:0;margin:0;accent-color:#dae6f4;cursor:pointer}
 .custom-color-settings{margin-bottom:14px}
-.msg:not(.system) .msg-text{background-color:var(--dzv-message-color,var(--sender-bg,#242c3c))}
-.pm-line .pm-bubble{background-color:var(--dzv-message-color,#202733)}
-.pm-line.outgoing .pm-bubble{background-color:var(--dzv-message-color,color-mix(in srgb,var(--room-accent) 22%,#171c25))}
 .dock .chat-composer-btn[type=submit],.side .pm-send{background:#def0ff;color:#102235;flex-shrink:0}
 .dock .chat-composer-btn[type=submit] svg,.side .pm-send svg,.sidebar-section-button[data-section=bans] svg{display:block;width:19px;height:19px;stroke:currentColor;stroke-width:2;fill:none}
 .sidebar-section-button[data-section=bans]{color:#ffb6ae}

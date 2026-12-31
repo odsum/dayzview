@@ -314,16 +314,17 @@
     if(!best)return;
     layoutKey=key;
     const cellHeight=best.cellWidth/RATIO;
+    const full=mode==='full'?geometry.fullRects(w,h,best):null;
     const centered=geometry.centerGrid(w,h,best);
     const left=x+centered.x,top=y+centered.y;
     tiles.forEach((tile,i)=>{
       const {row,column,span}=best.positions[i];
-      const tileWidth=span*best.cellWidth;
-      const tileHeight=Math.floor(span*cellHeight);
+      const tileWidth=full?full[i].width:span*best.cellWidth;
+      const tileHeight=full?full[i].height:Math.floor(span*cellHeight);
       const style=tile.node.style;
       const next={
-        left:`${left+column*best.cellWidth}px`,
-        top:`${Math.floor(top+row*cellHeight)}px`,
+        left:`${full?x+full[i].left:left+column*best.cellWidth}px`,
+        top:`${full?y+full[i].top:Math.floor(top+row*cellHeight)}px`,
         width:`${tileWidth}px`,
         height:`${tileHeight}px`,
       };

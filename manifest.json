@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DAYZVIEW",
-  "version": "0.18.1",
-  "version_name": "0.18.1 (City Expansion)",
+  "version": "0.18.2",
+  "version_name": "0.18.2 (City Expansion)",
   "description": "Modern StumbleChat room UI: Smart Grid, Pinch & Squeeze, private inbox, YouTube controls and optional HU$TLE City.",
   "permissions": [
     "storage",
