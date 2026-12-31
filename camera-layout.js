@@ -5,7 +5,7 @@
   const profiles = Object.freeze({
     performance: Object.freeze({ pixels: 1600 * 900, largest: 960 }),
     balanced: Object.freeze({ pixels: 1920 * 1080, largest: 1280 }),
-    full: Object.freeze({ pixels: Infinity, largest: Infinity }),
+    full: Object.freeze({ pixels: Infinity, largest: 1920 }),
   });
   const quality = (value) => Object.hasOwn(profiles, value) ? value : 'performance';
   function spansFor(count, mode) {
@@ -68,35 +68,18 @@
     const minY=Math.min(...cells.map(p=>p.row)),maxY=Math.max(...cells.map(p=>p.row+p.span));
     return {x:Math.round((w-(maxX-minX)*cellW)/2-minX*cellW),y:Math.round((h-(maxY-minY)*cellH)/2-minY*cellH)};
   }
-  // Divide the longer normalized axis between contiguous ranked groups.
-  // Shared integer boundaries fill incomplete rows without gaps or overlaps.
-  function fullRects(w,h,grid){
-    const weights=grid.positions.map(p=>p.span);
-    const rects=[];
-    function split(start,end,left,top,width,height){
-      if(end-start===1){rects.push({left,top,width,height});return;}
-      const across=width/RATIO>=height;
-      const total=weights.slice(start,end).reduce((a,b)=>a+b,0);
-      let mid=start+1,sum=weights[start];
-      while(mid<end-1 && Math.abs(total-2*(sum+weights[mid]))<Math.abs(total-2*sum)){
-        sum+=weights[mid++];
-      }
-      if(across){
-        const cut=Math.round(width*sum/total);
-        split(start,mid,left,top,cut,height);
-        split(mid,end,left+cut,top,width-cut,height);
-      } else {
-        const cut=Math.round(height*sum/total);
-        split(start,mid,left,top,width,cut);
-        split(mid,end,left,top+cut,width,height-cut);
-      }
-    }
-    if(weights.length)split(0,weights.length,0,0,w,h);
-    return rects;
+  // Round shared boundaries, never the height of each tile independently.
+  function rankedRects(w,h,grid){
+    const origin=centerGrid(w,h,grid);
+    const edge=row=>Math.min(h,Math.max(0,Math.round(origin.y+row*grid.cellWidth/RATIO)));
+    return grid.positions.map(({column,row,span})=>({
+      left:origin.x+column*grid.cellWidth,top:edge(row),
+      width:span*grid.cellWidth,height:edge(row+span)-edge(row)
+    }));
   }
   function tileSize(w,h) {
     const size=Math.min(w,h*RATIO);
     return size>=340?'normal':size>=180?'compact':size>=120?'small':'tiny';
   }
-  window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,centerGrid,fullRects,tileSize};
+  window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,centerGrid,rankedRects,tileSize};
 })();

@@ -7,7 +7,6 @@
   const { users, cams, el, node } = ctx;
 
   const geometry = window.DZVCameraLayout;
-  const { RATIO } = geometry;
   const SPEAK_HOLD_MS = 600;   // glow stays on this long after the last loud sample, so it doesn't flicker
   const OWNER_TTL_MS = 30000;   // how long a camera→user match is trusted before re-checking the markup
   const UNMATCHED_RETRY_MS = 2000;
@@ -314,18 +313,13 @@
     const best=cachedGrid;
     if(!best)return;
     layoutKey=key;
-    const cellHeight=best.cellWidth/RATIO;
-    const full=mode==='full'?geometry.fullRects(w,h,best):null;
-    const centered=geometry.centerGrid(w,h,best);
-    const left=x+centered.x,top=y+centered.y;
+    const rects=geometry.rankedRects(w,h,best);
     tiles.forEach((tile,i)=>{
-      const {row,column,span}=best.positions[i];
-      const tileWidth=full?full[i].width:span*best.cellWidth;
-      const tileHeight=full?full[i].height:Math.floor(span*cellHeight);
+      const {left,top,width:tileWidth,height:tileHeight}=rects[i];
       const style=tile.node.style;
       const next={
-        left:`${full?x+full[i].left:left+column*best.cellWidth}px`,
-        top:`${full?y+full[i].top:Math.floor(top+row*cellHeight)}px`,
+        left:`${x+left}px`,
+        top:`${y+top}px`,
         width:`${tileWidth}px`,
         height:`${tileHeight}px`,
       };
@@ -351,7 +345,6 @@
     const nameBg=ctx.native?.nameBackground?.(owner)||users.get(String(owner))?.namebackgroundcolor||'';
     if(cam.nameBg!==nameBg){
       cam.nameBg=nameBg;
-      cam.label.style.backgroundColor=nameBg;
       cam.node.style.setProperty('--voice-color',nameBg);
     }
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
@@ -460,7 +453,7 @@
         video.style.setProperty('display', 'block', 'important');
         video.style.setProperty('width', '100%', 'important');
         video.style.setProperty('height', '100%', 'important');
-        video.style.setProperty('object-fit', 'contain', 'important');
+        video.style.setProperty('object-fit', 'var(--cam-fit, contain)', 'important');
         video.style.setProperty('object-position', '50% 50%', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');

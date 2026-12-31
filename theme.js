@@ -385,6 +385,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .msg-avatar.has-image .msg-avatar-fallback { display: none; }
 .msg-body { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: calc(100% - var(--chat-avatar-size) - 9px); padding: 4px;
   border: 1px solid #ffffff14; border-radius: 17px; background: #101522d9; box-shadow: 0 3px 10px #0006; }
+.msg:not(.system) .msg-body,.pm-line .pm-bubble,.pm-line.outgoing .pm-bubble { background-image:linear-gradient(#000a,#000a); }
 .msg-name { max-width: 100%; overflow-wrap: anywhere; background: #30333a; margin: 0 0 4px; padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }
 .msg-text { display: block; max-width: 100%; padding: 11px 15px; overflow-wrap: anywhere; white-space: pre-wrap; border-radius: 14px 14px 4px 14px;
   background: #222428; color: var(--ink); font-size: clamp(16px, calc(1rem + .3vw), 18px); line-height: 1.45; }
@@ -521,7 +522,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
   /* No entrance animation or geometry interpolation: camera tiles are live video surfaces. */
   transition: border-color 120ms linear; }
 .cams.resizing .cam, .cams.relayout .cam { transition: none; }
-.cam video { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; border-radius: 0; }
+.cam video { display: block; width: 100%; height: 100%; object-fit: var(--cam-fit, contain); object-position: center; border-radius: 0; }
 .cam.voice-speaking { z-index: 2; border-color: var(--voice-color,#4ade80); box-shadow: none; }
 .cam-bottom-controls { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; align-items: center; max-width: calc(100% - 16px); }
 .cam-bottom-controls .nick { min-width: 12px; }
@@ -681,6 +682,7 @@ window.__SUI_THEME += `
    current without reparenting video or relaying room/game events. */
 .app[data-camera-info=false] .cam :is(.cam-level,.cam-bottom-controls){display:none!important}
 .app[data-camera-info=false] .cam.voice-speaking{border-color:#0007}
+.app[data-camera-quality=full]{--cam-fit:cover}
 .app[data-camera-quality=performance]{--cam-radius:0px}
 .app[data-camera-quality=balanced]{--cam-radius:0px}
 .app[data-camera-quality=performance] :is(.side,.dock,.note-card,.speaking-pill,.ibtn.on,.media-btn.on){box-shadow:none}
@@ -710,6 +712,9 @@ window.__SUI_THEME += `
 .pinch-toggle:focus-visible{outline:2px solid #e9bb64;outline-offset:3px}
 .pinch-hint{color:var(--ink-dim);font-size:11px;line-height:1.45}
 .pinch-reset{background:transparent;border:1px solid #ffffff25;color:var(--ink-dim);border-radius:6px;padding:6px;font:inherit;cursor:pointer}
+.settings-reset-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.settings-reset-row .pinch-reset{min-height:36px;font-size:11px;line-height:1.3;overflow-wrap:anywhere}
+@media(max-width:300px){.settings-reset-row{grid-template-columns:1fr}}
 .pinch-reset:hover{color:var(--ink);border-color:#e9bb64}
 .cams.fluid-mode .cam{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .cams.fluid-mode .cam video{-webkit-user-drag:none;user-select:none}

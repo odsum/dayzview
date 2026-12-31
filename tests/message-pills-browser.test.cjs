@@ -23,6 +23,7 @@ test('sender colours and padding survive a legacy global tint',{skip:!available}
    for(const handle of ['1','2'])ctx.events.chat({stumble:'msg',handle,text:'test'});
    return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).backgroundColor,getComputedStyle(e).backgroundColor,getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
   });
+  assert.match(await page.locator(".msg-body").first().evaluate(n=>getComputedStyle(n).backgroundImage),/linear-gradient/);
   assert.deepEqual(colors,[
     ['rgb(101, 67, 33)','rgb(34, 36, 40)','11px 15px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
     ['rgb(18, 52, 86)','rgb(34, 36, 40)','11px 15px','rgb(171, 205, 239)','rgb(255, 255, 255)']

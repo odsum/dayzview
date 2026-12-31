@@ -20,6 +20,11 @@ test('camera overlay centers, fits beside the reserved HUD column, wraps and del
     '<div class="cam-tools"><div class="cam-center-actions">'+Array.from({length:3},()=>'<div class="cam-action-pill">'+buttons(2)+'</div>').join('')+'</div><div class="cam-hover-controls"><label class="cam-hover-volume"><input type="range" class="cam-hover-volume-range"></label><div class="cam-hover-actions">'+buttons(1)+'</div></div><div class="cam-moderation-actions">'+buttons(3)+'</div></div>'+
     '<div class="cam-bottom-controls"><span class="cam-location">Downtown</span><span class="nick"><span class="cam-name">Nickname_Long_16</span></span></div></div>';
   });
+  for(const [quality,fit] of [["full","cover"],["balanced","contain"],["performance","contain"]]){
+   await page.locator(".app").evaluate((app,q)=>app.dataset.cameraQuality=q,quality);
+   assert.equal(await page.locator(".cam video").evaluate(video=>getComputedStyle(video).objectFit),fit);
+  }
+  await page.locator(".app").evaluate(app=>delete app.dataset.cameraQuality);
   const check=async(size,w,h)=>{
    await page.mouse.move(850,550);await page.waitForTimeout(500);
    await page.evaluate(({size,w,h})=>{const c=document.getElementById('host').shadowRoot.querySelector('.cam');Object.assign(c.style,{width:w+'px',height:h+'px'});c.dataset.size=size;},{size,w,h});

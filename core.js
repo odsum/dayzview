@@ -50,6 +50,7 @@
   ctx.store = {
     get(key, fallback = null) { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, String(value)); } catch {} },
+    remove(key) { try { localStorage.removeItem(key); } catch {} },
     json(key, fallback = {}) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
   };
   ctx.clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number(v)));

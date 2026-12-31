@@ -67,7 +67,7 @@ test('adopt exactly one native video, coalesce layouts, respect hidden users, re
  canvas.clientWidth=240;canvas.clientHeight=180;ctx.layoutCams();flush();
  assert.ok([...ctx.cams.values()].some(c=>c.node.dataset.size==='tiny'));
  ctx.cameraQuality='full';ctx.layoutCams();flush();assert.equal(ctx.cams.size,12);
- for(const {video} of sources){assert.equal(video.style["object-fit"],"contain");assert.equal(video.style["object-position"],"50% 50%");}
+ for(const {video} of sources){assert.equal(video.style["object-fit"],"var(--cam-fit, contain)");assert.equal(video.style["object-position"],"50% 50%");}
  cleanup.forEach(fn=>fn());
  assert.equal(ctx.cams.size,0);
  for(const {video,stream,wrapper} of sources){assert.equal(wrapper.children[0],video);assert.equal(video.srcObject,stream);}
@@ -302,4 +302,22 @@ test('two-finger pinch may begin on a camera action button without stealing a si
  fire('pointerdown',e(a,right,2,'touch',a.voteUp));assert.equal(canvas.captures.size,2);
  fire('pointermove',e(a,{x:p.x-80,y:p.y},1,'touch'));fire('pointermove',e(a,{x:p.x+80,y:p.y},2,'touch'));
  flush();assert.ok(rect(a)[2]>old[2]);cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('Full size tiles stay separate on resize and only use nick colours for voice',()=>{
+ const {ctx,canvas,flush,sources}=fixture();
+ ctx.users.get('1').namebackgroundcolor='#be2378';
+ ctx.cameraQuality='full';ctx.syncCams(Date.now());flush();
+ const cam=ctx.cams.get(sources[1].video);
+ assert.equal(cam.node.style['--voice-color'],'#be2378');
+ assert.ok(!cam.label.style.backgroundColor);
+ for(const [w,h] of [[1920,1080],[375,821],[1133,643],[320,200],[1920,1080]]){
+  canvas.clientWidth=w;canvas.clientHeight=h;ctx.layoutCams();flush();
+  const placed=[];
+  for(const {node} of ctx.cams.values()){
+   const [x,y,width,height]=['left','top','width','height'].map(k=>parseFloat(node.style[k]));
+   assert.ok(x>=0&&y>=0&&width>0&&height>0&&x+width<=w&&y+height<=h);
+   for(const t of placed)assert.ok(x>=t.right||y>=t.bottom||x+width<=t.x||y+height<=t.y);
+   placed.push({x,y,right:x+width,bottom:y+height});
+  }
+ }
 });
