@@ -98,6 +98,8 @@
       case 'kick': case 'kicked': case 'ban': case 'banned': case 'closed': case 'close': case 'camera_closed': case 'broadcast_closed':
         ctx.emit('moderation', m);
         return;
+      case 'banlist':
+        ctx.emit('banlist',Array.isArray(m.users)?m.users:[]);return;
       case 'msg': case 'sysmsg':
         ctx.emit('chat', m);
         return;

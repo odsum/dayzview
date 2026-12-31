@@ -80,3 +80,13 @@ test('PM switching, mode changes, filtered echoes and no confirmation must not c
   assert.deepEqual(h.texts(),[]);assert.equal(h.adapter.snapshot().chatRenderSkipped,4);assert.equal(h.adapter.snapshot().chatUnconfirmed,1);
   h.state.active=true;h.begin('reset');h.adapter.reset();h.echo('reset');h.flush(0);assert.deepEqual(h.texts(),[]);
 });
+
+test('native self-ignore cleanup preserves unrelated ignored names and never changes score settings',()=>{
+  const api=require('../native-chat.js');
+  const values=new Map([['IgnoredList','["ALICE","Bob","OTHERBOT"]'],['dayzview.ignore','["ALICE"]']]);
+  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  assert.equal(api.clearSelfIgnore('Alice',storage),true);
+  assert.deepEqual(JSON.parse(values.get('IgnoredList')),['Bob','OTHERBOT']);
+  assert.equal(values.get('dayzview.ignore'),'["ALICE"]');
+  assert.equal(api.clearSelfIgnore('Alice',storage),false);
+});

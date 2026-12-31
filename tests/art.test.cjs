@@ -20,7 +20,7 @@ test('all 77 art files and job/mission mappings resolve to shipped WebP assets',
     assert.ok(fs.existsSync(path.join(root,'assets',p)),p);
     unique.add(p);
   }
-  assert.equal(unique.size,77);
+  assert.equal(unique.size,90);
 });
 test('server IDs take precedence over text; never accept a URL or unknown kind',()=>{
   same(A.primary({rows:['Coffee'],visual:{primary:{kind:'item',key:'medkit'}}}),{kind:'item',key:'medkit'});

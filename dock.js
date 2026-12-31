@@ -10,7 +10,7 @@
   const prefix = () => String(ctx.F().gamePrefix || '?');
 
   ctx.buildDock = () => {
-    const input = el('input', 'chat-input');
+    const input = el('textarea', 'chat-input');input.rows=1;input.maxLength=1000;
     input.placeholder = 'Message, then Enter';
     input.autocomplete = 'off';
     input.setAttribute('aria-label', 'Message');
@@ -241,7 +241,10 @@
       try{if(ctx.SUI.send({ stumble: 'msg', text })!==false)return true;}catch{}
       ctx.showNotice?.({label:'Chat disconnected',ok:false,rows:['Message not sent. Your draft is kept.']});return false;
     };
-    form.onsubmit = (e) => { e.preventDefault(); if(!send(input.value))return; input.value = ''; rememberCaret();picker.hidden=true;attachment.hidden=true;emoji.setAttribute('aria-expanded','false');image.setAttribute('aria-expanded','false'); };
+    const resizeInput=()=>{input.style.height='auto';input.style.height=Math.min(132,Math.max(46,input.scrollHeight))+'px';};
+    input.addEventListener('input',resizeInput);
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}});
+    form.onsubmit = (e) => { e.preventDefault(); if(!send(input.value))return; input.value = ''; resizeInput(); rememberCaret();picker.hidden=true;attachment.hidden=true;emoji.setAttribute('aria-expanded','false');image.setAttribute('aria-expanded','false'); };
 
     return { dock };
   };

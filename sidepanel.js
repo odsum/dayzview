@@ -119,7 +119,7 @@ function reputationLabel(value){
 }
 
 const whereAreYou = () => [el('h2','','Find your district'),text('Your location updates once the game server confirms it.'),row(act('Look around','look'),act('Map','map'))];
-const businessCard = b => card({ art:A.ref('business',b.key),title:b.name,note:districtName(b.district),fallback:'city',actions:b.key==='street-market'?[jump('Browse','Market'),act('Travel','go downtown')]:b.key==='gilded'||b.key==='pawn'?[jump('Shop','Market'),act('Raid business','heist business '+b.key)]:b.key==='bank'?[act('Plan bank job','heist plan')]:[act('Raid business','heist business '+b.key)] });
+const businessCard = b => card({ art:A.ref('business',b.key),title:b.name,note:districtName(b.district),fallback:'city',actions:b.key==='dealership'?[jump('Garage','Home'),act('Travel','go '+b.district)]:b.key==='gym'?[act('Train','gym'),act('Travel','go '+b.district)]:b.key==='street-market'?[jump('Browse','Market'),act('Travel','go downtown')]:b.key==='gilded'||b.key==='pawn'?[jump('Shop','Market'),act('Raid business','heist business '+b.key)]:b.key==='bank'?[act('Plan bank job','heist plan')]:[act('Raid business','heist business '+b.key)] });
 function storeHeading(name, key, live) {
   const art = A.ref('business',key) ?? A.find('business',name);
   const banner=el('div','store-banner',image(art,icon('bag')),el('div','',el('h2','',name),el('small','',live?'Server inventory':'Catalogue preview')));
@@ -127,8 +127,8 @@ function storeHeading(name, key, live) {
 }
 function goodsCard(g, live) {
   const i = item(g.key), meta = i?.meta ?? {};
-  const detail = ['#'+(i?.shortcut??g.key)+' · '+configuredPrefix+'buy '+(i?.shortcut??g.key),meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.energyDrink ? 'Temporary health boost' : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : meta.valuable ? 'Luxury valuable' : meta.slot ? meta.slot : 'Goods', meta.rarity, meta.kit==='blockguard'?'Full kit: +2 defence':meta.kit==='shiftline'?'Full kit: +5% work pay':null, live ? g.stock + ' in stock' : 'Check server stock'].filter(Boolean).join(' · ');
-  const actions = [act('Buy','buy '+g.key)];
+  const detail = ['#'+(i?.shortcut??g.key)+' · '+configuredPrefix+(meta.vehicle?'car buy ':'buy ')+(i?.shortcut??g.key),meta.attack ? 'Attack +' + meta.attack : meta.defence ? 'Defence +' + meta.defence : meta.energyDrink ? 'Temporary health boost' : meta.heal ? 'Heals ' + meta.heal : meta.heatDrop ? 'Heat −' + meta.heatDrop : meta.illegal ? 'Contraband' : meta.valuable ? 'Luxury valuable' : meta.vehicle?'Garage vehicle':meta.slot ? meta.slot : 'Goods', meta.rarity, meta.kit==='blockguard'?'Full kit: +2 defence':meta.kit==='shiftline'?'Full kit: +5% work pay':null, live ? g.stock + ' in stock' : 'Check server stock'].filter(Boolean).join(' · ');
+  const actions = [act('Buy',(meta.vehicle?'car buy ':'buy ')+g.key)];
   if(meta.growSeed)actions.push(act('Plant seed','plant 1'));
   if (live && g.stock <= 0) { actions[0].dataset.stockEmpty = 'true'; actions[0].disabled=true; }
   if (meta.slot) actions.push(act('Equip','equip '+g.key)); else if (meta.substance || meta.heal || meta.energyDrink) actions.push(act('Use','use '+g.key));
@@ -161,20 +161,25 @@ function market() {
     el('h2','','Local shops'),row(act('Refresh stock','shop')),text(live?'Last server inventory snapshot.':'Catalogue base values; refresh for actual shop prices and stock.'),
     ...(groups.size ? [...groups.values()].flatMap(g=>[storeHeading(g.name,g.key,live),el('div','grid',...g.goods.map(i=>goodsCard(i,live)))]) : [text('No goods listed here. Choose another district above.')])];
 }
+function careerLadder(){
+ const c=playerSummary?.career,p=playerSummary?.profile;
+ const steps=['Newcomer','Rising star','Established','Power player','City legend'],thresholds=[1,2,5,10,20];
+ return el('div','career-ladder',el('b','',p?.cityName??'City career'),el('div','career-steps',...steps.map((s,i)=>el('span',(p?.level??0)>=thresholds[i]?'achieved':'','LV '+thresholds[i]+' · '+s))),...(c?.skills??[]).slice(0,3).map(s=>el('div','career-skill',s.name+' · LV '+s.level+' · '+s.xp+' XP')));
+}
 function jobs() {
   const missionCards=missions.map(m=>{
     const travel=m.accepted?(m.dropSlug&&m.dropSlug!==district?m.dropSlug:null):m.travel;
     return card({gem:'#'+m.code,art:A.find('mission',m.title)??A.find('npc',m.boss),title:m.title,note:display(m.line.replace(/^#\d+\s+.+?\):\s*/u,'')),
       actions:[travel?act('Travel · '+districtName(travel),'go '+travel):m.accepted?act('Deliver','deliver '+m.code):act(m.quick?'Do gig':'Accept',(m.quick?'gig ':'accept ')+m.code)]});
   });
-  return [el('h2','','Your career'),el('div','career-current',el('div','',el('small','','CURRENT CAREER'),el('b','',playerSummary?.profile?.job??'Free agent')),act('Work shift','work')),row(act('Career progress','career'),act('Skills','skills'),act('Academy','academy'),act('Quit job','quit')),el('h2','','Gig board'),el('div','board-head',el('div','',el('small','','CONTACTS NEAR YOU'),el('b','',district?districtName(district):'Find your district')),act('Refresh','hustle')),
+  return [el('h2','','Your career'),el('div','career-current',el('div','',el('small','','CURRENT CAREER'),el('b','',playerSummary?.profile?.job??'Free agent')),act('Work shift','work')),row(act('Career progress','career'),act('Skills','skills'),act('Academy','academy'),act('Gym','gym'),act('Quit job','quit')),careerLadder(),el('h2','','Gig board'),el('div','board-head',el('div','',el('small','','CONTACTS NEAR YOU'),el('b','',district?districtName(district):'Find your district')),act('Refresh','hustle')),
     ...(boardLoaded?(missionCards.length?[el('div','grid mission-grid',...missionCards)]:[el('p','empty-board','No eligible gigs here. Travel to another contact or check back after the board refreshes.')]):[el('p','empty-board','Fetch the live board for this district.'),row(act('Find gigs','hustle'))]),
     ...(nearbyGigs.length?[el('h2','','Other districts'),el('div','travel-list',...nearbyGigs.map(g=>{
       const b=act(g.name+' · '+g.count+' gig'+(g.count===1?'':'s'),'go '+g.slug);b.prepend?.(icon('city'));return b;
     }))]:[]),
     el('h2','','Career opportunities'),row(act('Check jobs','jobs')),
     el('div','grid',...JOBS.map(j=>card({gem:'L'+j.level,level:j.level,art:A.ref('job',j.key),title:j.title,note:j.pay?dollar(j.pay)+' / shift':'Paid per deal',actions:[act('Apply','apply '+j.key)]}))),
-    el('h2','','Dealer skills'),row(act('Grow plots','grow'),act('Start plot','grow start 1'),act('Sell Kush','deal greenleaf')), ];
+    el('h2','','Street trade'),row(act('Grow plots','grow'),act('Start plot','grow start 1'),act('Sell Kush','deal greenleaf')), ];
 }
 
 function jump(label,tab){const b=el('button','',label);b.type='button';b.dataset.tab=tab;return b;}
@@ -264,8 +269,17 @@ function homeDashboard(){
       el('h2','','Property storage · '+stored+(capacity?'/'+capacity:'')),text('Loot fills your carried slots first. Excess items go to your next available property vault.'),...vaultSections,
       row(jump('Full inventory','You'))],'Home:base'));
 }
+function garagePanel(){
+ const g=playerSummary?.home?.garage;if(!g)return text('Connect to the updated engine to see your garage.');
+ return accordion('Home:Garage','Garage · '+g.owned.length,[
+   text(g.owned.length?'Vehicle owned · travel cooldown removed':'Own a home to purchase a car.'),
+   ...g.owned.map(v=>card({art:A.ref('item',v.key),title:'#'+v.code+' '+v.name,note:v.property,actions:[act('Park at home','car park '+v.code),act('Sell','car sell '+v.code)]})),
+   card({art:A.ref('business','dealership'),title:'Motor Row',note:g.shop?.name??'Closed',actions:g.shop?[act('Visit','go '+g.shop.district)]:[]}),
+   ...g.catalog.map(v=>card({art:A.ref('item',v.key),title:v.name,gem:dollar(v.price),level:v.level,note:'Security '+v.security+' · '+(v.stock??'—')+' in stock',actions:[act('Buy','car buy '+v.key)]}))
+ ],true);
+}
 function estate(){
-  return [homeDashboard(),el('h2','','Property portfolio'),row(act('Refresh','properties'),act('Collect rent','property collect')),
+  return [homeDashboard(),garagePanel(),el('h2','','Property portfolio'),row(act('Refresh','properties'),act('Collect rent','property collect')),
     text(portfolio?'Rent ready: '+dollar([...portfolio.values()].reduce((a,p)=>a+p.pending,0))+' · Up to '+portfolioCap+' hours stored. Rent pays outstanding mortgages first.':'Fetch your live portfolio to buy or sell. Purchases use your bank.'),
     el('div','grid',...PROPERTIES.filter(p=>p.active!==false||portfolio?.get(p.id)?.owned).map(p=>{
       const live=portfolio?.get(p.id),owned=live?.owned;
@@ -386,7 +400,7 @@ for (const [name,[ic]] of Object.entries(TABS)) {
 }
 function hud(){
   $('where').textContent=locationState?.name ?? 'Unknown turf';
-  $('city').textContent=seat?.city ?? 'City game';
+  $('city').textContent=playerSummary?.profile?.cityName ?? seat?.city ?? 'City game';
   A.scene($('hud'),locationState);
   const d=DISTRICTS.find(x=>x.slug===district);
   $('security').hidden=!d;
@@ -490,7 +504,7 @@ function applyLog(x, display, latest){
 }
 function renderWire(){
   if(activeTab!=='News'||!$('summary'))return;
-  const recent=[...events].reverse().filter(e=>!e.private),law=e=>/^(police|crime|heist|court)/.test(e.type);
+  const recent=[...events].reverse().filter(e=>!e.private&&Number.isFinite(+new Date(e.at))&&Date.now()-new Date(e.at)<=172800000),law=e=>/^(police|crime|heist|court)/.test(e.type);
   const news=recent.filter(e=>!law(e)),major=news.filter(e=>/election|challenge|level|crew|luxury|economy/.test(e.type));
   const lead=major[0]??news[0];
   const story=e=>{

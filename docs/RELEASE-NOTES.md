@@ -1,3 +1,9 @@
+## 0.18.0 — City Expansion
+
+Client polish, native chat recovery, local member favorites and moderation, camera overlays,
+garage/dealership, conditioning gym, new item artwork and updated city simulation.
+Requires engine migration 027 for new gameplay.
+
 # DAYZVIEW release history
 
 [Back to README](../README.md)

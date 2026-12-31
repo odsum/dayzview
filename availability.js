@@ -32,7 +32,7 @@
     if(!p||summary.stale)return '';
     if(action==='player.join'||verb==='join')return 'Character already exists';
     if(match?.c.allowedStates&&p.status&&!match.c.allowedStates.includes(p.status))return p.status==='jailed'?'In jail':p.status==='hospitalized'?'Recovering in hospital':'Unavailable in current state';
-    if(a&&action){const seconds=a.cooldowns?.[action];if(seconds>0&&seconds*1000>now-summary.updatedAt)return 'Cooldown active';}
+    if(a&&action){const seconds=a.cooldowns?.[action];if(!(action==='city.travel'&&a.hasVehicle)&&seconds>0&&seconds*1000>now-summary.updatedAt)return 'Cooldown active';}
     if(verb==='go'||verb==='travel')return arg===district||districts.some(d=>d.slug===district&&(String(d.shortcut)===arg||d.name.toLowerCase()===arg))?'Already here':'';
     if(verb==='deposit'||verb==='withdraw'||action==='bank.deposit'||action==='bank.withdraw'){const money=action==='bank.withdraw'||verb==='withdraw'?p.bank:p.wallet;return Number(arg)>money?'Insufficient funds':'';}
     if(cmd==='bail')return p.court?'Awaiting court':!p.jail?'Not jailed':p.jail.remainingSeconds>0&&p.jail.bailCost>Math.max(p.bank,p.wallet??0)?'Insufficient funds':'';
@@ -47,7 +47,7 @@
     if(['search','cases','investigate','patrol','arrest'].includes(verb)&&a&&!a.officer)return 'Police only';
     if(verb==='heist'&&a){if(['plan','join','go'].includes(rest)&&!a.atBank)return 'Visit the bank';if(!['plan','join','go'].includes(rest)&&p.level<(r.homeRaidMinLevel??2))return 'Requires level '+(r.homeRaidMinLevel??2);if(a.cooldowns?.heist*1000>now-summary.updatedAt)return 'Cooldown active';if(rest==='go'&&!a.heistLeader)return 'Only the planner can start';if(rest==='plan'&&a.heistLeader!==null)return 'Heist already planned';if(rest==='join'&&a.heistLeader===null)return 'No heist planned';if(rest==='join'&&a.heistJoined)return 'Already joined';}
     if(verb==='train'&&a){if(r.academyDistrict&&district!==r.academyDistrict)return 'Visit the academy';if(r.trainingCost>p.wallet)return 'Insufficient funds';}
-    if((verb==='deal'||verb==='plant'||/^grow (?:start|plant|harvest)\b/.test(cmd)||/^harvest\b/.test(cmd)||/^stash put\b/.test(cmd))&&a){if(r.substancesEnabled===false&&verb!=='stash')return 'Production disabled';if(a.career!=='dealer')return 'Dealers only';}
+    if((verb==='deal'||verb==='plant'||/^grow (?:start|plant|harvest)\b/.test(cmd)||/^harvest\b/.test(cmd)||/^stash put\b/.test(cmd))&&a){if(r.substancesEnabled===false&&verb!=='stash')return 'Production disabled';if(/^stash put/.test(cmd)&&a.career!=='dealer')return 'Dealers only';if(a.officer&&verb!=='stash')return 'Police cannot do this';}
     if((verb==='plant'||/^grow (?:start|plant)\b/.test(cmd))&&a&&!a.atGrow)return 'Visit the grow shop';
     if((verb==='plant'||/^grow plant\b/.test(cmd))&&a&&held('seeds')<(Number(arg)||1))return 'Not enough seeds';
     if(verb==='crew'&&a){if(rest.startsWith('create')&&p.crew&&p.crew!=='no crew')return 'Already in a crew';if(rest.startsWith('create')&&r.crewCreateCost>p.wallet)return 'Insufficient funds';if(/^(leave|kick|invite|donate|withdraw)\b/.test(rest)&&(!p.crew||p.crew==='no crew'))return 'Not in a crew';}
@@ -60,6 +60,9 @@
       else {if(security.patrolUntil&&Date.parse(security.patrolUntil)>now)return 'Police detail active';if(security.patrolCost>p.bank)return 'Insufficient bank funds';}}
       if(p.status&&p.status!=='active')return 'Unavailable in current state';
     }
+    if(cmd==='gym'&&a){if(district!=='downtown')return 'Visit Downtown gym';if(p.wallet<(r.gymCost??15))return 'Insufficient funds';}
+    if(/^car buy /.test(cmd)&&summary.home?.garage){const g=summary.home.garage,v=g.catalog.find(x=>x.key===arg||String(x.code)===arg);if(!g.home)return 'Own a home first';if(g.shop?.district!==district)return 'Visit Motor Row';if(v&&g.owned.some(x=>x.key===v.key))return 'Already owned';if(v&&v.stock===0)return 'Out of stock';if(v&&p.level<v.level)return 'Requires level '+v.level;if(v&&p.bank<v.price)return 'Insufficient bank funds';}
+    if(/^property sell /.test(cmd)&&summary.home?.garage?.owned.some(v=>String(v.propertyCode)===rest.split(' ')[1]))return 'Move or sell parked cars first';
     if(cmd==='home go'&&summary.home){if(!summary.home.home)return 'No home base';if(summary.home.home.here)return 'Already home';}
     if(verb==='vault'&&/^(deposit|withdraw) /.test(rest)&&summary.home){const home=summary.home.home;if(!home)return 'No home base';if(!home.here)return 'Travel home';const [action,amount]=rest.split(' ');if(Number(amount)>(action==='deposit'?p.wallet:home.vault))return 'Insufficient funds';}
     if(/^vault (store|take) /.test(cmd)&&summary.home){
@@ -91,7 +94,7 @@
       const i=items.find(i=>i.key===arg||i.name.toLowerCase()===arg||String(i.shortcut)===arg);
       if(i){const m=i.meta??{},n=held(i.key),offers=(a?.district===district&&Array.isArray(a.goods)?a.goods:stock?.district===district?stock.goods:[])?.filter(g=>g.key===i.key)??[],available=offers.filter(g=>g.stock>=quantity);
         const knownStock=(a?.district===district&&Array.isArray(a.goods))||stock?.district===district;
-        if(verb==='buy'){if(knownStock&&!offers.length)return 'Not sold here';if(knownStock&&!available.length)return 'Out of stock';if(p.level<(m.level??1))return 'Requires level '+m.level;if(a?.officer&&(m.illegal||m.licence))return 'Officers cannot purchase this';if(a&&m.growSeed&&a.career!=='dealer')return 'Dealers only';if(r.substancesEnabled===false&&(m.substance||m.growSeed))return 'Disabled in this city';if(a&&m.slot&&n+quantity>1)return 'Already owned';if(capacity(i,quantity))return capacity(i,quantity);if(a&&m.substance&&a.carried+quantity>r.carryLimit)return 'Inventory full';if(available.length&&Math.min(...available.map(g=>g.price))*quantity>p.wallet)return 'Insufficient wallet funds';}
+        if(verb==='buy'){if(knownStock&&!offers.length)return 'Not sold here';if(knownStock&&!available.length)return 'Out of stock';if(p.level<(m.level??1))return 'Requires level '+m.level;if(a?.officer&&(m.illegal||m.licence))return 'Officers cannot purchase this';if(a?.officer&&m.growSeed)return 'Police cannot do this';if(m.vehicle)return 'Buy at Motor Row';if(r.substancesEnabled===false&&(m.substance||m.growSeed))return 'Disabled in this city';if(a&&m.slot&&n+quantity>1)return 'Already owned';if(capacity(i,quantity))return capacity(i,quantity);if(a&&m.substance&&a.carried+quantity>r.carryLimit)return 'Inventory full';if(available.length&&Math.min(...available.map(g=>g.price))*quantity>p.wallet)return 'Insufficient wallet funds';}
         else if(a&&n<quantity)return 'Not enough in inventory';
         const reservation=allItems.find(x=>x.key===i.key);if(verb!=='buy'&&reservation?.saleCode&&(['equip','repair'].includes(verb)||n-quantity<(reservation.saleQuantity??1)))return 'Item is on sale';
         if(verb==='pawn'&&district!=='downtown'&&district!=='docks'&&knownStock&&!offers.length)return 'Visit Diamond Pawn or Street Market';

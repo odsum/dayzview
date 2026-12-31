@@ -211,7 +211,7 @@
         if(m?.stumble==='joined'&&m.self?.handle!=null&&(ws===socket||nativeLayout&&ws===window.wss)){
           if(ws!==socket){detachSend();if(socket)unwatch(socket);socket=ws;}
           clear();self=String(m.self.handle);if(Array.isArray(m.userlist))m.userlist.forEach(add);const old=users.get(self);add({...m.self,username:m.self.username??old?.username,nick:m.self.nick??old?.nick});
-          observeSend(ws);
+          window.DZVNativeChat?.clearSelfIgnore?.(users.get(self)?.username);observeSend(ws);
           tell(account(users.get(self))?'Connecting to game':'Sign in to the bot account');
           return;
         }
@@ -260,7 +260,7 @@
     else if(roster&&typeof roster==='object')for(const [h,u] of Object.entries(roster))add({...u,handle:u?.handle??h});
     self=String(handle);if(site?.Self)add(site.Self);
     if(!account(users.get(self))){users.clear();self=null;return;}
-    observeSend(ws);tell('Connecting to game');
+    window.DZVNativeChat?.clearSelfIgnore?.(users.get(self)?.username);observeSend(ws);tell('Connecting to game');
   }
   // room.js exposes wss on open, and may deliver joined before a polling
   // interval. Observe construction only in native host mode (never send,

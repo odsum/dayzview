@@ -3,7 +3,7 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.17.40 — Street Gear** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.18.0 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 
@@ -109,3 +109,14 @@ The optional HU$TLE City **Home** panel displays vault occupancy for every owned
 DAYZVIEW is an independent community extension. Room media, chat and moderation continue to use StumbleChat's native connection. It does not replace the underlying service.
 
 - [HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) — shared gameplay reference.
+
+
+### 0.18.0
+
+- Compact member list, hover actions, favorites, moderator ban list and local shared-profile age summary.
+- Customizable room, sidebar and composer colors/opacity; chat timeout slider and multiline composer.
+- Camera presence rings, numeric hover details and overlay layout refinements; native self-chat recovery.
+- Motor Row dealership, garage, car travel, Iron District Gym, career progress and recent city news.
+- Upgrade the companion engine to migration 027. The room owner alias control requires a room bot key.
+
+Game reference: [HU$TLE City Wiki](https://github.com/odsum/engine/tree/main/docs/wiki).

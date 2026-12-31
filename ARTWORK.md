@@ -85,3 +85,9 @@ vault cracking is an engine-side randomized gameplay check.
 ## 0.17.37 — Gilded boutique
 
 Original generated WebP art for Pearl Necklace, Gemstone Earrings, Silk Clutch and Boutique Sunglasses. These four DB-defined items from migration 022 are now included in the local artwork registry and offline catalogue. Both repositories carry the same 384×384 optimized images; connected shops remain server-authoritative.
+
+## 0.18.0 — City Expansion
+
+Original generated artwork for Motor Row dealership and Iron District Gym, four
+fictional vehicles, two additional weapons, helmet, carrier, pearls, diamond
+ring and watch. Optimized WebP assets shared with the engine.

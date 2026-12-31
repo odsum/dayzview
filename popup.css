@@ -66,3 +66,5 @@ footer a{color:var(--gold);text-decoration:none}
 .popup-tabs button[aria-pressed=true]{background:#363027;color:var(--gold)}
 .account-recovery{margin-top:12px;color:var(--muted);font-size:11px}
 .account-recovery summary{cursor:pointer}.account-recovery button{margin-top:7px}
+
+footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}footer>a{justify-self:end}footer .discord-contact{display:flex;gap:4px;align-items:center}

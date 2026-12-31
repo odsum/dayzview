@@ -30,7 +30,7 @@
     const f = ctx.F();
     const lc = (x) => String(x).toLowerCase();
     const text = String(m.text ?? '');
-    if(m.stumble==='msg'&&ctx.chatNameIgnored?.(m.handle,who))return null;
+    if(m.stumble==='msg'&&String(m.handle)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(m.handle,who))return null;
     const gamePrefix = String(f.gamePrefix || '?');
     if ((f.hideTypes || []).includes(m.stumble)) return null;
     if (f.hideQuestionMarkMessages && window.DZVCommandText.commandLike(text,gamePrefix)) return null;
@@ -96,7 +96,7 @@
 
   // ---- Messages ----
   function addMessage(userId, name, text, lifetime = messageLifetime()) {
-    if(userId!=='system'&&ctx.chatNameIgnored?.(userId,name))return;
+    if(userId!=='system'&&String(userId)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(userId,name))return;
     const ui = ctx.ui;
     if (!ui) {
       pending.push([userId, name, text, lifetime]);
@@ -454,7 +454,7 @@
   ctx.subscribe('moderation',moderationFrame);
 
   const ROOM_KINDS = {
-    join:         { icon: 'log-in', one: 'rolls into town',  many: 'roll into town' },
+    join:         { icon: 'log-in', one: 'rolled into town',  many: 'rolled into town' },
     quit:         { icon: 'log-out', one: 'skips town',        many: 'skip town' },
     beacon:       { icon: 'flame', one: 'goes on air',       many: 'go on air' },
     'beacon-off': { icon: 'flame', one: 'goes off air',      many: 'go off air' },
@@ -530,7 +530,7 @@
     const who = isMsg ? ctx.nameOf(m.handle) : 'system';
     const gamePrefix = String(ctx.F().gamePrefix || '?');
     const policy=window.DZVCommandText;
-    if(isMsg&&ctx.chatNameIgnored?.(m.handle,who))return;
+    if(isMsg&&String(m.handle)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(m.handle,who))return;
     const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix);
     if(!isMsg){const moderation=moderationText(text);if(moderation){drawModeration(moderation);return;}}
     if (!isMsg && (youtubeFromSystem(m) || roomFromSystem(text))) return;
@@ -549,9 +549,9 @@
   ctx.subscribe('ignore-list',()=>{
     // Apply live to past bubbles still on screen as well as future messages.
     for(const row of ctx.ui?.log?.querySelectorAll('.msg[data-user]')??[]){
-      if(row.dataset.user!=='system'&&ctx.chatNameIgnored(row.dataset.user,row.querySelector('.msg-name')?.textContent))drop(row);
+      if(row.dataset.user!=='system'&&String(row.dataset.user)!==String(ctx.selfHandle)&&ctx.chatNameIgnored(row.dataset.user,row.querySelector('.msg-name')?.textContent))drop(row);
     }
-    for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
+    for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&String(pending[i][0])!==String(ctx.selfHandle)&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
     ctx.emit('roster');
   });
   ctx.subscribe('room',(kind,name,handle,former)=>{

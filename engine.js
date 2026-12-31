@@ -192,7 +192,7 @@ async function playerSummary({payload={}},sender){
           const jail=profile.jail;
           if(jail?.courtPhase==='pending'){profile.court={remainingSeconds:jail.hearingSeconds};delete profile.jail;}
           else if(jail)profile.jail={...jail,repeat:!!jail.priorOffences};
-          entry.value={profile,availability:res.availability,people:res.people,estate:res.estate,home:res.home,market:res.market,updatedAt:Date.now(),stale:false};
+          entry.value={profile,career:res.career,availability:res.availability,people:res.people,estate:res.estate,home:res.home,market:res.market,updatedAt:Date.now(),stale:false};
         }
         else if(res.joined===false)entry.value={error:'Join the city first'};
         else entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:res.error??'Player data unavailable'};

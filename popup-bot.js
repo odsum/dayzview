@@ -7,6 +7,19 @@
   input.checked=!!cfg.botEnabled;
   room.value=DZVMode.normalizeRoom(cfg.botRoom)??cfg.botRoom??'';
   key.placeholder=cfg.botKey?'Saved key (leave blank to keep)':'Server-issued key';
+  const aliasBox=get('city-alias-box');
+  async function aliasAuthority(){
+    const cfg=await chrome.storage.local.get(['botRoom','botKey','serverUrl']);
+    const connection=DZVMode.botConnection({...cfg,botEnabled:true});
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(!connection||DZVMode.roomOf(tab?.url)!==connection.room)return null;
+    try{const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:'MAIN',func:()=>window.__SUI_CTX?.selfRole==='owner'||Number(window.__SUI_CTX?.users?.get(String(window.__SUI_CTX?.selfHandle))?.mod)===4});return result?connection:null;}catch{return null;}
+  }
+  aliasAuthority().then(c=>{if(aliasBox)aliasBox.hidden=!c;});
+  get('save-city-alias')?.addEventListener('click',async()=>{
+    const c=await aliasAuthority(),name=get('city-alias').value.trim();if(!c||!name)return say('Open your owned room with a saved game room key.');
+    try{const res=await fetch(c.url+'/city-alias',{method:'POST',headers:{authorization:'Bearer '+c.token,'content-type':'application/json'},body:JSON.stringify({name}),signal:AbortSignal.timeout(10000)});const data=await res.json();say(res.ok?'City name saved: '+data.name:data.error||'City name could not be saved');}catch{say('Game server unavailable');}
+  });
   let authResult=null,authConnection=null,verifying=false,repairAttempt=null;
   async function status(){
     cfg=await chrome.storage.local.get(['botEnabled','botRoom','botKey','serverUrl','enabled']);
