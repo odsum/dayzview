@@ -34,6 +34,7 @@ function setup(session = new Map()){
   subscribe:(k,f)=>{const list=listeners.get(k)||[];list.push(f);listeners.set(k,list);},emit:(k,...a)=>{for(const f of listeners.get(k)||[])f(...a);},
   listen:(node,k,f)=>{node.events??={};node.events[k]=f;},onCleanup:f=>cleanups.push(f),
   timeout:(fn,ms)=>{timers.set(++seq,{fn,at:now+ms});return seq;},clear:id=>timers.delete(id),
+  createAvatar:(name,user,cls)=>{const node=new Node('span',cls);node.dataset.username=user.username;node.dataset.avatar=String(user.avatar??'');return node;},
   iconButton:(name,label,cls)=>{const n=new Node('button',cls);n.title=label;n.dataset.icon=name;return n;},setIcon:(n,k)=>n.dataset.icon=k,setLabel:(n,l)=>n.title=l};
  let actual=100;
  const player={getVolume:()=>actual,setVolume:v=>{actual=v;},getCurrentTime:()=>45};
@@ -238,4 +239,18 @@ test('add is sent once across both forms, request cooldown and server refusal bl
  assert.equal(h.ctx.requestYoutubePlaylist(),false);
  h.advance(60000);assert.equal(h.ctx.youtubeAdd('Third'),true);
  assert.deepEqual(h.sent.map(m=>m.type),['add','add','add']);
+});
+
+
+test('playlist avatars resolve verified account identity, and roster changes never fetch the queue',()=>{
+ const h=setup();h.ctx.users.set('4',{nick:'Different display name',username:'dj',avatar:'/profile/dj/cached/small_avatar.webp'});
+ h.frame('playlist',{tracks:[track(1,'Playing','dj','ABCDEFGHIJK'),{queueid:2,title:'Another',handle:4,duration:120},{queueid:3,title:'Unknown nick',nick:'just-a-nick'}]});
+ const avatars=h.ui.section.querySelectorAll('.yt-requester-avatar');
+ assert.ok(avatars.length>=2);assert.ok(avatars.every(a=>a.dataset.username==='dj'));
+ assert.equal(h.ctx.youtube.queue[0].requesterUsername,'dj');
+ assert.equal(h.ctx.youtube.queue[1].requesterUsername,'');
+ const sent=h.sent.length;
+ h.ctx.users.get('4').avatar='/profile/dj/cached/small_avatar.webp?v=2';h.ctx.emit('people');h.ctx.tickYoutube();
+ assert.ok(h.ui.section.querySelectorAll('.yt-requester-avatar').every(a=>a.dataset.avatar.endsWith('?v=2')));
+ assert.equal(h.sent.length,sent);
 });

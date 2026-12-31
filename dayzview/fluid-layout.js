@@ -31,8 +31,10 @@
   function spec(bounds,profile,dpr=1,rail=0,full=false){
     const w=Math.max(0,Math.floor(bounds.w)),h=Math.max(0,Math.floor(bounds.h-rail));
     dpr=Number.isFinite(dpr)&&dpr>0?dpr:1;
-    const scale=w&&h?Math.min(1,Math.sqrt(profile.pixels/(w*h*dpr*dpr))):0;
-    const width=Math.floor(w*scale),height=Math.floor(h*scale),cw=width/COLS,ch=height/ROWS;
+    // Spend the display budget on width first. Keep the rail outside the video area.
+    const scale=w&&h?Math.min(1,profile.pixels/(w*h*dpr*dpr)):0;
+    const width=w,height=Math.floor(h*scale),cw=width/COLS,ch=height/ROWS;
+    // Keep the horizontal drag surface aligned with the visible grid.
     const maxW=clamp(Math.floor((profile.largest/(full?1:dpr)+GAP)/Math.max(cw,.001)),1,COLS);
     // Compact viewports use a smaller readability floor, not illegibly tiny video.
     const minWidth=w<500?88:118,minHeight=w<500?60:76;

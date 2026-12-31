@@ -83,3 +83,50 @@ test('luxury vault and pawn buttons check ownership, location, equipment and res
   s.summary.availability.inventory=[{key:'gold-watch',name:'Gold Watch',quantity:1,equipped:false}];
   s.district='market';s.summary.availability.district='market';assert.equal(reason('pawn 31',s),'Visit Diamond Pawn or Street Market');
 });
+test('energy works at normal full HP but cannot stack; food remains capped',()=>{
+  const s=state({inventory:[{key:'rush-energy',name:'Rush Energy',quantity:2},{key:'coffee',name:'Double Espresso 2',quantity:1}]},{health:100,maxHealth:100});
+  s.items=[...items,{key:'rush-energy',name:'Rush Energy',shortcut:36,meta:{energyDrink:true,heal:12}}];
+  assert.equal(reason('use 36',s),'');
+  assert.equal(reason('use coffee',s),'Already at full health');
+  s.summary.availability.effect={blocked:true};assert.equal(reason('use 36',s),'Effect still active');
+  s.summary.availability.effect=null;s.summary.profile.health=120;assert.equal(reason('use 36',s),'Energy reserve full');
+});
+test('no-home bag limits, vault equip and carry are consistent with server rules',()=>{
+  const s=state({goods:[{key:'gold-watch',stock:1,price:20},{key:'bat',stock:3,price:10}],inventory:[{key:'chain',name:'Chain',quantity:1,valuable:true},{key:'a',name:'A',quantity:1,slot:'weapon'},{key:'b',name:'B',quantity:1,slot:'weapon'}]}, {wallet:1000});
+  s.items=[...items,{key:'gold-watch',name:'Gold Watch',shortcut:31,meta:{slot:'accessory',valuable:true}},{key:'bat',name:'Bat',meta:{slot:'weapon'}}];
+  s.summary.home={home:null};
+  assert.match(reason('buy 31',s),/one luxury/);assert.match(reason('buy bat',s),/two weapons/);
+  s.summary.home={home:{here:true,valuables:[{key:'gold-watch',name:'Gold Watch',code:31,quantity:1}]},carrier:{used:0,capacity:0}};
+  assert.equal(reason('equip 31',s),'');assert.match(reason('vault take 31',s),/carrier/);
+  s.summary.home.carrier.capacity=1;assert.equal(reason('vault take 31',s),'');
+  assert.match(reason('buy 31',s),/Already owned/);
+});
+
+test('secondary property vaults expose carried limits, storage capacity and local retrieval',()=>{
+ const s=state({inventory:[{key:'a',name:'A',quantity:1,slot:'weapon',equipped:true},{key:'b',name:'B',quantity:1,slot:'weapon'}]},{wallet:1000,level:7});
+ s.items=[...items,{key:'bat',name:'Bat',shortcut:5,meta:{slot:'weapon'}},{key:'gold-watch',name:'Gold Watch',shortcut:31,meta:{slot:'accessory',valuable:true}}];
+ const stored={key:'bat',name:'Bat',code:5,slot:'weapon',quantity:1};
+ s.summary.home={home:{here:false,valuables:[]},carrier:{used:0,capacity:0,luxuryUsed:0},vaults:[
+ {name:'Loft',here:false,used:12,capacity:12,items:[]},
+ {name:'Storage Unit',here:true,used:1,capacity:12,items:[stored]}]};
+ assert.equal(reason('equip 5',s),'');
+ assert.match(reason('vault take 5',s),/two weapons/);
+ s.summary.availability.inventory.pop();assert.equal(reason('vault take 5',s),'');
+ s.summary.home.vaults[1].here=false;assert.equal(reason('vault take 5',s),'Travel home');
+ s.summary.home.vaults[1].here=true;s.summary.home.vaults[1].used=12;
+ s.summary.availability.inventory[0].equipped=false;
+ assert.match(reason('vault store a',s),/vaults are full/);
+ s.summary.home={home:null,carrier:{luxuryUsed:0,capacity:1,used:0}};
+ s.summary.availability.inventory=[{key:'purse',name:'Purse',valuable:true,equipped:true,quantity:1}];
+ s.summary.availability.goods=[{key:'gold-watch',stock:1,price:20}];
+ assert.equal(reason('buy 31',s),'');
+});
+
+test('working carrier exposes one reserve slot and old engine fallback remains compatible',()=>{
+ const s=state({goods:[{key:'bat',stock:3,price:10}],inventory:[{key:'knife',name:'Knife',quantity:1,slot:'weapon'}]}, {wallet:1000});
+ s.items=[...items,{key:'bat',name:'Bat',meta:{slot:'weapon'}}];
+ s.summary.home={home:null,carrier:{combatCapacity:1}};
+ assert.match(reason('buy bat',s),/Equip a carrier/);
+ s.summary.home.carrier.combatCapacity=2;
+ assert.equal(reason('buy bat',s),'');
+});

@@ -30,14 +30,14 @@ function fixture(storage=new Map()){
    video.srcObject={id:'stream'+i,active:true,getTracks:()=>[track],getAudioTracks:()=>[]};
    wrapper.append(video);body.append(wrapper);sources.push({video,wrapper,stream:video.srcObject});
  }
- const document={body,hidden:false,createComment:()=>new Element('comment'),querySelectorAll(sel){
+ const document={body,hidden:false,createElementNS:(_ns,tag)=>new Element(tag),createComment:()=>new Element('comment'),querySelectorAll(sel){
    assert.equal(sel,'video');discoveries++;return sources.filter(x=>x.video.parentNode===x.wrapper).map(x=>x.video);
  }};
  const users=new Map(sources.map((_,i)=>[String(i),{nick:'User '+i,username:'user'+i,guest:0}]));
  const ctx={users,cams:new Map(),order:[...users.keys()],usersVersion:1,ui:{cams:canvas},cameraQuality:'performance',selfHandle:'0',cameraVotes:new Map(),hiddenUsers:new Set(),
    F:()=>({gamePrefix:'$'}),nameOf:h=>users.get(h)?.nick,roleOf:()=>null,statsOf:()=>null,scoreOf:()=>0,
    el:(t,c,txt)=>Object.assign(new Element(t),{className:c,textContent:txt??''}),node:(tag,cls)=>Object.assign(new Element(tag),{className:cls}),
-   icon:()=>new Element('svg'),iconButton:()=>new Element('button'),setIcon:(el,icon)=>el.dataset.icon=icon,setLabel:(el,label)=>el.title=label,
+   icon:name=>Object.assign(new Element('svg'),{iconName:name}),iconButton:()=>new Element('button'),setIcon:(el,icon)=>el.dataset.icon=icon,setLabel:(el,label)=>el.title=label,
    userVolume:h=>volumes.get(String(h))??100,canModerateUser:()=>true,native:{selfHandle:()=>ctx.selfHandle},
    subscribe:(k,f)=>events.set(k,f),emit:(k,...args)=>events.get(k)?.(...args),listen:(target,n,fn)=>target.addEventListener?.(n,fn),onCleanup:f=>cleanup.push(f),
    createAvatar:()=>new Element('span'),store:{json:(k,d)=>storage.has(k)?JSON.parse(storage.get(k)):d,set:(k,v)=>storage.set(k,v)},roomPath:'/room/test',timeout:(fn)=>{timers.set(++seq,fn);return seq;},clear:id=>timers.delete(id),
@@ -67,9 +67,26 @@ test('adopt exactly one native video, coalesce layouts, respect hidden users, re
  canvas.clientWidth=240;canvas.clientHeight=180;ctx.layoutCams();flush();
  assert.ok([...ctx.cams.values()].some(c=>c.node.dataset.size==='tiny'));
  ctx.cameraQuality='full';ctx.layoutCams();flush();assert.equal(ctx.cams.size,12);
+ for(const {video} of sources){assert.equal(video.style["object-fit"],"var(--cam-fit, contain)");assert.equal(video.style["object-position"],"50% 50%");}
  cleanup.forEach(fn=>fn());
  assert.equal(ctx.cams.size,0);
  for(const {video,stream,wrapper} of sources){assert.equal(wrapper.children[0],video);assert.equal(video.srcObject,stream);}
+});
+
+test('camera labels preserve the entire nickname and update its tooltip when the roster changes',()=>{
+ const {ctx,sources,cleanup,flush}=fixture();
+ const now=Date.now(),video=sources[1].video;
+ ctx.users.get('1').nick='Nickname_Long_16';
+ ctx.syncCams(now);flush();
+ const cam=ctx.cams.get(video);
+ assert.equal(cam.name.textContent,'Nickname_Long_16');
+ assert.equal(cam.health.children[0].getAttribute('viewBox'),'0 0 24 24');assert.equal(cam.health.children[0].children[1].getAttribute('pathLength'),'100');assert.equal(cam.health.children[1].iconName,'heart');assert.equal(cam.xp.children[1].iconName,'star');assert.equal(cam.node.children[1],cam.levelBadge);assert.equal(cam.bottomControls.children[0],cam.location);
+ assert.equal(cam.label.title,'Nickname_Long_16');
+ ctx.users.get('1').nick='New_Nickname_123';
+ ctx.usersVersion++;ctx.syncCams(now+2000);flush();
+ assert.equal(cam.name.textContent,'New_Nickname_123');
+ assert.equal(cam.label.title,'New_Nickname_123');
+ cleanup.forEach(fn=>fn());
 });
 
 test('mute indicators survive roster changes, periodic owner refresh and unrelated events',()=>{
@@ -211,17 +228,25 @@ test('center minimize button moves a camera to the shared avatar bar without cha
  ctx.syncCams(Date.now());flush();
  const cam=ctx.cams.get(sources[1].video),stream=cam.video.srcObject;
  let nativeCalls=0;ctx.toggleUserHidden=()=>nativeCalls++;
- assert.ok(cam.centerActions.children.includes(cam.hideButton));
+ assert.ok(cam.centerActions.children.some(p=>p.children.includes(cam.hideButton)));
+ assert.deepEqual(cam.centerActions.children.map(p=>p.getAttribute('aria-label')),['Room actions','Game actions','Camera votes']);
+ cam.speaking=true;
  cam.hideButton.listeners.click({preventDefault(){},stopPropagation(){}});flush();
  assert.equal(cam.manualCollapsed,true);assert.equal(cam.node.hidden,true);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
  const ranked=canvas.children.find(n=>n.className?.includes('ranked-avatar-rail'));
  assert.equal(ranked.hidden,false);const button=ranked.children[0].children[0];
  assert.equal(button.title,'Show User 1 camera');
+ assert.ok(button.classList.contains('speaking'),'regular minimized camera retains speaking state');
+ assert.equal(button.style['--voice-color'],'#4ade80');
+ assert.ok(!button.children.some(n=>n.className==='avatar-voice-mark'));
  ctx.pinchMode=true;ctx.layoutCams();flush();
  assert.equal(ranked.hidden,true);const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');
  assert.equal(rail.hidden,false);
  const collapsed=rail.children[0].children.find(n=>n.className?.includes('hidden-camera-avatar'));
- assert.ok(collapsed);collapsed.listeners.click();flush();
+ assert.ok(collapsed);assert.ok(collapsed.classList.contains('speaking'));
+ assert.equal(collapsed.style['--voice-color'],'#4ade80');
+ cam.speaking=false;ctx.fluidCamera.speaker(cam);assert.ok(!collapsed.classList.contains('speaking'));
+ collapsed.listeners.click();flush();
  assert.equal(cam.manualCollapsed,false);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
  ctx.pinchMode=false;ctx.layoutCams();flush();assert.equal(cam.node.hidden,false);
  cleanup.forEach(f=>f());
@@ -258,4 +283,45 @@ test('new broadcasts bypass cached discovery and reconnect reuses fresh native v
  ctx.syncCams(now+300);flush();
  assert.equal(ctx.cams.get(laterVideo).owner,'100');
  cleanup.slice().reverse().forEach(fn=>fn());
+});
+
+
+test('precision touchpad pinch over a visible camera button resizes, while ordinary clicks remain actions',()=>{
+ const f=fluidFixture(),{cam,rect,center,e,fire,flush,canvas,cleanup}=f;
+ const a=cam(0),initial=rect(a),p=center(a);
+ fire('pointerdown',e(a,p,1,'mouse',a.pmButton));assert.equal(canvas.captures.size,0);
+ let prevented=0;
+ for(let i=0;i<12;i++)fire('wheel',{...e(a,p,1,'mouse',a.pmButton),ctrlKey:true,deltaY:-5,preventDefault(){prevented++;}});
+ flush();assert.equal(prevented,12);assert.ok(rect(a)[2]>initial[2]);
+ cleanup.slice().reverse().forEach(fn=>fn());
+});
+
+
+test('two-finger pinch may begin on a camera action button without stealing a single tap',()=>{
+ const f=fluidFixture(),{cam,rect,center,e,fire,flush,canvas,cleanup}=f;
+ const a=cam(0),old=rect(a),p=center(a),left={x:p.x-30,y:p.y},right={x:p.x+30,y:p.y};
+ fire('pointerdown',e(a,left,1,'touch',a.pmButton));assert.equal(canvas.captures.size,0);
+ fire('pointerup',e(a,left,1,'touch',a.pmButton));assert.equal(canvas.captures.size,0);
+ fire('pointerdown',e(a,left,1,'touch',a.pmButton));
+ fire('pointerdown',e(a,right,2,'touch',a.voteUp));assert.equal(canvas.captures.size,2);
+ fire('pointermove',e(a,{x:p.x-80,y:p.y},1,'touch'));fire('pointermove',e(a,{x:p.x+80,y:p.y},2,'touch'));
+ flush();assert.ok(rect(a)[2]>old[2]);cleanup.slice().reverse().forEach(fn=>fn());
+});
+test('Full size tiles stay separate on resize and only use nick colours for voice',()=>{
+ const {ctx,canvas,flush,sources}=fixture();
+ ctx.users.get('1').namebackgroundcolor='#be2378';
+ ctx.cameraQuality='full';ctx.syncCams(Date.now());flush();
+ const cam=ctx.cams.get(sources[1].video);
+ assert.equal(cam.node.style['--voice-color'],'#be2378');
+ assert.ok(!cam.label.style.backgroundColor);
+ for(const [w,h] of [[1920,1080],[375,821],[1133,643],[320,200],[1920,1080]]){
+  canvas.clientWidth=w;canvas.clientHeight=h;ctx.layoutCams();flush();
+  const placed=[];
+  for(const {node} of ctx.cams.values()){
+   const [x,y,width,height]=['left','top','width','height'].map(k=>parseFloat(node.style[k]));
+   assert.ok(x>=0&&y>=0&&width>0&&height>0&&x+width<=w&&y+height<=h);
+   for(const t of placed)assert.ok(x>=t.right||y>=t.bottom||x+width<=t.x||y+height<=t.y);
+   placed.push({x,y,right:x+width,bottom:y+height});
+  }
+ }
 });

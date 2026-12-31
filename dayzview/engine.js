@@ -108,8 +108,8 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       const at=Math.max(Date.now(),(log[0]?.at??0)+1);
       const change = { [key]: [{ silent:fromPanel&&payload.notify===false, text: String(payload.text), reply: res.reply?.text ?? res.error, action: res.reply?.action, visual: res.reply?.visual, ok: !!res.reply?.ok, at }, ...log].slice(0, 20) };
       if (current?.room === room && current.username === username && district) change[seatKey] = {...current,district};
-      await chrome.storage.session.set(change);
       if(res.reply?.ok&&!['profile.get','city.look','city.map','shop.list','hustle.list','help.get','help.full'].includes(res.reply.action))summaryCache.delete(sender.tab.id);
+      await chrome.storage.session.set(change);
       // The chrome side panel can issue commands independently of the in-room game.
       // Mirror eligible local results, never tokens or private query replies.
       if(requestedNotice&&current?.room===room&&current.url===url&&current.username===username&&res.reply?.ok&&!res.reply.private&&PANEL_NOTICES.has(res.reply.action)){
@@ -129,7 +129,7 @@ async function performEngineRequest({ op, payload = {} }, sender) {
     }
     if (op === 'events') {
       const visible=(Array.isArray(payload.levelUsers)?payload.levelUsers:[]).filter(u=>typeof u==='string'&&/^[a-z0-9_.-]{2,32}$/i.test(u)).slice(0,100);
-      const suffix=visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
+      const suffix=(payload.cityNews===true?'&cityNews=1':'')+visible.map(u=>'&levelUser='+encodeURIComponent(u.toLowerCase())).join('');
       const result=await call(`${url}/events?after=${Number(payload.after)||0}${suffix}&nickname=${encodeURIComponent(payload.nickname??'')}`,{token});
       const latest=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
       const current=(await chrome.storage.session.get(seatKey))[seatKey];
@@ -192,7 +192,7 @@ async function playerSummary({payload={}},sender){
           const jail=profile.jail;
           if(jail?.courtPhase==='pending'){profile.court={remainingSeconds:jail.hearingSeconds};delete profile.jail;}
           else if(jail)profile.jail={...jail,repeat:!!jail.priorOffences};
-          entry.value={profile,availability:res.availability,people:res.people,estate:res.estate,home:res.home,market:res.market,updatedAt:Date.now(),stale:false};
+          entry.value={profile,career:res.career,availability:res.availability,people:res.people,estate:res.estate,home:res.home,market:res.market,updatedAt:Date.now(),stale:false};
         }
         else if(res.joined===false)entry.value={error:'Join the city first'};
         else entry.value=entry.value?.profile?{...entry.value,stale:true}:{error:res.error??'Player data unavailable'};
@@ -207,26 +207,45 @@ async function playerSummary({payload={}},sender){
   let roomAvatars={};
   if(entry.value?.profile)try{
     const [r]=await chrome.scripting.executeScript({target:{tabId:id},world:'MAIN',func:()=>{
-      const snapshot=window.DZVRoomSession?.snapshot();
-      const rows=new Map([...(snapshot?.users??[]),...(window.__SUI_CTX?.users?.entries()??[])]);
-      const icons=new Map([...document.querySelectorAll('.bar[user-id]')].map(e=>[e.getAttribute('user-id'),e.querySelector('img')?.getAttribute('src')]));
+      const snapshot=window.DZVRoomSession?.snapshot?.();
+      const custom=window.__SUI_CTX;
+      // The native joined/quit roster is authoritative, including in regular
+      // view. A stale custom roster must not resurrect an offline user.
+      const rows=new Map(snapshot?.users??(custom?.roomPath===location.pathname&&custom?.roomSocket?.readyState===1?[...custom.users.entries()]:[]));
+      const nativeRows=(snapshot||window.wss?.readyState===1)?document.querySelectorAll('#userlist .bar[user-id]'):[];
+      const icons=new Map();
+      for(const e of nativeRows){
+        const handle=String(e.getAttribute('user-id'));
+        const username=e.querySelector('.username')?.textContent?.trim();
+        const src=e.querySelector('img')?.getAttribute('src');
+        icons.set(handle,{username:username?.toLowerCase(),src});
+        if(!snapshot&&!rows.has(handle)&&username&&username.toLowerCase()!=='guest'){
+          rows.set(handle,{username,avatar:src??null,guest:0});
+        }
+      }
       const result=Object.create(null);
+      const safeUrl=value=>{
+        if(typeof value!=='string'||!value.trim()||/^[01]$/.test(value.trim()))return null;
+        try{const url=new URL(value,location.origin);return url.origin===location.origin&&url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}
+      };
       for(const [handle,u] of rows){
-        const name=String(u?.username??'').toLowerCase();
-        if(Number(u?.guest)===1||! /^[a-z0-9_.-]{2,32}$/.test(name)||name==='guest')continue;
-        let avatar=u.avatar??icons.get(String(handle));
-        if(typeof avatar==='string'&&!/^[01]$/.test(avatar))try{
-          const url=new URL(avatar,location.origin);
-          avatar=url.origin===location.origin&&!url.username&&!url.password?url.href:false;
-        }catch{avatar=false;}
-        result[name]={avatar:avatar??null,online:true};
+        const name=String(u?.username??'').trim().toLowerCase();
+        if(Number(u?.guest)===1||! /^[a-z0-9_.-]{1,64}$/.test(name)||name==='guest')continue;
+        const icon=icons.get(String(handle));
+        const nativeImage=icon?.username===name?safeUrl(icon.src):null;
+        const knownAbsent=u.avatar===false||u.avatar===0||u.avatar==='0';
+        // Avatar flags are often omitted in joined.self or after a native
+        // reload. Use the real image URL, otherwise the account's cached URL.
+        const avatar=nativeImage??safeUrl(u.avatar)??(knownAbsent?false:location.origin+'/profile/'+encodeURIComponent(name)+'/cached/small_avatar.webp');
+        result[name]={avatar,online:true};
       }
       return result;
     }});
     roomAvatars=r?.result??{};
   }catch{}
   const finalSeat=(await chrome.storage.session.get(key))[key];
-  if(!sameSeat(finalSeat)||summaryCache.get(id)!==entry)return {off:true};
+  const finalConfig=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+  if(!DZVMode.playerAllowed(finalConfig)||finalConfig.serverUrl!==cfg.serverUrl||!sameSeat(finalSeat)||summaryCache.get(id)!==entry)return {off:true};
   return entry.value?{...entry.value,roomAvatars}:{error:'Player data unavailable'};
 }
 
@@ -409,4 +428,45 @@ async function performBotRequest({op,payload={}}, sender) {
     if(action==='stop'&&!result.error){const current=(await chrome.storage.session.get(key))[key];if(current?.instance===payload.instance)await chrome.storage.session.remove(key);}
     return result;
   } catch { return {error:'Bot server unreachable'}; }
+}
+
+// Public cached avatar, fetched by the extension rather than embedded cross-origin.
+// No arbitrary URLs, no engine token in the request, and no new host permissions.
+const avatarCache=new Map(),avatarPending=new Map();
+async function profileAvatar({payload={}},sender){
+  if(!operatorPage(sender,['sidepanel.html']))return {error:'player panel only'};
+  const id=payload.tabId,username=String(payload.username??'').toLowerCase();
+  if(!Number.isSafeInteger(id)||! /^[a-z0-9_.-]{1,64}$/.test(username)||['guest','.','..'].includes(username))return {};
+  const cfg=await chrome.storage.local.get(['enabled','botEnabled','serverUrl']);
+  if(!DZVMode.playerAllowed(cfg)||!cfg.serverUrl)return {};
+  const tab=await chrome.tabs.get(id),room=roomOf(tab.url),key='tab:'+id;
+  const seat=(await chrome.storage.session.get(key))[key];
+  if(!room||seat?.room!==room||!seat.token||seat.url!==cfg.serverUrl.replace(/\/+$/,'')+'/v1/rooms/'+encodeURIComponent(room))return {};
+  const requested=payload.size==='large'?'large':'small',cacheKey=username+'|'+requested;
+  const cached=avatarCache.get(cacheKey);if(cached&&cached.until>Date.now())return cached.result;
+  if(avatarPending.has(cacheKey))return avatarPending.get(cacheKey);
+  // Bound concurrent fetches and retained image bytes in the worker.
+  if(avatarPending.size>=12)return {};
+  const task=(async()=>{
+    let result={};
+    for(const size of requested==='large'?['large','small']:['small']){
+    try{
+      const response=await fetch('https://stumblechat.com/profile/'+encodeURIComponent(username)+'/cached/'+size+'_avatar.webp',
+        {credentials:'include',redirect:'error',cache:'force-cache',signal:AbortSignal.timeout(5000)});
+      const mime=(response.headers.get('content-type')??'').split(';')[0].trim().toLowerCase();
+      const limit=(size==='large'?512:256)*1024;
+      if(response.ok&&['image/webp','image/png','image/jpeg','image/gif','image/avif'].includes(mime)&&Number(response.headers.get('content-length')??0)<=limit){
+        const reader=response.body.getReader(),chunks=[];let size=0,valid=true;
+        while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit){await reader.cancel();valid=false;break;}chunks.push(value);}
+        if(valid&&size){let binary='';for(const chunk of chunks)for(let i=0;i<chunk.length;i+=8192)binary+=String.fromCharCode(...chunk.subarray(i,i+8192));result={data:'data:'+mime+';base64,'+btoa(binary)};}
+      }
+    }catch{}
+    if(result.data)break;
+    }
+    avatarCache.delete(cacheKey);avatarCache.set(cacheKey,{result,until:Date.now()+(result.data?600000:60000)});
+    while(avatarCache.size>32)avatarCache.delete(avatarCache.keys().next().value);
+    return result;
+  })();
+  avatarPending.set(cacheKey,task);
+  try{return await task;}finally{avatarPending.delete(cacheKey);}
 }

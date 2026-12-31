@@ -10,7 +10,7 @@
     ? (map.get(key) ?? map.get(String(key)))
     : (map?.[key] ?? map?.[String(key)]));
   const ROLE_WORDS = {
-    owner: 'owner', roomowner: 'owner', creator: 'owner',
+    admin: 'admin', administrator: 'admin', owner: 'owner', roomowner: 'owner', creator: 'owner',
     super: 'super', superuser: 'super', superadmin: 'super',
     mod: 'mod', moderator: 'mod',
     operator: 'operator', op: 'operator',
@@ -22,7 +22,7 @@
     const member = mapGet(site()?.Userlist?.User, handle);
     if (!member) return null;
     const level = Number(member.mod);
-    const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+    const levels = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
     if (Number.isInteger(level) && levels[level]) return levels[level];
     for (const key of ['role', 'roleName', 'rank', 'type', 'permission']) {
       const role = nativeRoleWord(member[key]);
@@ -43,6 +43,11 @@
     selfHandle: () => site()?.Self?.handle ?? ctx.selfHandle ?? null,
     isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
     roleOf: nativeRoleOf,
+    nameBackground(handle) {
+      if(handle==null)return '';
+      return N.color(N.member(handle),'namebackgroundcolor') ||
+        N.color(users.get(String(handle)),'namebackgroundcolor');
+    },
     color(member, field) {
       const value = member?.[field];
       return typeof value === 'string' ? value.trim() : '';
@@ -70,6 +75,7 @@
       return true;
     },
     moderationAction(handle, action) {
+      if(!['close','kick','ban'].includes(action)||(!users.has(String(handle))&&!N.member(handle)))return false;
       const selfHandle = N.selfHandle();
       if (selfHandle != null && String(handle) === String(selfHandle)) return false;
       const actorRole = ctx.selfRole || ctx.roleOf?.(String(selfHandle)) || nativeRoleOf(String(selfHandle));
@@ -89,6 +95,16 @@
         || node.id || node.getAttribute('name'))))
         || items.find((node) => normalizedCandidates.some((candidate) => normalized(node.textContent).includes(candidate)));
       if (!item) return false;
+      if (action === 'kick' || action === 'ban') {
+        const target = users.get(String(handle)) || N.member(handle);
+        if (!target) return false;
+        const name = target.nick || target.username || String(handle);
+        const account = target.username && target.username !== name ? ' (@' + target.username + ')' : '';
+        // Fail closed if confirmation is unavailable. No native dispatch on Cancel.
+        if (typeof window.confirm !== 'function' || !window.confirm((action === 'kick' ? 'Kick ' : 'Ban ') + name + account + ' from this room?')) return false;
+        if ((users.get(String(handle)) || N.member(handle)) !== target) return false;
+      }
+
       menu.setAttribute('user-id', String(handle));
       item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
       return true;

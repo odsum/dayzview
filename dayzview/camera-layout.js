@@ -1,6 +1,11 @@
 // Pure camera geometry: cap displayed pixels, not the incoming WebRTC stream.
 (() => {
   'use strict';
+  // Resolve the room's nickname colour once when a camera or avatar is refreshed.
+  function voiceColor(ctx,handle) {
+    const value=String(ctx.native?.nameBackground?.(handle)||ctx.users.get(String(handle))?.namebackgroundcolor||'').trim();
+    return /^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(value)?value:'#4ade80';
+  }
   const RATIO = 16 / 9;
   const profiles = Object.freeze({
     performance: Object.freeze({ pixels: 1600 * 900, largest: 960 }),
@@ -56,7 +61,7 @@
         for(let dy=0;dy<span;dy++)taken[spot.row+dy].fill(1,spot.column,spot.column+span);
         positions.push(spot);
       }
-      if(positions.length===spans.length)return {...candidate,positions,physicalPixels:cells*cellWidth*cellWidth/RATIO*dpr*dpr};
+      if(positions.length===spans.length)return {...candidate,positions,mode,physicalPixels:cells*cellWidth*cellWidth/RATIO*dpr*dpr};
     }
     return null;
   }
@@ -68,9 +73,21 @@
     const minY=Math.min(...cells.map(p=>p.row)),maxY=Math.max(...cells.map(p=>p.row+p.span));
     return {x:Math.round((w-(maxX-minX)*cellW)/2-minX*cellW),y:Math.round((h-(maxY-minY)*cellH)/2-minY*cellH)};
   }
+  // Round shared boundaries, never the height of each tile independently.
+  function rankedRects(w,h,grid){
+    const origin=centerGrid(w,h,grid);
+    // Keep the capped height and let the occupied columns reach both sides.
+    const columns=Math.max(...grid.positions.map(p=>p.column+p.span));
+    const x=grid.mode==='full'?n=>origin.x+n*grid.cellWidth:n=>Math.round(n*w/columns);
+    const edge=row=>Math.min(h,Math.max(0,Math.round(origin.y+row*grid.cellWidth/RATIO)));
+    return grid.positions.map(({column,row,span})=>({
+      left:x(column),top:edge(row),
+      width:x(column+span)-x(column),height:edge(row+span)-edge(row)
+    }));
+  }
   function tileSize(w,h) {
     const size=Math.min(w,h*RATIO);
     return size>=340?'normal':size>=180?'compact':size>=120?'small':'tiny';
   }
-  window.DZVCameraLayout={RATIO,profiles,quality,spansFor,fitGrid,centerGrid,tileSize};
+  window.DZVCameraLayout={RATIO,voiceColor,profiles,quality,spansFor,fitGrid,centerGrid,rankedRects,tileSize};
 })();

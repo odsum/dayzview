@@ -6,7 +6,7 @@
   const { users, el, node } = ctx;
   const N = ctx.native;
 
-  const MESSAGE_LIFETIME = 5000;
+  const messageLifetime=()=>Math.max(5,Math.min(120,Number(ctx.store?.get?.('dayzview.chatSeconds','20'))||20))*1000;
   const CARD_LIFETIME = 7000;
   const ROOM_LIFETIME = 7000;
   const ROOM_COALESCE_MS = 2500;  // joins/leaves this close together share one card
@@ -30,7 +30,7 @@
     const f = ctx.F();
     const lc = (x) => String(x).toLowerCase();
     const text = String(m.text ?? '');
-    if(m.stumble==='msg'&&ctx.chatNameIgnored?.(m.handle,who))return null;
+    if(m.stumble==='msg'&&String(m.handle)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(m.handle,who))return null;
     const gamePrefix = String(f.gamePrefix || '?');
     if ((f.hideTypes || []).includes(m.stumble)) return null;
     if (f.hideQuestionMarkMessages && window.DZVCommandText.commandLike(text,gamePrefix)) return null;
@@ -95,25 +95,8 @@
   };
 
   // ---- Messages ----
-  function imgurThumbnails(text) {
-    const found = [];
-    const pattern = /(?:^|[^a-z0-9_@.-])((?:https?:\/\/)?(?:(?:www|i)\.)?imgur\.com\/[^\s<>"']+)/gi;
-    for (const match of String(text ?? '').matchAll(pattern)) {
-      const link = match[1].replace(/[.,!?;:)\]}]+$/, '');
-      let url;
-      try { url = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`); } catch { continue; }
-      if (!['imgur.com', 'www.imgur.com', 'i.imgur.com'].includes(url.hostname.toLowerCase())) continue;
-      const image = url.pathname.match(/^\/([a-z0-9]{5,12})(?:\.(jpg|jpeg|png|gif|webp|avif))?\/?$/i);
-      if (!image) continue;
-      const [, id, extension = 'jpg'] = image;
-      found.push({ href: url.href, src: `https://i.imgur.com/${id}t.${extension}` });
-      if (found.length === 3) break;
-    }
-    return found;
-  }
-
-  function addMessage(userId, name, text, lifetime = MESSAGE_LIFETIME) {
-    if(userId!=='system'&&ctx.chatNameIgnored?.(userId,name))return;
+  function addMessage(userId, name, text, lifetime = messageLifetime()) {
+    if(userId!=='system'&&String(userId)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(userId,name))return;
     const ui = ctx.ui;
     if (!ui) {
       pending.push([userId, name, text, lifetime]);
@@ -128,39 +111,44 @@
     body.append(nameElement, textElement);
 
     if (!system) {
-      const member = N.member(userId);
+      const member = {...users.get(String(userId)), ...N.member(userId)};
       const nameBackground = N.color(member, 'namebackgroundcolor');
       const background = N.color(member, 'backgroundcolor');
       const messageText = N.color(member, 'messagetextcolor');
-      nameElement.style.backgroundColor = background;
-      nameElement.style.color = messageText;
-      textElement.style.backgroundColor = nameBackground;
+      nameElement.style.backgroundColor = nameBackground;
+      if(/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(background)) body.style.setProperty('--sender-tint',background);
+      window.DZVChatLinks?.linkify?.(textElement);
       textElement.style.color = messageText;
     }
 
-    const thumbnails = imgurThumbnails(text);
-    if (thumbnails.length) {
-      const previews = el('div', 'msg-thumbnails');
-      for (const t of thumbnails) {
-        const link = el('a', 'msg-thumbnail-link');
-        link.href = t.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        const image = el('img', 'msg-thumbnail');
-        image.alt = 'Imgur image preview';
-        image.loading = 'lazy';
-        image.decoding = 'async';
-        image.referrerPolicy = 'no-referrer';
-        image.src = t.src;
-        link.append(image);
-        previews.append(link);
+    const previews = window.DZVChatLinks?.links(text)??[];
+    if (previews.length && !system) {
+      const cards = el('div', 'msg-thumbnails');
+      for (const preview of previews) {
+        const link = el(preview.href?'a':'div', 'msg-thumbnail-link chat-link-card');
+        if(preview.href){link.href = preview.href;link.target = '_blank';link.rel = 'noopener noreferrer';window.DZVChatLinks?.bindWindow?.(link);}
+        link.title = preview.kind==='unverified' ? 'Unverified link: '+preview.href : preview.href;
+        link.dataset.kind = preview.kind;
+        if(preview.src){
+          const image = el('img', 'msg-thumbnail');
+          image.alt = preview.label;
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.referrerPolicy = 'no-referrer';
+          image.onerror=()=>image.remove();
+          image.src = preview.src;
+          link.append(image);
+        }
+        const caption=el('span','chat-link-caption');
+        caption.append(el('b','',preview.label),el('small','',preview.kind==='unverified'?(preview.href?'⚠ Unverified link':'⚠ Blocked link'):preview.host));
+        link.append(caption);cards.append(link);
       }
-      body.append(previews);
+      body.append(cards);
     }
     if (system) row.append(body);
     else {
       const avatar = ctx.createAvatar(name, users.get(String(userId)));
-      const member = N.member(userId);
+      const member = {...users.get(String(userId)), ...N.member(userId)};
       avatar.style.border = `2px solid ${N.color(member, 'backgroundcolor') || N.color(member, 'namebackgroundcolor') || '#2b3246'}`;
       row.append(avatar, body);
     }
@@ -418,6 +406,12 @@
   }
   function moderationText(text){
     const line=ytText(text).replace(/^\s*\[[^\]]*\]\s*/,'');
+    let close=line.match(/^(.+?)\s+(?:has\s+)?closed\s+(.+?)(?:'s|’s)\s+(?:camera|broadcast|cam)[.!]?$/i);
+    if(close)return {type:'camera closed',actor:modPerson(close[1]),target:modPerson(close[2])};
+    close=line.match(/^(.+?)(?:'s|’s)\s+(?:camera|broadcast|cam)\s+(?:has been|was)\s+closed(?:\s+by\s+(.+?))?[.!]?$/i);
+    if(close)return {type:'camera closed',actor:modPerson(close[2]),target:modPerson(close[1])};
+    close=line.match(/^(.+?)\s+(?:has\s+)?closed\s+(?:the\s+)?(?:camera|broadcast|cam)\s+(?:of|for)\s+(.+?)[.!]?$/i);
+    if(close)return {type:'camera closed',actor:modPerson(close[1]),target:modPerson(close[2])};
     let m=line.match(/^(.+?)\s+(?:has been|was|were|have been|is)\s+(kicked|banned)(?:\s+from\s+(?:the\s+)?room)?(?:\s+by\s+(.+?))?[.!]?$/i);
     if(m)return {type:m[2].toLowerCase(),actor:modPerson(m[3]),target:modPerson(m[1])};
     m=line.match(/^(.+?)\s+(?:has\s+)?(kicked|banned)\s+(.+?)(?:\s+from\s+(?:the\s+)?room)?[.!]?$/i);
@@ -435,10 +429,10 @@
     const tile=el('span','youtube-actor-tile');
     const actor=action.actor,target=action.target;
     if(actor.name)tile.append(ctx.createAvatar(actor.name,actor.user,'youtube-avatar'));
-    else tile.append(ctx.icon(action.type==='banned'?'ban':'log-out'));
-    const badge=el('span','youtube-action-badge');badge.append(ctx.icon(action.type==='banned'?'ban':'log-out'));tile.append(badge);
+    else tile.append(ctx.icon(action.type==='camera closed'?'video-off':action.type==='banned'?'ban':'log-out'));
+    const badge=el('span','youtube-action-badge');badge.append(ctx.icon(action.type==='camera closed'?'video-off':action.type==='banned'?'ban':'log-out'));tile.append(badge);
     const body=el('div','youtube-text');
-    body.append(el('b','',target.name?target.name+' was '+action.type:'User was '+action.type),el('small','',actor.name?'By '+actor.name:'Moderator not identified'));
+    body.append(el('b','',action.type==='camera closed'?(target.name?target.name+' · Camera closed':'Camera closed'):(target.name?target.name+' was '+action.type:'User was '+action.type)),el('small','',actor.name?'By '+actor.name:'Moderator not identified'));
     card.replaceChildren(tile,body);
     if(target.name){const avatar=ctx.createAvatar(target.name,target.user,'youtube-avatar');avatar.classList.add('moderation-target');card.append(avatar);}
     if(!previous)place(card,CARD_LIFETIME);
@@ -447,7 +441,7 @@
   function moderationFrame(m){
     const fromText=moderationText(m.text);
     if(fromText){drawModeration(fromText);return;}
-    const type=/^ban(?:ned)?$/.test(m.stumble)?'banned':/^kick(?:ed)?$/.test(m.stumble)?'kicked':null;
+    const type=/^ban(?:ned)?$/.test(m.stumble)?'banned':/^kick(?:ed)?$/.test(m.stumble)?'kicked':/^(?:close|camera_closed|broadcast_closed)$/.test(m.stumble)?'camera closed':null;
     if(!type)return; // closed can mean a network or access error, not a kick.
     const actor=m.actor??m.moderator??m.by, target=m.target??m.victim;
     const actorObject=actor&&typeof actor==='object'?actor:{},targetObject=target&&typeof target==='object'?target:{};
@@ -460,7 +454,7 @@
   ctx.subscribe('moderation',moderationFrame);
 
   const ROOM_KINDS = {
-    join:         { icon: 'log-in', one: 'rolls into town',  many: 'roll into town' },
+    join:         { icon: 'log-in', one: 'rolled into town',  many: 'rolled into town' },
     quit:         { icon: 'log-out', one: 'skips town',        many: 'skip town' },
     beacon:       { icon: 'flame', one: 'goes on air',       many: 'go on air' },
     'beacon-off': { icon: 'flame', one: 'goes off air',      many: 'go off air' },
@@ -536,7 +530,7 @@
     const who = isMsg ? ctx.nameOf(m.handle) : 'system';
     const gamePrefix = String(ctx.F().gamePrefix || '?');
     const policy=window.DZVCommandText;
-    if(isMsg&&ctx.chatNameIgnored?.(m.handle,who))return;
+    if(isMsg&&String(m.handle)!==String(ctx.selfHandle)&&ctx.chatNameIgnored?.(m.handle,who))return;
     const countsForChatPoints = isMsg && m.handle != null && !policy.commandLike(text,gamePrefix);
     if(!isMsg){const moderation=moderationText(text);if(moderation){drawModeration(moderation);return;}}
     if (!isMsg && (youtubeFromSystem(m) || roomFromSystem(text))) return;
@@ -555,9 +549,9 @@
   ctx.subscribe('ignore-list',()=>{
     // Apply live to past bubbles still on screen as well as future messages.
     for(const row of ctx.ui?.log?.querySelectorAll('.msg[data-user]')??[]){
-      if(row.dataset.user!=='system'&&ctx.chatNameIgnored(row.dataset.user,row.querySelector('.msg-name')?.textContent))drop(row);
+      if(row.dataset.user!=='system'&&String(row.dataset.user)!==String(ctx.selfHandle)&&ctx.chatNameIgnored(row.dataset.user,row.querySelector('.msg-name')?.textContent))drop(row);
     }
-    for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
+    for(let i=pending.length-1;i>=0;i--)if(pending[i][0]!=='system'&&String(pending[i][0])!==String(ctx.selfHandle)&&ctx.chatNameIgnored(pending[i][0],pending[i][1]))pending.splice(i,1);
     ctx.emit('roster');
   });
   ctx.subscribe('room',(kind,name,handle,former)=>{

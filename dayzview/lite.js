@@ -74,7 +74,7 @@
       epoch++;entered=null;entering=null;cursor=0;retryAt=0;chat?.reset();
       status=next?'Connecting to the game…':'Sign in to a StumbleChat account to play';
     }
-    roomSocket=ws;selfHandle=h;user=next;nick=String(display??'');write('dzv.self',user);
+    roomSocket=ws;selfHandle=h;user=next;nick=String(display??'');write('dzv.self',user);window.DZVNativeChat?.clearSelfIgnore?.(user);
     kickEnter();
   }
   function watch(ws){

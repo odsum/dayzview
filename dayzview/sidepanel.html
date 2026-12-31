@@ -13,11 +13,21 @@
   </header>
   <div id="focus" hidden><div id="focus-art"></div><div><small>LAST ACTION</small><b id="focus-name"></b></div></div>
   <div id="reply" aria-live="polite"></div>
-  <section id="game-setup" hidden>
-    <img src="assets/ui/hustle-wordmark.webp" alt="HU$TLE City">
-    <h2>Enter the city</h2><p>Connect to a HU$TLE City engine to play inside your room.</p>
-    <p><a href="https://github.com/odsum/engine" target="_blank" rel="noopener noreferrer">Download the game engine</a> · <a href="https://github.com/odsum/engine/blob/main/docs/wiki/Home.md" target="_blank" rel="noopener noreferrer">Game wiki</a></p>
-    <form id="game-setup-form"><label for="game-server">Game server URL</label><input id="game-server" type="url" placeholder="https://your-engine.example" required><button type="submit">Connect</button><p id="game-setup-status" role="status"></p></form>
+  <header id="connection-header" hidden><img src="icons/icon-48.png" alt=""><div><b>DAYZ<span>VIEW</span></b><small>ROOM &amp; GAME CONNECTION</small></div></header>
+  <section id="room-status" class="panel-connection" hidden>
+    <div class="connection-state"><span class="state-dot"></span> Room disconnected</div>
+    <h2>You're not in a StumbleChat room</h2>
+    <p>Open StumbleChat, sign in and choose a room to use DAYZVIEW.</p>
+    <a class="connection-link" href="https://stumblechat.com/" target="_blank" rel="noopener noreferrer">Open StumbleChat</a>
+  </section>
+  <section id="game-setup" class="panel-connection" hidden>
+    <div class="connection-state"><span class="state-dot"></span> Game disconnected</div>
+    <h2>Game server connection</h2><p id="game-setup-state">Connect to a HU$TLE City engine to play inside your room.</p>
+    <div class="connection-actions">
+      <a href="https://github.com/odsum/engine" target="_blank" rel="noopener noreferrer"><b>Get the engine</b><small>Download from GitHub</small><span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/odsum/engine#readme" target="_blank" rel="noopener noreferrer"><b>Setup instructions</b><small>Install and run your own game server</small><span aria-hidden="true">↗</span></a>
+    </div>
+    <form id="game-setup-form"><label for="game-server">Game server URL</label><input id="game-server" type="url" placeholder="https://your-engine.example" autocomplete="url" spellcheck="false" required><button type="submit">Connect server</button><small class="server-hint">Use HTTPS or a local HTTP engine.</small><p id="game-setup-status" role="status"></p></form>
   </section>
   <main></main>
   <nav aria-label="Game sections"></nav>

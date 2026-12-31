@@ -12,6 +12,7 @@
     const records=new Map(), byNode=new Map(), rendered=new Map(), avatars=new Map(), animations=new Map();
     let active=false,bounds=null,metrics=null,layout=new Map(),signature='',seedNext=false,priority=null,gesture=null,frame=0,wheelGesture=null,wheelTimer=0;
     const pointers=new Map(),manualAvatars=new Map();
+    let pendingTouch=null;
     let manualHandles=[];
     const rail=ctx.el('div','fluid-avatar-rail');rail.hidden=true;rail.setAttribute('aria-label','Collapsed cameras');
     const railList=ctx.el('div','fluid-avatar-list');rail.append(railList);
@@ -55,6 +56,7 @@
         item.button.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'));
         ctx.setLabel(item.button,'Restore camera: '+name);
       }
+      item.button.style.setProperty('--voice-color',auto.voiceColor(ctx,cam.owner));
       item.button.classList.toggle('speaking',!!cam.speaking);
     }
     function render(next,animateMoves=false,dragOffset=null){
@@ -87,6 +89,8 @@
         const user=ctx.users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,user?.avatar,user?.username]);
         let b=manualAvatars.get(h);
         if(!b){b=ctx.el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';railList.append(b);manualAvatars.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed?.(h))ctx.toggleCameraCollapsed(h);});}
+        b.style.setProperty('--voice-color',auto.voiceColor(ctx,h));
+        b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
         if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=ctx.el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
       }
     }
@@ -178,7 +182,7 @@
       marker.hidden=true;grid.classList.remove('fluid-moving','fluid-pinching');
     }
     function release(){
-      const g=gesture;gesture=null;cancelFrame();clearPreview();
+      const g=gesture;gesture=null;pendingTouch=null;cancelFrame();clearPreview();
       if(g){const cam=records.get(g.id);if(cam)setStyle(cam.node,{transform:''});}
       const ids=[...pointers.keys()];pointers.clear();
       for(const id of ids)try{if(grid.hasPointerCapture?.(id))grid.releasePointerCapture(id);}catch{}
@@ -189,9 +193,9 @@
       const g=release();if(!g)return;
       if(g.kind==='pinch'){rollback(g.original);priority=g.oldPriority;if(redraw&&active){metrics=g.spec;render(new Map(g.snapshot),false);}else signature='';}
     }
-    function selectTarget(e){
+    function selectTarget(e,allowControls=false){
       const target=e.target; // only blank camera surface, never PM/volume/vote/mod buttons
-      if(!target||target.closest?.('button,input,select,textarea,label,a,[contenteditable=true]'))return null;
+      if(!target||(!allowControls&&target.closest?.('button,input,select,textarea,label,a,[contenteditable=true]')))return null;
       return byNode.get(target.closest?.('.cam'))??null;
     }
     function local(e){const r=grid.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
@@ -232,7 +236,18 @@
     function down(e){
       if(!enabled()||e.button!==0)return;
       if(wheelGesture)finishWheel();
-      const id=selectTarget(e),p=local(e);
+      let id=selectTarget(e);const p=local(e);
+      if(!gesture&&e.pointerType==='touch'){
+        const hit=selectTarget(e,true);
+        if(pendingTouch&&pendingTouch.pointerId!==e.pointerId&&hit===pendingTouch.id&&layout.has(hit)){
+          const first=pendingTouch;pendingTouch=null;id=hit;
+          const cam=records.get(id);stopAnimation(cam.node);
+          pointers.set(first.pointerId,first.point);capture(first.pointerId);
+          gesture={kind:'drag',id,first:first.pointerId,pointerType:'touch',start:first.point,latest:first.point,snapshot:new Map(layout),original:stateSnapshot(),spec:metrics,oldPriority:priority,moved:false,preview:null};
+        }else if(id==null&&hit!=null&&layout.has(hit)&&!e.target.closest?.('input,select,textarea,label,[contenteditable=true]')){
+          pendingTouch={id:hit,pointerId:e.pointerId,point:p};return;
+        }else pendingTouch=null;
+      }
       if(gesture){
         const g=gesture;if(g.kind==='pinch'||pointers.size!==1||e.pointerType!=='touch'||g.pointerType!=='touch')return;
         const start=g.snapshot.get(g.id);
@@ -249,6 +264,7 @@
       cam.node.classList.add('fluid-held');
     }
     function move(e){
+      if(pendingTouch?.pointerId===e.pointerId)pendingTouch.point=local(e);
       if(!gesture||!pointers.has(e.pointerId))return;
       const p=local(e);pointers.set(e.pointerId,p);const g=gesture;
       if(g.kind==='pinch'){if(pointers.size===2)schedule(pinch);return;}
@@ -258,6 +274,7 @@
       schedule(updateDrag);
     }
     function up(e){
+      if(pendingTouch?.pointerId===e.pointerId)pendingTouch=null;
       if(!gesture||!pointers.has(e.pointerId))return;
       const g=gesture;
       if(g.kind==='pinch'){
@@ -282,7 +299,7 @@
       announce(layout.has(id)?'Camera restored':'Not enough space to restore this camera');
     }
     ctx.listen(grid,'pointerdown',down);ctx.listen(grid,'pointermove',move);ctx.listen(grid,'pointerup',up);
-    ctx.listen(grid,'pointercancel',e=>{if(pointers.has(e.pointerId))cancel();});
+    ctx.listen(grid,'pointercancel',e=>{if(pendingTouch?.pointerId===e.pointerId)pendingTouch=null;if(pointers.has(e.pointerId))cancel();});
     ctx.listen(grid,'lostpointercapture',e=>{if(pointers.has(e.pointerId))cancel();});
     ctx.listen(grid,'dragstart',e=>{if(enabled()&&selectTarget(e)!=null)e.preventDefault();});
     // Desktop precision touchpads report a pinch as a ctrl-modified wheel
@@ -302,7 +319,7 @@
     }
     ctx.listen(grid,'wheel',e=>{
       if(!enabled()||gesture||!e.deltaY||(!e.shiftKey&&!e.ctrlKey))return;
-      const id=selectTarget(e);
+      const id=selectTarget(e,true);
       if(e.ctrlKey){
         if(!wheelGesture){if(id==null||!layout.has(id))return;wheelGesture={id,start:G.copy(layout.get(id)),anchor:G.point(local(e),metrics),delta:0,original:stateSnapshot(),oldPriority:priority,snapshot:new Map(layout),spec:metrics,changed:false};}
         e.preventDefault();const w=wheelGesture;w.delta=Math.max(-250,Math.min(250,w.delta+e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1)));
@@ -310,7 +327,7 @@
       }
       if(wheelGesture)finishWheel();if(id==null||!layout.has(id))return;
       e.preventDefault();adjust(id,e.deltaY>0?.8:1.25,G.point(local(e),metrics));
-    },{passive:false});
+    },{passive:false,capture:true});
     ctx.listen(grid,'keydown',e=>{
       if(!enabled())return;
       if(e.key==='Escape'&&(gesture||wheelGesture)){e.preventDefault();cancel();return;}
@@ -329,7 +346,9 @@
     ctx.subscribe('nativeView',show=>{if(show)cancel();});
     // The analyser still samples collapsed cameras, so their speaker indicator
     // can follow audio without showing a tiny running video surface.
-    function speaker(cam){if(cam.fluidAvatar){const id=byNode.get(cam.node);avatars.get(id)?.button.classList.toggle('speaking',!!cam.speaking);}}
+    function speaker(cam){
+      manualAvatars.get(String(cam.owner))?.classList.toggle('speaking',!!cam.speaking);
+      if(cam.fluidAvatar){const id=byNode.get(cam.node);avatars.get(id)?.button.classList.toggle('speaking',!!cam.speaking);}}
     function deactivate(){
       if(!active)return;cancel(false);active=false;signature='';priority=null;grid.classList.remove('fluid-mode');
       for(const cam of records.values()){setAvatar(cam,false);stopAnimation(cam.node);setStyle(cam.node,{transform:''});}

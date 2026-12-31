@@ -51,6 +51,13 @@
       const row=el('div',null,'list-row');row.append(el('p',window.DZVCommandText.display(e.text,prefix),'news-text'),el('small',tm(e.at)));return row;
     },'No recent public news.');
   }
+  async function updateRoomLink(){
+    const link=$('active-room-link');if(!link||!chrome.tabs?.query)return;
+    try{const [active]=await chrome.tabs.query({active:true,currentWindow:true});link.hidden=/^https:\/\/stumblechat\.com\/room\/[^/?#]+/.test(active?.url??'');}catch{link.hidden=false;}
+  }
+  chrome.tabs?.onActivated?.addListener(updateRoomLink);
+  chrome.tabs?.onUpdated?.addListener((_id,change,tab)=>{if(change.url&&tab?.active)void updateRoomLink();});
+  void updateRoomLink();
   async function refresh(force=false){
     if(busy||document.hidden||!force&&Date.now()-last<9500)return;
     busy=true;last=Date.now();$('refresh').disabled=true;

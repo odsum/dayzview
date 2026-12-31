@@ -13,6 +13,7 @@
     let active = null, visible = false, sequence = 0, lastSend = -Infinity;
     const notify = () => change();
     function remove(h){threads.delete(h);drafts.delete(h);if(active===h)active=null;}
+    function close(handle){const h=id(handle);if(!h||!threads.has(h))return false;remove(h);notify();return true;}
     function touch(handle, createNew=true){
       const h=id(handle);if(!h || self()==null || h===String(self()))return null;
       const peer=lookup(h), previous=threads.get(h);
@@ -39,9 +40,11 @@
       if(!p || !enabled() || ignored(p.handle) || !p.text.trim() || bannedLink(p.text))return false;
       const peer=lookup(p.handle);
       if(!peer||!online(p.handle))return false;
-      const t=touch(p.handle,!p.out);if(!t)return false;
       const key=field(frame,['messageId','message_id','msgId']);
-      if(key){const k=p.handle+':'+p.out+':'+key;if(seen.has(k))return false;seen.set(k,now());while(seen.size>512)seen.delete(seen.keys().next().value);}
+      const k=key?p.handle+':'+p.out+':'+key:null;
+      if(k&&seen.has(k))return false;
+      const t=touch(p.handle,!p.out);if(!t)return false;
+      if(k){seen.set(k,now());while(seen.size>512)seen.delete(seen.keys().next().value);}
       if(p.out){
         const prior=t.messages.find(m=>m.out&&!m.confirmed&&m.wire===displayText(p.text)&&now()-m.at<30000);
         if(prior){prior.confirmed=true;t.revision++;notify();return true;}
@@ -87,7 +90,7 @@
       if(t&&(!t.account||t.account!==account(peer)))remove(h);
       notify();
     }
-    return {threads, drafts, receive, select, send, reset, disconnected, peerJoined, setVisible,
+    return {threads, drafts, receive, select, close, send, reset, disconnected, peerJoined, setVisible,
       get active(){return active;}, get total(){return [...threads.values()].reduce((n,t)=>n+t.unread,0);},
       get list(){for(const [h,t] of threads){const p=lookup(h);if(p&&online(h)&&(!t.account||t.account===account(p))){t.name=label(p,h);t.peer={...p};}}return [...threads.values()].sort((a,b)=>Number(!!b.unread)-Number(!!a.unread)||b.updated-a.updated);},
       get current(){return threads.get(active)??null;}};

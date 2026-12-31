@@ -487,6 +487,190 @@ window.DZV = {
       "meta": {
         "heal": 14
       }
+    },
+    {
+      "shortcut": 40,
+      "key": "pearl-necklace",
+      "name": "Pearl Necklace",
+      "emoji": "📿",
+      "price": 180,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 41,
+      "key": "gemstone-earrings",
+      "name": "Gemstone Earrings",
+      "emoji": "💎",
+      "price": 275,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 42,
+      "key": "silk-clutch",
+      "name": "Silk Clutch",
+      "emoji": "👝",
+      "price": 220,
+      "meta": {
+        "slot": "utility",
+        "valuable": true,
+        "rarity": "rare"
+      }
+    },
+    {
+      "shortcut": 43,
+      "key": "boutique-sunglasses",
+      "name": "Boutique Sunglasses",
+      "emoji": "🕶️",
+      "price": 95,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "rarity": "common"
+      }
+    },
+    {
+      "shortcut": 60,
+      "key": "city-compact",
+      "name": "Civic Compact",
+      "emoji": "🚗",
+      "price": 900,
+      "meta": {
+        "vehicle": true,
+        "security": 20,
+        "level": 2
+      }
+    },
+    {
+      "shortcut": 61,
+      "key": "city-suv",
+      "name": "Irontrail SUV",
+      "emoji": "🚗",
+      "price": 1800,
+      "meta": {
+        "vehicle": true,
+        "security": 35,
+        "level": 3
+      }
+    },
+    {
+      "shortcut": 62,
+      "key": "city-luxury",
+      "name": "Regent Executive",
+      "emoji": "🚗",
+      "price": 4200,
+      "meta": {
+        "vehicle": true,
+        "security": 65,
+        "level": 5
+      }
+    },
+    {
+      "shortcut": 63,
+      "key": "city-sport",
+      "name": "Vortex GT",
+      "emoji": "🚗",
+      "price": 6500,
+      "meta": {
+        "vehicle": true,
+        "security": 85,
+        "level": 7
+      }
+    },
+    {
+      "shortcut": 64,
+      "key": "heritage-revolver",
+      "name": "Heritage Revolver",
+      "emoji": "🛡️",
+      "price": 360,
+      "meta": {
+        "slot": "weapon",
+        "attack": 5,
+        "firearm": true,
+        "licence": true,
+        "level": 4
+      }
+    },
+    {
+      "shortcut": 65,
+      "key": "nightfall-compact",
+      "name": "Nightfall Compact",
+      "emoji": "🛡️",
+      "price": 550,
+      "meta": {
+        "slot": "weapon",
+        "attack": 7,
+        "firearm": true,
+        "illegal": true,
+        "level": 5
+      }
+    },
+    {
+      "shortcut": 66,
+      "key": "roadguard-helmet",
+      "name": "Roadguard Helmet",
+      "emoji": "🛡️",
+      "price": 180,
+      "meta": {
+        "slot": "armour",
+        "defence": 4,
+        "level": 2
+      }
+    },
+    {
+      "shortcut": 67,
+      "key": "metro-carrier",
+      "name": "Metro Carrier",
+      "emoji": "🛡️",
+      "price": 145,
+      "meta": {
+        "slot": "utility",
+        "carrier": true,
+        "level": 2
+      }
+    },
+    {
+      "shortcut": 68,
+      "key": "pearl-strand",
+      "name": "Pearl Strand",
+      "emoji": "💎",
+      "price": 240,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "level": 2
+      }
+    },
+    {
+      "shortcut": 69,
+      "key": "diamond-solitaire",
+      "name": "Diamond Solitaire",
+      "emoji": "💎",
+      "price": 920,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "level": 4
+      }
+    },
+    {
+      "shortcut": 70,
+      "key": "regent-watch",
+      "name": "Regent Watch",
+      "emoji": "💎",
+      "price": 680,
+      "meta": {
+        "slot": "accessory",
+        "valuable": true,
+        "level": 3
+      }
     }
   ],
   "BUSINESSES": [
@@ -604,8 +788,26 @@ window.DZV = {
         "gold-chain",
         "signet-ring",
         "leather-purse",
-        "designer-handbag"
+        "designer-handbag",
+        "pearl-necklace",
+        "gemstone-earrings",
+        "silk-clutch",
+        "boutique-sunglasses"
       ]
+    },
+    {
+      "key": "dealership",
+      "name": "Motor Row",
+      "district": "downtown",
+      "emoji": "🚗",
+      "sells": []
+    },
+    {
+      "key": "gym",
+      "name": "Iron District Gym",
+      "district": "downtown",
+      "emoji": "💪",
+      "sells": []
     }
   ],
   "JOBS": [

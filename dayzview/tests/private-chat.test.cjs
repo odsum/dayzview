@@ -89,3 +89,12 @@ test('room socket routes private frames solely to the inbox; other sockets and g
   assert.ok(!JSON.stringify(generic).includes('secret'));assert.ok(!JSON.stringify(generic).includes('unknown envelope'));
   assert.equal(events.filter(a=>a[0]==='chat').length,1);
 });
+
+test('closing a conversation clears only its local history, unread badge and draft; duplicate frames cannot resurrect it',()=>{
+ const {pm,receive,frames}=setup();
+ receive('2','one',{messageId:'a'});receive('3','other',{messageId:'b'});pm.select('2');pm.drafts.set('2','unsent');
+ assert.equal(pm.close('2'),true);assert.equal(pm.current,null);assert.equal(pm.drafts.has('2'),false);assert.equal(pm.total,1);assert.equal(pm.threads.has('3'),true);
+ assert.equal(receive('2','one',{messageId:'a'}),false);assert.equal(pm.threads.has('2'),false);
+ assert.equal(pm.close('2'),false);assert.equal(frames.length,0);
+ assert.equal(receive('2','new',{messageId:'c'}),true);assert.equal(pm.threads.get('2').messages.length,1);assert.equal(pm.total,2);
+});

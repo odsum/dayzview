@@ -79,7 +79,7 @@ test('collapsed rail reserves 5px and expanded sidebar does not resize cameras o
     assert.ok(boxes[name].left>=boxes.stage.left-epsilon,name+JSON.stringify(boxes));
     assert.ok(boxes[name].right<=boxes.stage.right+epsilon,name+JSON.stringify(boxes));
    }
-   assert.ok(Math.abs(boxes.cams.width-boxes.stage.width*camWidth/100)<epsilon);
+   assert.ok(Math.abs(boxes.cams.width-boxes.stage.width*camWidth/100)<epsilon,JSON.stringify({width,camWidth,cam:boxes.cams,stage:boxes.stage}));
    if(camWidth>0){
     if(width<=900)assert.ok(boxes.rail,'avatar rail must actually exist at narrower test sizes');
     if(boxes.rail){
@@ -87,7 +87,7 @@ test('collapsed rail reserves 5px and expanded sidebar does not resize cameras o
       assert.ok(boxes.rail.right<=boxes.cams.right+epsilon);
       assert.ok(Math.abs(boxes.rail.width-boxes.cams.width)<epsilon);
     }
-    for(const tile of boxes.tiles)assert.ok(tile.left>=boxes.cams.left-epsilon&&tile.right<=boxes.cams.right+epsilon);
+    for(const tile of boxes.tiles)assert.ok(tile.left>=boxes.cams.left-epsilon&&tile.right<=boxes.cams.right+epsilon,JSON.stringify({width,camWidth,tile,cam:boxes.cams}));
    }
    return boxes;
   };

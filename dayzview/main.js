@@ -56,7 +56,7 @@
       if(!app)return;
       const n=Number(width);
       const value=`${Number.isFinite(n)?Math.max(0,Math.min(100,n)):100}%`;
-      if(app.style.getPropertyValue('--cams-width')!==value)app.style.setProperty('--cams-width',value);
+      app.style.setProperty("--cams-width",value);
       app.dataset.camerasHidden=String(value==='0%');
       if(value==='0%')ctx.fluidCamera?.cancel();
       ctx.layoutCams?.();

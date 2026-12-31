@@ -59,8 +59,8 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:4px;justify
 nav button[aria-current=true]{background:#2f291b;border-color:#94763a;color:#f3c962}
 nav .icon{width:19px;height:19px;flex:none;fill:none}
 .icon{display:block;width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.icon .f{fill:currentColor;stroke:none}
-.paper{padding:12px;border:1px solid #7b6c4e;background:#e9ddc2;color:#241f19;border-radius:5px}.paper h2{color:#241f19;border-bottom:2px solid #51483b;padding-bottom:6px}.paper p{color:#443a2d}
-.law{border-top:2px solid #a84b3c;margin-top:12px}.law h2{color:#86372b}
+.paper{padding:10px;border:1px solid #35434d;background:#10171e;color:#d9e2e7;border-radius:7px}.paper h2{color:#a7c8d1;border-bottom:1px solid #33454e;padding-bottom:6px}.paper p{color:#a6b6c0}
+.paper .law{border-top:1px solid #41525c;margin-top:12px}
 ul{padding-left:17px;margin:6px 0}li{padding:4px 0;overflow-wrap:anywhere}
 @media(max-width:290px){#where{font-size:23px}.grid{gap:6px}.card-content{padding:6px}nav button{font-size:8.5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -240,11 +240,106 @@ body[data-setup=true] :is(#hud,#focus,#reply,main,nav){display:none!important}
 #game-setup form{display:grid;gap:8px;text-align:left}
 #game-setup input{width:100%;padding:10px;border:1px solid #ffffff30;background:#11151c;color:#fff;border-radius:6px}
 #game-setup a{color:#f2ca7e}
-.paper .news-story{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff22}
-.paper #summary .news-story{grid-template-columns:1fr}
-.paper #summary .news-story img{width:100%;height:140px;object-fit:cover;border-radius:6px}
-.paper .news-story .game-art{width:76px;height:68px;object-fit:cover;border-radius:4px}
-.paper .news-story small{display:block;text-transform:uppercase;letter-spacing:.07em;color:#d7a95a;font-size:10px}
-.paper .news-story b{display:block;font-size:13px;line-height:1.35;margin:3px 0}
-.paper .law{margin-top:14px;opacity:.85;font-size:12px}
+/* City news: muted blue/charcoal editorial palette, separate portrait and landscape art. */
+.paper{--news-accent:#8fbfc9;--news-muted:#a3b1bb;--news-line:#30404a}
+.paper h2{font-size:13px;letter-spacing:.08em;margin:12px 0 5px;color:var(--news-accent);border:0}
+.paper h2:first-child{margin-top:0}
+.paper h2::after{background:linear-gradient(90deg,#537580,#283741)}
+.paper .news-story{display:grid;grid-template-columns:68px minmax(0,1fr);gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid var(--news-line)}
+.paper .news-art{width:100%;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;background:#0b1117;border:1px solid #ffffff16;border-radius:5px;color:var(--news-accent)}
+.paper .news-art .game-art{display:block;width:100%;height:100%;object-fit:cover}
+.paper .news-art>.icon{width:25px;height:25px}
+.paper .news-portrait .news-art .game-art{object-fit:contain;object-position:center top}
+.paper .news-copy{min-width:0;overflow-wrap:anywhere}
+.paper #summary .news-story{padding:10px;border:1px solid #3b515b;border-radius:6px;background:#18232c}
+.paper #summary .news-portrait{grid-template-columns:minmax(66px,34%) minmax(0,1fr);align-items:start}
+.paper #summary .news-district{grid-template-columns:1fr}
+.paper #summary .news-district .news-art{aspect-ratio:16/9}
+.paper .news-category{display:block;text-transform:uppercase;letter-spacing:.07em;color:var(--news-accent);font-size:10px;font-weight:700}
+.paper .news-story b{display:block;color:#e0e8eb;font-size:13px;line-height:1.4;margin:4px 0}
+.paper .news-time{display:block;color:var(--news-muted);font-size:10px;line-height:1.35}
+.paper .law{margin-top:14px;color:#a6b6c0;font-size:11px}
+.paper .law h2{color:#a9b7c0}
+.paper #police{margin:0;padding-left:15px}
 .paper #news{padding:0;list-style:none}
+@media(max-width:300px){.paper{padding:8px}.paper .news-story{grid-template-columns:56px minmax(0,1fr);gap:7px}.paper #summary .news-portrait{grid-template-columns:minmax(52px,32%) minmax(0,1fr);padding:8px}.paper .news-story b{font-size:12px}}
+
+/* Durable private home alerts (independent of property ownership). */
+.home-alerts{display:grid;gap:7px;padding:9px;border:1px solid #b96c6650;background:#241b20;border-radius:9px;min-width:0}
+.home-alert-heading,.incident-heading{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.home-alert-heading{color:#edb0a3}.home-alert-heading h2{margin:0;flex:1;font-size:12px}
+.home-alert-heading .icon,.incident-heading .icon{width:14px;height:14px;flex:none}
+.alert-count{border-radius:999px;background:#a4494940;padding:2px 7px;font-size:10px;color:#f0b5a8}
+.home-alerts .personal-incident{padding:7px 8px;margin:0;background:#ffffff08;border:1px solid #ffffff14;border-radius:6px;overflow-wrap:anywhere}
+.incident-heading b{flex:1;font-size:11px;color:#f0c1b6}
+.incident-heading time{color:#b8a8ab;font-size:10px}
+.personal-incident p{margin:4px 0 0;font-size:11px;color:#e2d9d9;line-height:1.45}
+.property-security-history summary{cursor:pointer;color:#c7b9a3;font-size:11px;padding:4px 0}
+
+/* Collapsible player sections, with pinned profile and home incidents outside. */
+.section-accordion{margin:7px 0;min-width:0;border:1px solid #ffffff18;border-radius:7px;background:#171b1e;overflow:hidden}
+.section-summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;font-size:12px;font-weight:750;color:#e6d8b8}
+.section-summary::-webkit-details-marker{display:none}
+.section-summary::after{content:'';width:7px;height:7px;flex:none;border:solid #b5ab95;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 3px 0;transition:transform .15s}
+.section-accordion[open]>.section-summary::after{transform:rotate(225deg);margin-top:4px}
+.section-summary:hover{background:#ffffff08}
+.section-summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.section-accordion[open]>.section-summary{border-bottom:1px solid #ffffff13}
+.accordion-content{padding:8px;min-width:0}
+.accordion-content>.acts:first-child{margin-top:0}
+.section-summary>.store-banner{border:0;margin:0;padding:0;background:none;flex:1;min-width:0}
+.section-summary .store-banner img{width:30px;height:30px}
+.home-dashboard .section-accordion{margin:0}
+
+/* Inline connection status in the existing side panel, no splash or redirect. */
+body[data-room=false] :is(#hud,#focus,#reply,main,nav){display:none!important}
+.panel-connection{display:grid;gap:9px;text-align:left;padding:15px;margin:10px;border:1px solid #30454e;border-radius:8px;background:#101b24}
+.panel-connection[hidden]{display:none!important}
+.panel-connection h2{font-size:16px;margin:0;color:#e8e1d1}
+.panel-connection p{line-height:1.5;margin:0;color:var(--muted)}
+.connection-link{display:block;background:#e9b95c;border-radius:5px;color:#111921;font-weight:750;padding:9px;text-align:center;text-decoration:none}
+#game-setup{margin:10px;padding:15px;text-align:left;gap:9px}
+#game-setup input{min-width:0}
+body[data-room=false],body[data-setup=true]{overflow:auto}
+#focus{display:none!important}
+body[data-tab=Alerts] #reply{display:none}
+.feedback-card{position:relative}
+.feedback-card .note-title{padding-right:26px}
+.dismiss-feedback{position:absolute;top:5px;right:3px;display:grid;place-items:center;width:25px;height:25px;padding:4px;background:#19232a}
+.dismiss-feedback .icon{width:14px;height:14px}
+[data-section="Alerts:Activity"] .accordion-content{display:grid;gap:7px}
+[data-section="Alerts:Activity"] .note-card{width:100%;max-width:none;margin:0}
+[data-section="Alerts:Activity"] time{font-size:9px;color:var(--muted)}
+nav{grid-template-columns:repeat(9,minmax(0,1fr))}
+@media(max-width:320px){nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}nav button{min-height:32px;padding:4px 2px}}
+/* Large native profile image; keep the actual pixels and natural smoothing. */
+.player-avatar{image-rendering:auto;object-fit:cover;object-position:center}
+.person-row{grid-template-columns:44px minmax(0,1fr) auto}
+.person-avatar{width:44px;height:44px}
+.character-portrait>.player-avatar{max-width:106px}
+@media(max-width:300px){.person-row{grid-template-columns:36px minmax(0,1fr)}.person-avatar{width:36px;height:36px}}
+
+#connection-header{flex:none;display:flex;align-items:center;gap:10px;padding:14px 15px;background:linear-gradient(115deg,#1c2730,#111920);border-bottom:1px solid #a7854870}
+#connection-header img{width:38px;height:38px;object-fit:contain}
+#connection-header b{display:block;font-size:20px;line-height:1.05;letter-spacing:.02em;color:#f7f6f1}
+#connection-header b span{color:#e9b95c}
+#connection-header small{display:block;font-size:9px;font-weight:650;letter-spacing:.13em;color:#aebcc6;margin-top:4px}
+.connection-state{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:650;color:#e8b46d}
+.state-dot{width:7px;height:7px;border-radius:50%;background:#e8b46d;flex:none;box-shadow:0 0 0 3px #e8b46d18}
+.panel-connection{gap:13px;padding:14px;box-shadow:0 3px 12px #0003}
+.panel-connection h2{font-size:17px;line-height:1.3}
+.connection-actions{display:grid;gap:6px}
+.connection-actions a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:9px;border:1px solid #42545c;border-radius:6px;background:#16232c;color:#eddbad;text-decoration:none}
+.connection-actions a small{grid-row:2;color:#adbcc4;font-size:10px}
+.connection-actions a span{grid-column:2;grid-row:1 / 3;align-self:center;font-size:16px}
+.connection-actions a:hover{border-color:#e9b95c;background:#1b2b35}
+#game-setup form{border-top:1px solid #354650;padding-top:12px;gap:8px}
+#game-setup label{font-weight:700;color:#f3e9d2}
+#game-setup form button{background:#e9b95c;border-color:#e9b95c;color:#17191b;padding:10px}
+.server-hint{color:var(--muted);font-size:10px}
+#game-setup-status:empty{display:none}
+
+.career-ladder{padding:12px;background:#16212a;border:1px solid #49606b;border-radius:10px;display:grid;gap:8px}
+.career-steps{display:grid;gap:4px}.career-steps span{border-left:3px solid #47515e;padding:5px 8px;color:#9da9b5;background:#ffffff05}.career-steps .achieved{border-color:#6dd6a6;color:#d6eae1;background:#224034}.career-skill{font-size:11px;color:#a4c7d2}
+.paper{background:#101820!important;border:1px solid #3b515b}.paper h2{color:#d4e7ee}.paper #summary{border-top:3px solid #cb4753;padding-top:8px}
+.person-info .npc-ambition{flex-basis:100%;color:var(--ink);opacity:.85;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}

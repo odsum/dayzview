@@ -1,6 +1,80 @@
+## 0.19.1 — Resident Goals
+
+The People list displays NPC goals alongside careers and relationships. Older engines keep the existing compact view. The matching engine adds career changes, friend warnings and crew setbacks.
+
+## 0.19.0 — City Intelligence
+
+- Room messages and private messages have a translucent sender-coloured frame around solid dark grey text panels.
+- Shared links, video previews and playlist links request a separate browser window. Modified clicks keep the browser default.
+- The paired engine update makes NPC loyalties, equipment and patrols matter more in street encounters.
+
+## 0.18.0 — City Expansion
+
+Client polish, native chat recovery, local member favorites and moderation, camera overlays,
+garage/dealership, conditioning gym, new item artwork and updated city simulation.
+Requires engine migration 027 for new gameplay.
+
 # DAYZVIEW release history
 
 [Back to README](../README.md)
+
+## 0.17.40 — Street Gear
+
+- One carried inventory screen, with equipped items on the character dashboard; home vault controls are separate.
+- Career is first in Work. Rush Energy can be used at full health and shows temporary bonus HP in the dashboard and camera ring.
+- Configurable normal chat visibility (5–120 seconds, default 20); caret hidden outside editable controls. Member moderation actions share the main action row.
+- Show camera-close notices when supported by the room event or a confirmed local moderation request; no guessed moderator identity.
+- Green speaking ring and microphone badge for minimized cameras in regular Smart Grid only. Pinch & Squeeze is unchanged.
+- Final same-version update: searchable emoji picker, Imgur link composer and known-provider link previews with unverified-link warnings. Per-property vault capacities, working-carrier reserve gear and staged robbery loot (engine migration 026).
+- Same-version storage update: see each property vault, its occupancy, gear and luxury, with direct equip and local retrieval actions. Carried slots fill first on loot; overflow spans the property portfolio. Carrier slots accept spare luxury.
+- Requires matching engine migrations 024–026 for inventory, energy and storage settings. No new extension permissions.
+
+## 0.17.39 — Clear View
+
+- Private inbox rows reveal a remove button on hover or keyboard focus; touch devices show it directly. Removal clears that conversation and its local draft and unread count, not messages on another user's device.
+- Camera surface uses zero outer edge padding, preserving the permanent 5px collapsed-sidebar clearance, ranked aspect-ratio fit and performance limits.
+- Health/XP use crisp SVG rings with transparent centers and responsive sizes. Location pins are larger. Room, game, vote, volume and moderation actions are grouped into distinct outlined pills; the HUD column and pinch controls remain independent.
+- The player panel has an independently collapsible Profile and an Alerts tab, with personal alerts and recent personal game responses in separate accordions. Home retains a collapsible pinned-incident shortcut; command feedback is temporary.
+- Higher-resolution native profile avatars for Profile and People, with bounded cached thumbnail fallback.
+- Inline connection status in the existing side panel: open StumbleChat when no room is active, or get server setup instructions and enter an engine URL if the game is disconnected.
+- Wiki link moved to the bottom of the README.
+
+Extension-only; no new host permissions or database migrations.
+
+## 0.17.38 — Accordions
+
+- Health and XP rings stack vertically, slightly larger and fainter until hovered. The HUD has its own column, outside camera controls.
+- Room member rows expand on click; nickname and volume remain at the top. The first row contains PM, hide and ignore; moderators see permitted close-camera, kick and ban actions. Kick and ban still require confirmation.
+- Player panel sections collapse independently and remember their state during routine refresh. Home incident alerts and the profile dashboard remain visible.
+- Playlist entries, now playing and collapsed playback notices resolve the DJ's account avatar. The game panel can retrieve cached public StumbleChat avatars through the existing extension worker when a direct image is blocked.
+- Pinch and Squeeze captures touchpad zoom even over camera controls; the blank overlay surface no longer intercepts gestures. Reduced outer camera spacing.
+
+Extension-only; no new permissions or database migrations.
+
+## 0.17.37 — Personal alerts
+
+- Game profile and online People use the room account's actual avatar, independent of nicknames.
+- Home pins the latest 25 private personal incidents, including robberies, raids, attacks, police and hospital outcomes, even without a property. The updated engine supplies history after reload.
+- Reputation uses descriptive tiers; new Gilded items have individual WebP artwork.
+- All camera sizes share a flexible, scrollable overlay with a 500 ms hover delay. Smaller transparent health/XP rings use heart/star icons below LV at upper left; location and nickname remain at lower right.
+- Larger message avatars, subtle shadows and compact padding. The onscreen message input no longer has a YouTube shortcut pill; sidebar YouTube stays unchanged.
+- Custom camera kick and ban buttons require confirmation, with the existing role rules intact.
+
+Compatible with engine migration 023; earlier engines continue to show existing home property incident history.
+
+## 0.17.36 — Visual polish
+
+- Dimmed game district backgrounds with a static painted gradient, separate
+  from camera and chat content. Improved the setting with a thumbnail, clear
+  switch and the current district name.
+- Dark blue/charcoal city news palette and muted cyan headings. NPC art uses
+  a full square portrait, including the lead story, rather than cropping faces
+  into a wide landscape banner.
+- Reduced horizontal camera padding while retaining the permanent 5px
+  sidebar gutter, centered camera layout and existing GPU pixel budgets.
+- Full camera nickname pills take priority over game stats and can wrap on
+  narrow cameras. Health and XP rings are smaller.
+- Extension-only update; use the existing engine milestone hotfix.
 
 ## 0.17.35 — Milestone
 

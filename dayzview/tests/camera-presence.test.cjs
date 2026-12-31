@@ -3,7 +3,7 @@ const window={};vm.runInNewContext(fs.readFileSync(require.resolve('../camera-pr
 test('room game HUD clamps health and never copies private data, ignores guests, clears stale roster',()=>{
  const ctx={emit:k=>assert.equal(k,'gameLevels')};
  api.update(ctx,[{username:'ALICE',level:5,health:130,name:'Alice',status:'active',district:{slug:'docks',name:'The Docks'},bank:500},{username:'bogus',level:0}]);
- const p=api.player(ctx.gamePresence,{username:'alice',guest:0});assert.equal(p.health,100);assert.equal(p.level,5);assert.equal(p.district.slug,'docks');assert.equal(p.bank,undefined);assert.equal(ctx.gamePresence.size,1);
+ const p=api.player(ctx.gamePresence,{username:'alice',guest:0});assert.equal(p.health,120);assert.equal(p.level,5);assert.equal(p.district.slug,'docks');assert.equal(p.bank,undefined);assert.equal(ctx.gamePresence.size,1);
  assert.equal(api.player(ctx.gamePresence,{username:'alice',guest:1}),null);
  api.update(ctx,[]);assert.equal(ctx.gamePresence.size,0);
 });

@@ -39,6 +39,7 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   for(const width of [800,375,240]){
    await page.setViewportSize({width,height:500});
    await page.mouse.move(width-2,2);await rail.hover();await fly.waitFor({state:'visible'});
+   const preview=fly.locator(".yt-rail-preview");assert.equal(await preview.isVisible(),true);assert.equal(await preview.textContent(),"Example track");assert.ok((await preview.boundingBox()).y<(await fly.locator(".yt-volume-pill").boundingBox()).y);
    const f=await fly.boundingBox(),r=await rail.boundingBox(),s=await page.locator('.room-stage').boundingBox();
    assert.ok(f.x>=r.x+r.width);assert.ok(f.x+f.width<=width+1);assert.ok(f.y>=0&&f.y+f.height<=500);
    assert.ok(Math.abs(s.x-67)<1,'popover must not move the camera stage');
@@ -48,11 +49,12 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   await page.evaluate(()=>fixture.ctx.emit('youtube',{type:'play',id:'ZYXWVUTSRQP',queueid:2,title:'Expanded'}));
   assert.equal(await notice.isVisible(),false);
   await page.evaluate(()=>{fixture.ctx.tickYoutube();});
-  const close=page.locator('.yt-now-close'),card=page.locator('.yt-now-wrap'),title=page.locator('.yt-now-title');
+  const close=page.locator('.yt-now-close'),card=page.locator('.yt-head'),title=page.locator('.yt-now-title');
   await close.waitFor({state:'visible'});
   const c=await close.boundingBox(),panel=await card.boundingBox(),t=await title.boundingBox();
-  assert.ok(c.x+c.width<=panel.x+panel.width+1 && c.y>=panel.y-1,'close button stays in the upper right of the current-video card');
-  assert.ok(t.x+t.width<=c.x+1,'title cannot sit under close button');
+  assert.ok(c.x+c.width<=panel.x+panel.width+1 && c.y>=panel.y-1,'close button stays in the header beside the volume controls');
+  assert.ok(t.y>=c.y+c.height-1||t.x+t.width<=c.x+1,'title cannot sit under close button');
+  await page.waitForFunction(()=>{fixture.ctx.tickYoutube();return !fixture.side.querySelector(".yt-now-close").disabled;},{},{timeout:6000});
   await close.click();
   assert.equal(await page.evaluate(()=>sent.some(m=>m.type==='remove'&&m.id===2)),true);
   assert.equal(await close.isDisabled(),true);

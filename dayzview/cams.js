@@ -7,7 +7,6 @@
   const { users, cams, el, node } = ctx;
 
   const geometry = window.DZVCameraLayout;
-  const { RATIO } = geometry;
   const SPEAK_HOLD_MS = 600;   // glow stays on this long after the last loud sample, so it doesn't flicker
   const OWNER_TTL_MS = 30000;   // how long a camera→user match is trusted before re-checking the markup
   const UNMATCHED_RETRY_MS = 2000;
@@ -41,6 +40,8 @@
       const u=users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,u?.avatar,u?.username]);
       let b=hiddenButtons.get(h);if(!b){b=el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';hiddenList.append(b);hiddenButtons.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed(h))ctx.toggleCameraCollapsed(h);});}
       if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
+      b.style.setProperty('--voice-color',geometry.voiceColor(ctx,h));
+      b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
     }
     hiddenRail.hidden=!handles.length;
     const height=Math.min(56,Math.max(0,availableHeight));
@@ -312,17 +313,13 @@
     const best=cachedGrid;
     if(!best)return;
     layoutKey=key;
-    const cellHeight=best.cellWidth/RATIO;
-    const centered=geometry.centerGrid(w,h,best);
-    const left=x+centered.x,top=y+centered.y;
+    const rects=geometry.rankedRects(w,h,best);
     tiles.forEach((tile,i)=>{
-      const {row,column,span}=best.positions[i];
-      const tileWidth=span*best.cellWidth;
-      const tileHeight=Math.floor(span*cellHeight);
+      const {left,top,width:tileWidth,height:tileHeight}=rects[i];
       const style=tile.node.style;
       const next={
-        left:`${left+column*best.cellWidth}px`,
-        top:`${Math.floor(top+row*cellHeight)}px`,
+        left:`${x+left}px`,
+        top:`${y+top}px`,
         width:`${tileWidth}px`,
         height:`${tileHeight}px`,
       };
@@ -345,8 +342,14 @@
     const role = owner ? ctx.roleOf(owner) : null;
     cam.node.dataset.role = role || '';
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
+    const nameBg=geometry.voiceColor(ctx,owner);
+    if(cam.nameBg!==nameBg){
+      cam.nameBg=nameBg;
+      cam.node.style.setProperty('--voice-color',nameBg);
+    }
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
+    if(cam.label.title!==text)cam.label.title=text;
     // syncActions is the sole writer of mute/control visibility. A roster
     // refresh must not undo its cached state when the owner is unchanged.
     syncActions(cam);
@@ -365,7 +368,9 @@
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
-    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',value);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
+    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',Math.min(100,value));ring.classList.toggle('boosted',label==='Health'&&value>100);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
+    cam.healthValue.textContent=p?.healthValue!=null&&p?.maxHealth!=null?p.healthValue+'/'+p.maxHealth:(p?.health==null?'':p.health+'%');
+    cam.xpValue.textContent=p?.experience!=null&&p?.nextLevelAt!=null?p.experience+'/'+p.nextLevelAt:(p?.xp==null?'':p.xp+'%');
     cam.location.hidden=!p?.district;
     if(cam.locationText.textContent!==(p?.district?.name??''))cam.locationText.textContent=p?.district?.name??'';
     cam.pmButton.hidden=!other;
@@ -448,17 +453,30 @@
         video.style.setProperty('display', 'block', 'important');
         video.style.setProperty('width', '100%', 'important');
         video.style.setProperty('height', '100%', 'important');
-        video.style.setProperty('object-fit', 'var(--cam-fit, cover)', 'important');
+        video.style.setProperty('object-fit', 'var(--cam-fit, contain)', 'important');
+        video.style.setProperty('object-position', '50% 50%', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;
         const levelText=el('span','cam-level-text');
-        const health=el('span','cam-health');health.hidden=true;health.setAttribute('role','img');
-        const xp=el('span','cam-xp');xp.hidden=true;xp.setAttribute('role','img');
-        const levelRow=el('div','cam-level-row');levelRow.append(levelText,health,xp);
+        const makeRing=(cls,ic)=>{
+          const ring=el('span',cls);ring.hidden=true;ring.setAttribute('role','img');
+          const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+          svg.setAttribute('class','cam-ring');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+          for(const part of ['track','progress']){
+            const c=document.createElementNS(ns,'circle');c.setAttribute('class','ring-'+part);c.setAttribute('cx','12');c.setAttribute('cy','12');c.setAttribute('r','10');c.setAttribute('pathLength','100');
+            if(part==='progress'){c.setAttribute('transform','rotate(-90 12 12)');c.setAttribute('stroke-dasharray','100 100');}
+            svg.append(c);
+          }
+          ring.append(svg,ctx.icon(ic));return ring;
+        };
+        const health=makeRing('cam-health','heart'),xp=makeRing('cam-xp','star');
+        const healthValue=el('span','cam-stat-value'),xpValue=el('span','cam-stat-value');
+        const healthRow=el('div','cam-stat-row'),xpRow=el('div','cam-stat-row');healthRow.append(health,healthValue);xpRow.append(xp,xpValue);
+        const levelRow=el('div','cam-level-row');levelRow.append(healthRow,xpRow);
         const location=el('span','cam-location');location.hidden=true;
         const locationText=el('span');location.append(ctx.icon('map-pin'),locationText);
-        levelBadge.append(location,levelRow);
+        levelBadge.append(levelText,levelRow);
         const muted = el('span', 'cam-muted');
         muted.append(ctx.icon('volume-x'));
         muted.hidden = true;
@@ -488,19 +506,20 @@
         moderationActions.append(closeCamera, kickUser, banUser);
         moderationActions.hidden = true;
         const bottomControls = el('div', 'cam-bottom-controls');
-        bottomControls.append(levelBadge,label);
+        bottomControls.append(location,label);
         const centerActions=el('div','cam-center-actions');centerActions.hidden=true;
         const pmButton=ctx.iconButton('message','Private message','ibtn glass');
         const fightButton=ctx.iconButton('fight','Fight player','ibtn glass cam-game-action');
         const mugButton=ctx.iconButton('coin','Mug player','ibtn glass cam-game-action');
         const voteUp=ctx.iconButton('arrow-up','Upvote camera','ibtn glass cam-vote');
         const voteDown=ctx.iconButton('arrow-down','Downvote camera','ibtn glass cam-vote downvote');
-        centerActions.append(pmButton,fightButton,mugButton,hideButton,voteUp,voteDown);
+        const group=(label,...actions)=>{const pill=el('div','cam-action-pill');pill.setAttribute('role','group');pill.setAttribute('aria-label',label);pill.append(...actions);return pill;};
+        centerActions.append(group('Room actions',pmButton,hideButton),group('Game actions',fightButton,mugButton),group('Camera votes',voteUp,voteDown));
         const tools=el('div','cam-tools');
-        tools.append(centerActions,moderationActions,hoverControls);
-        box.append(video,bottomControls,tools);
+        tools.append(centerActions,hoverControls,moderationActions);
+        box.append(video,levelBadge,tools,bottomControls);
         ui.cams.append(box);
-        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,xp,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
+        cam = { node: box, video, anchor, originalStyle, label, name, levelBadge, muted, hoverControls, moderationActions, bottomControls, hoverActions, volume, volumeRange, muteButton, hideButton, closeCamera, kickUser, banUser, centerActions, pmButton,fightButton,mugButton,voteUp,voteDown,levelText,health,xp,healthValue,xpValue,location,locationText, seq: ++camSeq, owner: null, ownerAt: 0, ownerVersion: -1,
                 lastLoud: 0, speaking: false, stream: null, audioTracks: -1 };
         muteButton.addEventListener('click', (event) => {
           event.preventDefault();

@@ -50,6 +50,7 @@
   ctx.store = {
     get(key, fallback = null) { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, String(value)); } catch {} },
+    remove(key) { try { localStorage.removeItem(key); } catch {} },
     json(key, fallback = {}) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
   };
   ctx.clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number(v)));
@@ -123,9 +124,9 @@
     return (Number.isFinite(score) ? score : 0) + votes;
   };
 
-  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner' };
+  const ROLE_BY_LEVEL = { 1: 'operator', 2: 'mod', 3: 'super', 4: 'owner', 5: 'admin' };
   const ROLE_WORDS = {
-    owner: 'owner', roomowner: 'owner', creator: 'owner',
+    admin: 'admin', administrator: 'admin', owner: 'owner', roomowner: 'owner', creator: 'owner',
     super: 'super', superuser: 'super', superadmin: 'super',
     mod: 'mod', moderator: 'mod',
     operator: 'operator', op: 'operator',
@@ -171,13 +172,13 @@
     const normalized = typeof role === 'string'
       ? ROLE_WORDS[role.toLowerCase().trim().replace(/[_\s-]+/g, '')] ?? null
       : null;
-    return { operator: 1, mod: 2, super: 3, owner: 4 }[normalized] ?? 0;
+    return { operator: 1, mod: 2, super: 3, owner: 4, admin: 5 }[normalized] ?? 0;
   };
   ctx.canModerateRoles = (actorRole, targetRole) =>
-    ctx.roleRank(actorRole) > 0 && ctx.roleRank(targetRole) > 0 &&
+    ctx.roleRank(actorRole) >= 2 &&
     ctx.roleRank(actorRole) > ctx.roleRank(targetRole);
   ctx.canModerateUser = (handle) => {
-    if (handle == null) return false;
+    if (handle == null || (!ctx.users.has(String(handle)) && !ctx.native?.member?.(handle))) return false;
     const selfHandle = ctx.native?.selfHandle?.() ?? ctx.selfHandle;
     if (selfHandle != null && String(handle) === String(selfHandle)) return false;
     const actorRole = ctx.selfRole || ctx.roleOf(String(selfHandle)) || ctx.native?.roleOf?.(String(selfHandle));

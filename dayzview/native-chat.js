@@ -7,7 +7,7 @@
   const filtered=text=>/\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:tinychats|reopenchat)\.com\b/i.test(text);
   const back=()=>document.querySelector?.('#chat-position>#back');
   const privateView=()=>!!(back()?.classList?.contains('show')||document.querySelector?.('.privateMessages .selected'));
-  const publicLog=()=>!privateView()&&back()?document.getElementById?.('chat-content')??null:null;
+  const publicLog=()=>!privateView()&&(back()||document.getElementById?.('textarea'))?document.getElementById?.('chat-content')??null:null;
   const rows=log=>[...(log?.querySelectorAll?.('.content > .message.common')??[])];
   const nameOf=node=>node.closest?.('div.message')?.querySelector?.('.nickname')?.textContent??'';
   function install({active=()=>true}={}){
@@ -65,6 +65,19 @@
     function reset(){for(const t of [...pending])forget(t);for(const j of jobs)clearTimeout(j);jobs.clear();}
     return {begin,cancel,frame,reset,snapshot:()=>({chatPublicReceived,chatSelfReceived,chatEchoed,chatNativeRendered,chatRenderedFallback,chatUnconfirmed,chatRenderSkipped,chatPending:pending.length}),destroy(){closed=true;reset();}};
   }
-  const api={install,privateView,publicLog,wireText};
+  // A score-excluded host is not an ignored native chat participant.
+  // Remove only the signed-in user's own entry; leave everyone else's choices intact.
+  function clearSelfIgnore(username,storage){
+    if(!username)return false;
+    try{
+      storage=storage??window.localStorage;
+      const key='IgnoredList',list=JSON.parse(storage.getItem(key)??'[]');
+      if(!Array.isArray(list))return false;
+      const own=String(username).toUpperCase(),next=list.filter(x=>String(x).toUpperCase()!==own);
+      if(next.length===list.length)return false;
+      storage.setItem(key,JSON.stringify(next));return true;
+    }catch{return false;}
+  }
+  const api={install,privateView,publicLog,wireText,clearSelfIgnore};
   if(typeof module!=='undefined')module.exports=api;else window.DZVNativeChat=api;
 })();

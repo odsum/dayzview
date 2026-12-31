@@ -50,6 +50,37 @@
   });
   ctx.applyPageBackground(ctx.store.get(BACKGROUND_KEY, DEFAULT_BACKGROUND));
 
+  ctx.buildGameBackgroundSetting = () => {
+    // Optional location artwork only; the game controls live in the dedicated side panel.
+    const gameBg=el('label','game-background-setting');
+    const gameBgToggle=el('input','pinch-toggle game-background-toggle');
+    gameBgToggle.type='checkbox';gameBgToggle.setAttribute('role','switch');gameBgToggle.setAttribute('aria-label','Game background');
+    gameBgToggle.checked=ctx.store.get('dayzview.gameBackground','false')==='true';
+    const gameBgPreview=el('span','game-background-preview');gameBgPreview.append(ctx.icon('city'));gameBgPreview.setAttribute('aria-hidden','true');
+    const gameBgCopy=el('span','game-background-copy');
+    const gameBgHint=el('small','','Use current district artwork');
+    gameBgCopy.append(el('b','','Game background'),gameBgHint);
+    gameBg.append(gameBgPreview,gameBgCopy,gameBgToggle);
+    const updateGameBackground=()=>{
+      const district=ctx.gameDistrict,registry=window.DZVArt;
+      const art=district&&registry?registry.url(registry.ref('district',district.slug)):null;
+      const active=gameBgToggle.checked&&!!art;
+      gameBg.classList.toggle('enabled',gameBgToggle.checked);
+      gameBgHint.textContent=gameBgToggle.checked?(district?.name&&art?district.name:'Waiting for game location'):'Use current district artwork';
+      gameBgPreview.classList.toggle('has-art',!!art);
+      if(art)gameBgPreview.style.setProperty('--district-art','url("'+art+'")');
+      else gameBgPreview.style.removeProperty('--district-art');
+      const app=ctx.ui?.app;if(!app)return;
+      if(active)app.style.setProperty('--district-art','url("'+art+'")');
+      else app.style.removeProperty('--district-art');
+      app.classList.toggle('district-background',active);
+    };
+    gameBgToggle.onchange=()=>{ctx.store.set('dayzview.gameBackground',String(gameBgToggle.checked));updateGameBackground();};
+    ctx.subscribe('gameScene',updateGameBackground);ctx.subscribe('artBase',updateGameBackground);
+    ctx.timeout(updateGameBackground,0);
+    return gameBg;
+  };
+
   function roomDetails() {
     const meta = (selector) => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
     const roomName = location.pathname.split('/').filter(Boolean).pop() || 'Room';
@@ -223,7 +254,59 @@
     pinchReset.onclick=()=>ctx.resetPinchLayout?.();
     ctx.subscribe('pinchMode',syncPinch);syncPinch();
     pinchSetting.append(pinchLabel,pinchHint,pinchReset);
-    settings.append(settingsRow,pinchSetting,camWidth,qualitySetting);
+    const duration=el('div','chat-duration-setting');
+    const time=el('input','chat-duration-range');time.type='range';time.min='5';time.max='120';time.step='5';time.value=String(Math.max(5,Math.min(120,Number(ctx.store.get('dayzview.chatSeconds','20'))||20)));
+    time.setAttribute('aria-label','Chat message display duration');
+    const seconds=el('b','chat-duration-value',time.value+'s');
+    const header=el('div','chat-duration-header');header.append(el('span','','Message timer'),seconds);
+    time.oninput=()=>{seconds.textContent=time.value+'s';ctx.store.set('dayzview.chatSeconds',time.value);};
+    const marks=el('div','timer-marks');for(const m of ['5,000 ms','62,500 ms','120,000 ms'])marks.append(el('small','',m));duration.append(header,time,marks);
+    const resetColors=[];
+    const colorSetting=(label,key,defaultColor,defaultOpacity,apply)=>{
+      const box=el('div','custom-color-setting'),color=el('input',''),alpha=el('input',''),value=el('output','');
+      color.setAttribute('aria-label',label+' color');alpha.setAttribute('aria-label',label+' opacity');
+      color.type='color';color.value=ctx.store.get(key,defaultColor);alpha.type='range';alpha.min='0';alpha.max='100';alpha.value=ctx.store.get(key+'.opacity',String(defaultOpacity));
+      const change=(event)=>{
+        value.textContent=alpha.value+'%';
+        if(event){ctx.store.set(key,color.value);ctx.store.set(key+'.opacity',alpha.value);}
+        if(event||ctx.store.get(key,''))apply(color.value+Math.round(Number(alpha.value)*255/100).toString(16).padStart(2,'0'));
+      };
+      resetColors.push(()=>{
+        ctx.store.remove(key);ctx.store.remove(key+'.opacity');
+        color.value=defaultColor;alpha.value=String(defaultOpacity);change();
+      });
+      color.oninput=alpha.oninput=change;box.append(el('span','',label),color,alpha,value);change();return box;
+    };
+    const originalVars=new Map();const setVar=(key,v)=>{if(!originalVars.has(key))originalVars.set(key,document.documentElement.style.getPropertyValue(key));document.documentElement.style.setProperty(key,v);};ctx.onCleanup(()=>{for(const [key,v] of originalVars)if(v)document.documentElement.style.setProperty(key,v);else document.documentElement.style.removeProperty(key);});
+    const colors=el('div','custom-color-settings');
+    colors.append(colorSetting('Side panel','dayzview.sideColor','#000000',80,v=>setVar('--dzv-side-color',v)),colorSetting('Background tint','dayzview.tintColor','#0b0d12',0,v=>setVar('--dzv-bg-tint',v)));
+    const reset=el('button','pinch-reset','Reset room rankings');reset.type='button';reset.onclick=()=>{if(confirm('Reset local activity and camera votes for this room?')){ctx.activity.clear();ctx.cameraVotes.clear();ctx.order.splice(0,ctx.order.length,...users.keys());for(const h of users.keys())ctx.statsOf(h,true);ctx.emit('people');}};
+    const resetSettings=el('button','pinch-reset','Reset all settings');
+    resetSettings.type='button';
+    resetSettings.onclick=()=>{
+      if(!confirm('Restore sidebar settings and the camera layout for this room? Rankings, favourites and game connections will stay unchanged.'))return;
+      backgroundInput.value=DEFAULT_BACKGROUND;
+      applyBackgroundInput();
+      for(const restore of resetColors)restore();
+      for(const [key,v] of originalVars){
+        if(v)document.documentElement.style.setProperty(key,v);
+        else document.documentElement.style.removeProperty(key);
+      }
+      time.value='20';time.oninput();
+      const gameToggle=settings.querySelector('.game-background-toggle');
+      gameToggle.checked=false;gameToggle.onchange();
+      if(!ctx.gameNotifications)toggleNotifications();
+      ctx.applyCameraInfo(true);
+      ctx.resetPinchLayout();
+      ctx.applyPinchMode(false);
+      camWidthRange.value='100';camWidthValue.value='100%';ctx.applyCamsWidth(100);
+      qualitySelect.value=window.DZVCameraLayout.quality(null);
+      ctx.applyCameraQuality(qualitySelect.value);
+      for(const key of ['camWidth','cameraQuality','messageColor','messageColor.opacity'])ctx.store.remove('dayzview.'+key);
+    };
+    const resetRow=el('div','settings-reset-row');
+    resetRow.append(reset,resetSettings);
+    settings.append(settingsRow,colors,duration,pinchSetting,camWidth,qualitySetting,resetRow);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
       const enabled=ctx.gameNotifications===true;
@@ -257,7 +340,7 @@
     // ---- Sidebar section accordion ----
     const sectionNav = el('nav', 'sidebar-section-nav');
     const sectionButtons = new Map();
-    for (const [name, label, ic] of [['private','Private messages','inbox'],['playlist','YouTube playlist','queue'],['room','Room members','users'],['settings','Settings','sliders']]) {
+    for (const [name, label, ic] of [['private','Private messages','inbox'],['playlist','YouTube playlist','queue'],['room','Room members','users'],['settings','Settings','sliders'],['bans','Room bans','ban']]) {
       const button = ctx.iconButton(ic,label,'sidebar-section-button');
       button.type = 'button';
       button.dataset.section = name;
@@ -265,9 +348,22 @@
       sectionNav.append(button);
     }
 
-    const sections = { room: membersWrap, settings, private: privateWrap, playlist:yt.section };
+    const bans=el('section','settings sidebar-section'),banRows=el('div','ban-rows'),refreshBans=el('button','pinch-reset','Refresh bans');
+    bans.dataset.section='bans';bans.append(el('b','','Room bans'),refreshBans,banRows);
+    const canBans=()=>{
+      const h=N.selfHandle();
+      if(h==null)return false;
+      const id=String(h), level=users.get(id)?.mod??N.member(id)?.mod;
+      if(level!=null)return [2,3,4,5].includes(Number(level));
+      return ['mod','moderator','super','owner','admin'].includes(ctx.selfRole||ctx.roleOf(id)||nativeRoleOf(id));
+    };
+    let lastBanRequest=0;
+    const requestBans=()=>{if(!canBans()||Date.now()-lastBanRequest<2000)return;lastBanRequest=Date.now();banRows.replaceChildren(el('p','',ctx.SUI.send({stumble:'banlist'})?'Loading bans…':'Reconnect to view bans.'));};
+    refreshBans.onclick=requestBans;
+    ctx.subscribe('banlist',rows=>{if(!canBans())return;banRows.replaceChildren();for(const pair of rows){if(!Array.isArray(pair)||pair.length<2)continue;const line=el('div','ban-row'),name=String(pair[1]),button=el('button','pinch-reset','Unban');line.append(el('span','',name),button);button.onclick=()=>{if(canBans()&&confirm('Remove ban for '+name+'?')){ctx.SUI.send({stumble:'unban',username:name,id:String(pair[0])});button.disabled=true;ctx.timeout(requestBans,2100);}};banRows.append(line);}if(!banRows.children.length)banRows.append(el('p','','No bans.'));});
+    const sections = { room: membersWrap, settings, private: privateWrap, playlist:yt.section,bans };
     const selectSection = (name) => {
-      if(name==='playlist'&&!yt.canAccess())name='room';
+      if(name==='playlist'&&!yt.canAccess()||name==='bans'&&!canBans())name='room';if(name==='bans')requestBans();
       currentSection=name;side.dataset.section=name;
       yt.closeFly();yt.hideNotice();
       if(name!=='private')inboxUI.closePicker();
@@ -283,6 +379,8 @@
       inboxUI.refreshVisibility();
     };
     sectionButtons.forEach((button, name) => button.addEventListener('click', () => selectSection(name)));
+    const syncBans=()=>{sectionButtons.get('bans').hidden=!canBans();if(!canBans()&&currentSection==='bans')selectSection('room');};
+    ctx.subscribe('roster',syncBans);ctx.subscribe('people',syncBans);syncBans();
     selectSection('room');
     const syncPlaylistTab=()=>{const allowed=yt.canAccess();sectionButtons.get('playlist').hidden=!allowed;if(!allowed&&currentSection==='playlist')selectSection('room');};
     ctx.subscribe('youtube-access',syncPlaylistTab);syncPlaylistTab();
@@ -295,26 +393,15 @@
     // ---- Panel ----
     side.style.setProperty('--room-accent', accentOf());
     side.style.setProperty('--room-accent-secondary', accent2Of());
-    // Optional location artwork only; the game controls live in the dedicated side panel.
-    const gameBg=el('label','setting game-background-setting');
-    const gameBgToggle=el('input');gameBgToggle.type='checkbox';gameBgToggle.checked=ctx.store.get('dayzview.gameBackground','false')==='true';
-    gameBg.append(el('span','','Game location background'),gameBgToggle);settings.append(gameBg);
-    const updateGameBackground=()=>{
-      const app=ctx.ui?.app;if(!app)return;
-      const art=gameBgToggle.checked&&ctx.gameDistrict?window.DZVArt?.url?.(window.DZVArt.ref('district',ctx.gameDistrict.slug)):null;
-      if(art)app.style.setProperty('background-image','url("'+art+'")','important');
-      else app.style.removeProperty('background-image');
-      app.classList.toggle('district-background',!!art);
-    };
-    gameBgToggle.onchange=()=>{ctx.store.set('dayzview.gameBackground',String(gameBgToggle.checked));updateGameBackground();};
-    ctx.subscribe('gameScene',updateGameBackground);ctx.subscribe('artBase',updateGameBackground);
-    ctx.timeout(updateGameBackground,0);
-    side.append(heading, yt.rail, quickSettings, inboxUI.rail, sectionNav, membersWrap, settings, privateWrap,yt.section);
+    // Keep room appearance controls together, ahead of layout settings.
+    settings.insertBefore(ctx.buildGameBackgroundSetting(),pinchSetting);
+    side.append(heading, yt.rail, quickSettings, inboxUI.rail, sectionNav, membersWrap, settings, privateWrap,yt.section,bans);
 
     // Expand on hover/focus, collapse after a short grace period. Never collapse while a slider is being dragged.
     let leaveTimer = 0, pressing = false, collapsedByUser=false;
     const setExpanded=value=>{
       if(side.classList.contains('expanded')===value)return;
+      if(value){ctx.clear(flyTimer);memberFly.hidden=true;}
       side.classList.toggle('expanded',value);yt.setExpanded(value);yt.setPlaylistActive(value&&currentSection==='playlist');
     };
     const open = () => { collapsedByUser=false;ctx.clear(leaveTimer);setExpanded(true);inboxUI.refreshVisibility(); };
@@ -334,7 +421,7 @@
     };
     // Only avatar/member surfaces expand on hover. Inbox, settings, YouTube,
     // game/media controls and empty space do not move underneath a click.
-    const roomTrigger=target=>!!target?.closest?.('.room-avatar,.member-avatar,.members-more');
+    const roomTrigger=target=>!!target?.closest?.('.room-avatar,.members-more');
     const hoverOpen=target=>{if(!collapsedByUser&&!side.classList.contains('expanded')&&roomTrigger(target)){selectSection('room');open();}};
     side.addEventListener('pointerover',e=>hoverOpen(e.target));
     side.addEventListener('pointerenter',()=>ctx.clear(leaveTimer));
@@ -387,12 +474,85 @@
     ctx.emit('topic', ctx.roomTopic);
 
     // ---- Member list ----
+    const memberFly=el('div','member-flyout');memberFly.hidden=true;yt.flyouts.append(memberFly);
+    let flyTimer=0;
+    const hideFly=()=>{ctx.clear(flyTimer);flyTimer=ctx.timeout(()=>{memberFly.hidden=true;},220);};
+    memberFly.onpointerenter=()=>ctx.clear(flyTimer);memberFly.onpointerleave=hideFly;
+    function showMemberFly(handle,user,anchor){
+      if(side.classList.contains('expanded')||N.isSelf(handle))return;ctx.clear(flyTimer);
+      const title=el('b','',user.nick||user.username||handle),sub=el('small','',Number(user.guest)===1?'Guest':'@'+user.username),actions=el('div','member-fly-actions');
+      for(const [ic,label,fn] of [['message','Message',()=>ctx.privateMessage(handle)],['volume-x','Mute / unmute',()=>ctx.toggleUserMuted(handle)],['eye-off','Hide / show',()=>ctx.toggleUserHidden(handle)]]){const btn=ctx.iconButton(ic,label,'ibtn xs');btn.onclick=fn;actions.append(btn);}
+      memberFly.replaceChildren(title,sub,actions);memberFly.hidden=false;
+      const a=anchor.getBoundingClientRect(),parent=yt.flyouts.getBoundingClientRect();memberFly.style.top=Math.max(0,Math.min(a.top-parent.top,innerHeight-memberFly.offsetHeight-8))+'px';
+      memberFly.style.left=Math.max(0,a.right-parent.left+5)+'px';
+    }
+    const profiles=new Map(),pendingProfiles=new Map();
+    const savedFavorites=ctx.store.json('dayzview.favorites',[]);
+    const favorites=new Set(Array.isArray(savedFavorites)?savedFavorites:[]);
+    const profileKey=u=>Number(u?.guest)!==1&&u?.username&&u.username.toLowerCase()!=='guest'?u.username.toLowerCase():null;
+    const ageSummary=el('small','member-age-summary','Average age: —');
+    membersWrap.append(ageSummary);
+    function updateAge(){
+      const names=new Set([...users.values()].map(profileKey).filter(Boolean));
+      const ages=[...names].map(n=>profiles.get(n)?.age).filter(a=>Number.isInteger(a)&&a>0&&a<130);
+      ageSummary.textContent=ages.length?'Average shared age: '+Math.round(ages.reduce((a,b)=>a+b,0)/ages.length)+' · '+ages.length+'/'+names.size:'Average shared age: —';
+    }
+    let profilePause=0;const attempted=new Set();
+    ctx.interval(()=>{if(!side.classList.contains('expanded')||currentSection!=='room'||Date.now()<profilePause||pendingProfiles.size)return;const u=[...users.values()].find(u=>profileKey(u)&&!attempted.has(profileKey(u))&&!profiles.has(profileKey(u)));if(u){attempted.add(profileKey(u));void profileFor(u);}},6000);
+    async function profileFor(u){
+      const k=profileKey(u);if(!k)return null;
+      if(profiles.has(k))return profiles.get(k);
+      if(pendingProfiles.has(k))return pendingProfiles.get(k);
+      if(Date.now()<profilePause)return null;
+      const cookie=document.cookie.match(/(?:^|; )sc_csrf=([^;]*)/);if(!cookie)return null;
+      const task=(async()=>{try{
+        const res=await fetch('/api/profile',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Sc-Token':decodeURIComponent(cookie[1])},body:JSON.stringify({name:k})});
+        if(res.status===429){profilePause=Date.now()+60000;return null;}if(!res.ok)return null;
+        const p=await res.json();if(p.error!==undefined)return null;
+        const age=Number(p.age),value={age:Number.isInteger(age)&&age>0&&age<130?age:null,bio:typeof p.description==='string'?p.description.slice(0,500):''};
+        profiles.set(k,value);updateAge();return value;
+      }catch{return null;}finally{pendingProfiles.delete(k);}})();
+      pendingProfiles.set(k,task);return task;
+    }
     const entries = new Map();   // handle -> parts
+    let openMember = null, memberSeq = 0;
+    const toggleMember = handle => {
+      openMember = openMember === handle ? null : handle;
+      for (const [id,item] of entries) {
+        const expanded = id === openMember;
+        item.toggle.setAttribute('aria-expanded', String(expanded));
+        item.details.hidden = !expanded;
+        item.entry.classList.toggle('member-open', expanded);
+        if(expanded)void item.loadProfile();
+      }
+    };
+    const cameraActive = (handle,user) =>
+      (Array.isArray(user?.broadcasting) && user.broadcasting.includes('video')) ||
+      !!N.broadcast(handle)?.video ||
+      [...ctx.cams.values()].some(c=>String(c.owner)===String(handle)&&!!c.video);
     const buildEntry = (handle, name, user) => {
       const entry = el('div', 'member');
       const avatar = ctx.createAvatar(name, user, 'member-avatar');
       avatar.dataset.user = handle;
       const label = el('span', 'member-name', name);
+      const header = el('div','member-header');
+      const toggle = el('button','member-toggle');
+      toggle.type = 'button';
+      const chevron = el('span','member-chevron'); chevron.append(ctx.icon('chevron-down'));
+      toggle.append(avatar,label,chevron);
+      toggle.onpointerenter=()=>showMemberFly(handle,user,avatar);toggle.onpointerleave=hideFly;
+      toggle.setAttribute('aria-expanded',String(openMember===handle));
+      const details = el('div','member-details');
+      details.id = 'member-details-'+(++memberSeq);
+      toggle.setAttribute('aria-controls',details.id);
+      toggle.onclick = () => { if(!side.classList.contains('expanded'))return; toggleMember(handle); };
+      const profile=el('div','member-profile'),username=el('b','',profileKey(user)?'@'+user.username:'Guest'),age=el('small',''),bio=el('p','');
+      profile.append(username,age,bio);details.append(profile);
+      const loadProfile=async()=>{const p=await profileFor(user);if(!p)return;age.textContent=p.age?'Age '+p.age:'';bio.textContent=p.bio;bio.hidden=!p.bio;};
+      const star=el('button','member-star',favorites.has(profileKey(user))?'★':'☆');star.type='button';star.title='Favorite';star.hidden=!profileKey(user);
+      star.onclick=e=>{e.stopPropagation();const k=profileKey(user);if(!k)return;if(favorites.has(k))favorites.delete(k);else favorites.add(k);star.textContent=favorites.has(k)?'★':'☆';ctx.store.set('dayzview.favorites',JSON.stringify([...favorites]));renderMembers();};
+      details.hidden = openMember!==handle;
+      entry.classList.toggle('member-open',openMember===handle);
       const volume = el('label', 'member-vol');
       volume.title = `Volume for ${name}`;
       const slider = range('member-range', `${name} volume`);
@@ -407,42 +567,56 @@
       hide.onclick = (e) => { e.stopPropagation(); ctx.toggleUserHidden(handle); };
       ignore.onclick = (e) => { e.stopPropagation(); ctx.toggleUserIgnored(handle); };
       pm.onclick = (e) => { e.stopPropagation(); ctx.privateMessage(handle); };
-      actions.append(hide, ignore, pm);
-      entry.append(avatar, label, volume, actions);
-      return { entry, avatar, label, volume, slider, value, hide, ignore, pm, name };
+      actions.append(pm, hide, ignore);
+      const moderation = el('div','member-moderation');
+      moderation.setAttribute('aria-label','Moderation actions');
+      const closeCam = ctx.iconButton('video-off', 'Close camera', 'ibtn xs');
+      const kick = ctx.iconButton('log-out','Kick user','ibtn xs');
+      const ban = ctx.iconButton('ban','Ban user','ibtn xs');
+      for(const [button,action,label] of [[closeCam,'close','Close camera for'],[kick,'kick','Kick'],[ban,'ban','Ban']]){
+        ctx.setLabel(button,label+' '+name);
+        button.onclick=()=>{if(ctx.canModerateUser(handle)&&(action!=='close'||cameraActive(handle,users.get(handle))))N.moderationAction(handle,action);};
+      }
+      moderation.append(closeCam,kick,ban);
+      moderation.hidden=true;
+      header.append(toggle,volume,star);
+      actions.append(moderation);details.append(actions);
+      entry.append(header,details);
+      return { entry, avatar, label, toggle, details,loadProfile, volume, slider, value, hide, ignore, pm, moderation, closeCam, name,
+        avatarKey:JSON.stringify([user.username,user.avatar,user.guest]) };
     };
 
     const renderMembers = () => {
       const roleOf=h=>{const u=N.member(h)||users.get(h);return Number(u?.mod)===5?'admin':ctx.roleOf(h)||nativeRoleOf(h)||(Number(u?.guest)===1||String(u?.username).toLowerCase()==='guest'?'guest':'member');};
-      const {ranked,ranks,list,choice}=window.DZVMemberFilter.filter(ctx.order,{choice:memberFilter.value,exists:h=>users.has(h),role:roleOf,volume:ctx.userVolume,isSelf:N.isSelf});
+      const {ranked,ranks,list,choice}=window.DZVMemberFilter.filter(ctx.order,{choice:memberFilter.value,exists:h=>users.has(h),role:roleOf,volume:ctx.userVolume,isSelf:N.isSelf,favorite:h=>favorites.has(profileKey(users.get(h)))});
       const keep = new Set(list);
       for (const [handle, item] of entries) {
-        if (!keep.has(handle)) { item.entry.remove(); entries.delete(handle); }
+        if (!keep.has(handle)) { item.entry.remove(); entries.delete(handle); if(openMember===handle)openMember=null; }
       }
       list.forEach((handle, i) => {
         const user = users.get(handle);
         const name = user.nick || user.username || String(handle);
         let item = entries.get(handle);
-        if (item && item.name !== name) { item.entry.remove(); entries.delete(handle); item = null; }   // renamed: redraw the initial
+        if (item && (item.name !== name || item.avatarKey!==JSON.stringify([user.username,user.avatar,user.guest]))) { item.entry.remove(); entries.delete(handle); item = null; }   // renamed: redraw the initial
         if (!item) { item = buildEntry(handle, name, user); entries.set(handle, item); members.append(item.entry); }
 
         const member = N.member(handle);
-        const nameBg = N.color(member, 'backgroundcolor');
-        const nameColor=N.color(member,'messagetextcolor');
-        const avatarColor=nameBg||N.color(member,'namebackgroundcolor');
+        const avatarColor=N.color(member,'backgroundcolor')||N.nameBackground(handle);
         const level=String(ctx.userVolume(handle));
         const self=N.isSelf(handle),rank=ranks.get(handle);
         const isHidden=ctx.hiddenUsers.has(handle),isIgnored=ctx.ignoredUsers.has(handle);
-        const key=JSON.stringify([nameBg,nameColor,avatarColor,level,self,rank,i,isHidden,isIgnored]);
+        const mayModerate=!self&&ctx.canModerateUser(handle),onCam=mayModerate&&cameraActive(handle,user);
+        const key=JSON.stringify([avatarColor,level,self,rank,i,isHidden,isIgnored,mayModerate,onCam]);
         if(item.renderKey===key)return;
         item.renderKey=key;
-        item.label.style.backgroundColor=nameBg;
-        item.label.style.color=nameColor;
+        item.label.style.color='#fff';
         item.avatar.style.borderColor=avatarColor;
         if(item.slider.value!==level)item.slider.value=level;
         item.value.textContent=`${level}%`;
         item.volume.hidden=self;
-        item.pm.hidden=self;
+        item.pm.hidden=self;item.toggle.classList.toggle('self-member',self);
+        item.hide.hidden=self; item.ignore.hidden=self;
+        item.moderation.hidden=!mayModerate;item.closeCam.hidden=!onCam;
         item.entry.style.order=i;
         item.entry.classList.toggle('extra',i>=RAIL_AVATARS);
         for(const r of [1,2,3])item.entry.classList.toggle(`rank-${r}`,rank===r-1);
@@ -454,6 +628,7 @@
         item.ignore.classList.toggle('on',isIgnored);
         ctx.setLabel(item.ignore,`${isIgnored?'Unignore':'Ignore'} ${name}`);
       });
+      updateAge();
       membersCount.textContent = choice==='ranked'?String(list.length):`${list.length}/${ranked.length}`;
       membersEmpty.hidden=list.length!==0;
       const extra = Math.max(0, list.length - RAIL_AVATARS);
@@ -463,6 +638,8 @@
     memberFilter.value='ranked';
     memberFilter.addEventListener('change',()=>{members.scrollTop=0;renderMembers();});
     ctx.subscribe('people', renderMembers);
+    ctx.subscribe('broadcast', renderMembers);
+    ctx.subscribe('reset',()=>{toggleMember(null);renderMembers();});
 
     // ---- "Speaking" pills (top right): keyed, so only changes animate ----
     const speakerOverlay = el('aside', 'speaking');
@@ -488,7 +665,7 @@
       }
     };
 
-    ctx.onCleanup(() => { entries.clear(); pills.clear(); });
+    ctx.onCleanup(() => { entries.clear(); pills.clear(); profiles.clear();pendingProfiles.clear(); });
     return { side, speakerOverlay, renderMembers, renderSpeakers, flyouts:yt.flyouts };
   };
 })();

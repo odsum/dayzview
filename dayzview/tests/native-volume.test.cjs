@@ -14,8 +14,8 @@ function fixture({saved={},exposed=false,room=80}={}){
  };
  const window={__SUI_CTX:ctx};
  if(exposed)window.StumbleChat={Chat:{Settings:{RoomVolume:room,BroadcastVolume:nativeMap,TempBroadcastVolume:tempMap}},Userlist:{User:users,Broadcast:new Map()},Self:{handle:'self'}};
- vm.runInNewContext(code,{window,document,CSS:{escape:String},MutationObserver:class{observe(){}disconnect(){}},HTMLMediaElement:class{}});
- return {ctx,window,values,cams,nativeMap,tempMap};
+ vm.runInNewContext(code,{window,document,PointerEvent:class{constructor(type,opts){this.type=type;Object.assign(this,opts);}},CSS:{escape:String},MutationObserver:class{observe(){}disconnect(){}},HTMLMediaElement:class{}});
+ return {ctx,window,document,values,cams,nativeMap,tempMap};
 }
 test('registered per-user mute, unmute restores volume and survives master volume changes',()=>{
  const {ctx,values,cams}=fixture({saved:{ALICE:37,BOB:65}});
@@ -68,4 +68,20 @@ test('recycled camera does not carry the previous account mute into a new owner'
  cam.owner='1';ctx.applyCameraVolumes();assert.equal(cam.video.volume,0);
  values.set('BroadcastVolume','{}');ctx.applyCameraVolumes();
  assert.ok(Math.abs(cam.video.volume-.24)<1e-9);
+});
+
+test('kick/ban confirm the specified target and cancel without dispatch; closing a camera remains immediate',()=>{
+ const {ctx,window,document}=fixture();
+ let confirmed=false,prompts=[],dispatched=[],target;
+ const menu={querySelectorAll:()=>['kick','ban','close'].map(action=>({getAttribute:()=>action,dispatchEvent:e=>dispatched.push({action,target,type:e.type})})),setAttribute:(k,v)=>target=v};
+ document.querySelector=()=>menu;
+ ctx.canModerateRoles=()=>true;
+ window.confirm=msg=>{prompts.push(msg);return confirmed;};
+ assert.equal(ctx.native.moderationAction('1','kick'),false);
+ assert.equal(ctx.native.moderationAction('1','ban'),false);
+ assert.equal(dispatched.length,0);assert.match(prompts[0],/Kick Alice/);assert.match(prompts[1],/Ban Alice/);
+ confirmed=true;assert.equal(ctx.native.moderationAction('1','ban'),true);
+ assert.deepEqual(dispatched,[{action:'ban',target:'1',type:'pointerup'}]);
+ assert.equal(ctx.native.moderationAction('1','close'),true);assert.equal(prompts.length,3);
+ ctx.canModerateRoles=()=>false;assert.equal(ctx.native.moderationAction('1','kick'),false);assert.equal(prompts.length,3);
 });
