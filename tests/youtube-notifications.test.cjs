@@ -138,3 +138,17 @@ test('kick and ban without an identified actor never guess from the target',()=>
  assert.match(h.log.children[0].textContent,/Boss Bob was kicked.*By DJ Alice/);
  assert.equal(h.log.children.length,1);
 });
+test('confirmed camera close has actor and target; ordinary messages and connection closure are not moderation',()=>{
+ const h=fixture();h.system("DJ Alice closed Boss Bob's camera.");
+ assert.equal(h.log.children[0].dataset.type,'camera closed');
+ assert.match(h.log.children[0].textContent,/Boss Bob · Camera closed.*By DJ Alice/);
+ h.moderate({stumble:'close',actorHandle:'11',targetHandle:'22'});
+ assert.equal(h.log.children.filter(n=>n.dataset.type==='camera closed').length,1);
+ h.moderate({stumble:'closed',handle:'22'});assert.equal(h.log.children.length,1);
+ h.message("DJ Alice closed Boss Bob's camera.");assert.equal(h.log.children[0].className,'msg');
+});
+test('normal message duration defaults to twenty seconds and respects custom setting',()=>{
+ const h=fixture();h.message('hello');const row=h.log.children[0];
+ assert.equal(h.ctx.expiry.get(row).at,30000);
+ h.ctx.store={get:()=>45};h.message('hello again');assert.equal(h.ctx.expiry.get(h.log.children[0]).at,55000);
+});

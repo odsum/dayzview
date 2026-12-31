@@ -3,7 +3,7 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.17.39 — Clear View** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.17.40 — Street Gear** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 
@@ -15,7 +15,7 @@ A Chrome and Chromium extension by **New Secret Society** that brings a modern, 
 
 - Responsive, activity-ranked camera tiles automatically fit the available space, with centered layouts and adjustable camera width.
 - Performance, Balanced and Full size quality modes provide different display budgets without cloning video streams.
-- Speaking indicators and camera voting help bring active participants into focus.
+- Speaking indicators and camera voting help bring active participants into focus. In Smart Grid, minimized cameras display a green speaking ring and microphone icon in the avatar bar while their audio remains active.
 - A short hover delay reveals a compact action deck: private message, minimize, vote, volume, and permitted moderation actions. Game players can also see level, health and district.
 - Hide camera information in Settings for a cleaner, distraction-free view.
 
@@ -91,16 +91,21 @@ Keeping the same unpacked extension ID preserves your saved settings. Use the to
 - **Operator mode:** host a city for people in the room, including players without DAYZVIEW. Use a neutral host account and a scoped room key.
 - **Native chat:** use your configured prefix and game commands even with the custom layout switched off.
 
-Connect an engine in the toolbar popup; the game is entirely optional. The matching engine for this release uses PostgreSQL migrations through 023 for durable personal alerts. No new engine migration is required for this extension release.
+Connect an engine in the toolbar popup; the game is entirely optional. The matching engine uses PostgreSQL migrations through 025 for energy, inventory and property storage. The extension still runs without the optional game server.
 
 [Game engine repository](https://github.com/odsum/engine) · [Game connection and bot setup](docs/GAME-SETUP.md)
+
+The custom message bar includes a searchable emoji picker and native-compatible Imgur link sharing. Recognized YouTube and Spotify links display provider cards; unfamiliar URLs are marked unverified. No third-party upload service, arbitrary URL fetching or new extension permissions.
+
+The optional HU$TLE City **Home** panel displays vault occupancy for every owned property, with carried-item limits and carrier storage. The canonical game wiki documents all storage and gameplay rules.
 
 ## Project links
 
 - [DAYZVIEW on GitHub](https://github.com/odsum/dayzview)
 - [HU$TLE City engine on GitHub](https://github.com/odsum/engine)
 - [New Secret Society room](https://stumblechat.com/room/newsecretsociety)
-- [HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) — shared gameplay reference.
 - [Release history](docs/RELEASE-NOTES.md) · [Development and testing](docs/DEVELOPMENT.md) · [Artwork](ARTWORK.md)
 
 DAYZVIEW is an independent community extension. Room media, chat and moderation continue to use StumbleChat's native connection. It does not replace the underlying service.
+
+- [HU$TLE City game wiki](https://github.com/odsum/engine/blob/main/docs/wiki/Home.md) — shared gameplay reference.

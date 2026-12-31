@@ -6,7 +6,7 @@
     for(const p of Array.isArray(players)?players:[]){
       if(typeof p?.username!=='string'||! /^[a-z0-9_.-]{2,32}$/i.test(p.username)||!Number.isSafeInteger(p.level)||p.level<1)continue;
       const district=typeof p.district?.slug==='string'&&typeof p.district?.name==='string'?{slug:p.district.slug,name:p.district.name}:null;
-      result.set(p.username.toLowerCase(),{level:p.level,name:typeof p.name==='string'?p.name:null,health:Number.isInteger(p.health)?Math.max(0,Math.min(100,p.health)):null,xp:Number.isInteger(p.xp)?Math.max(0,Math.min(100,p.xp)):null,district,status:p.status??null});
+      result.set(p.username.toLowerCase(),{level:p.level,name:typeof p.name==='string'?p.name:null,health:Number.isInteger(p.health)?Math.max(0,Math.min(120,p.health)):null,xp:Number.isInteger(p.xp)?Math.max(0,Math.min(100,p.xp)):null,district,status:p.status??null});
     }
     return result;
   }

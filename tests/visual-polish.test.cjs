@@ -73,8 +73,8 @@ test('visual polish CSS keeps complete nicknames, compact rings, dark background
  assert.match(news,/\.paper \.news-portrait \.news-art \.game-art\{object-fit:contain;object-position:center top/);
 });
 
-test('on-screen composer has only the input and contextual mentions, not a YouTube pill',()=>{
+test('on-screen composer includes emoji and Imgur tools, not a YouTube pill',()=>{
  const dock=source('dock.js');assert.doesNotMatch(dock,/shortcut-pills|label: 'YouTube'/);
- assert.match(dock,/dock.append\(dragHandle, mentions, form\)/);
+ assert.match(dock,/dock.append\(dragHandle, mentions, form, picker, attachment\)/);assert.match(dock,/Search emoji/);assert.match(dock,/Paste Imgur link/);
  assert.match(dock,/ctx.youtubeAdd/); // Legacy typed shortcut only; no on-screen control.
 });

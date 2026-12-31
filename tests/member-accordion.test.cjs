@@ -9,10 +9,11 @@ test('moderators may act on lower ranks including ordinary members, not peers, s
  ctx.selfHandle='operator';assert.equal(ctx.canModerateUser('regular'),false);
  ctx.selfHandle='admin';assert.equal(ctx.canModerateUser('owner'),true);
 });
-test('member accordion puts PM first, separates moderation and preserves the collapsed avatar rail',()=>{
+test('member accordion puts PM first, places moderation inline and preserves the collapsed avatar rail',()=>{
  const sidebar=fs.readFileSync(require.resolve('../sidebar.js'),'utf8'),theme=fs.readFileSync(require.resolve('../theme.js'),'utf8');
  assert.match(sidebar,/actions\.append\(pm, hide, ignore\)/);
  assert.match(sidebar,/moderation\.append\(closeCam,kick,ban\)/);
+ assert.match(sidebar,/actions\.append\(moderation\);details\.append\(actions\)/);
  assert.match(sidebar,/toggle\.setAttribute\('aria-controls',details\.id\)/);
  assert.match(sidebar,/item\.details\.hidden = !expanded/);
  assert.match(sidebar,/item\.moderation\.hidden=!mayModerate;item\.closeCam\.hidden=!onCam/);

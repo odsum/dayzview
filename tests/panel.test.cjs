@@ -73,6 +73,13 @@ test('side panel reads server district, renders live market art and preserves di
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});await pause(160);
   assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
   assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
+  marketState.home={home:{id:1,name:'Market Loft',district:'market',districtName:'Little Italy',here:false,vault:200,valuables:[],capacity:12},carrier:{used:0,capacity:1},gear:{items:[]},incidents:[],vaults:[
+    {code:1,name:'Market Loft',district:'market',here:false,home:true,used:0,capacity:12,items:[]},
+    {code:2,name:'Harbour Storage Unit',district:'docks',here:true,home:false,used:1,capacity:12,items:[{key:'bat',name:'Louisville Slugger',code:5,slot:'weapon',quantity:1,condition:74}]}]};
+  storageHook({},'session');await pause(180);
+  assert.match(main.text,/Property storage · 1\/24/);assert.match(main.text,/Harbour Storage Unit · 1\/12/);
+  assert.ok(button('equip 5'));assert.ok(button('vault take 5'));
+
   // Live board, group purchase and registered avatar stay within their intended tabs.
   marketState={market:{here:true,listings:[{code:21,key:'coffee',name:'Double Espresso',quantity:2,price:20,condition:100,seller:'Ricky',mine:false},{code:22,key:'coffee',name:'Double Espresso',quantity:1,price:20,condition:80,seller:'Other',mine:false},{code:23,key:'jacket',name:'Kevlar Trench',quantity:1,price:100,condition:70,upgrade:'lining',seller:'player',mine:true}]},availability:{district:'downtown',inventory:[{key:'coffee',name:'Double Espresso',quantity:3,condition:100,code:1},{key:'jacket',name:'Kevlar Trench',quantity:1,condition:70,saleCode:23,code:10}]},roomAvatars:{ricky_account:{avatar:1,online:true}},people:[{name:'Ricky',username:'ricky_account',npc:false,level:3},{name:'Offline',username:'offline_account',npc:false,level:3},{name:'Game Name',username:'player',self:true,npc:false,level:4}]};
   seat.district={slug:'downtown',name:'Downtown'};storageHook({},'session');await pause(180);

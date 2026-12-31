@@ -40,7 +40,8 @@
     for(const h of handles){
       const u=users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,u?.avatar,u?.username]);
       let b=hiddenButtons.get(h);if(!b){b=el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';hiddenList.append(b);hiddenButtons.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed(h))ctx.toggleCameraCollapsed(h);});}
-      if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
+      if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));const voice=el('span','avatar-voice-mark');voice.append(ctx.icon('mic'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark,voice);ctx.setLabel(b,'Show '+name+' camera');}
+      b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
     }
     hiddenRail.hidden=!handles.length;
     const height=Math.min(56,Math.max(0,availableHeight));
@@ -366,7 +367,7 @@
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
-    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',value);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
+    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',Math.min(100,value));ring.classList.toggle('boosted',label==='Health'&&value>100);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
     cam.location.hidden=!p?.district;
     if(cam.locationText.textContent!==(p?.district?.name??''))cam.locationText.textContent=p?.district?.name??'';
     cam.pmButton.hidden=!other;

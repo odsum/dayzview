@@ -229,11 +229,14 @@ test('center minimize button moves a camera to the shared avatar bar without cha
  let nativeCalls=0;ctx.toggleUserHidden=()=>nativeCalls++;
  assert.ok(cam.centerActions.children.some(p=>p.children.includes(cam.hideButton)));
  assert.deepEqual(cam.centerActions.children.map(p=>p.getAttribute('aria-label')),['Room actions','Game actions','Camera votes']);
+ cam.speaking=true;
  cam.hideButton.listeners.click({preventDefault(){},stopPropagation(){}});flush();
  assert.equal(cam.manualCollapsed,true);assert.equal(cam.node.hidden,true);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
  const ranked=canvas.children.find(n=>n.className?.includes('ranked-avatar-rail'));
  assert.equal(ranked.hidden,false);const button=ranked.children[0].children[0];
  assert.equal(button.title,'Show User 1 camera');
+ assert.ok(button.classList.contains('speaking'),'regular minimized camera retains speaking state');
+ assert.ok(button.children.some(n=>n.className==='avatar-voice-mark'));
  ctx.pinchMode=true;ctx.layoutCams();flush();
  assert.equal(ranked.hidden,true);const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');
  assert.equal(rail.hidden,false);

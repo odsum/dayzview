@@ -3,7 +3,7 @@
 importScripts('mode.js','engine.js');
 const SCRIPT_ID='dayzview-page', LITE_ID='dayzview-lite', BOT_ID='dayzview-bot', BRIDGE_ID='dayzview-bridge', SESSION_ID='dayzview-room-session';
 const IDS=[SCRIPT_ID,LITE_ID,BOT_ID,BRIDGE_ID,SESSION_ID], ROOM_URL='https://stumblechat.com/room/*';
-const PAGE_SCRIPTS=['room-session.js','command-prefix.js','camera-presence.js','theme.js','filters.js','core.js','icons.js','private-wire.js','private-chat.js','socket.js','native.js','data.js','visuals.js','title-screen.js','game.js','chat.js','camera-layout.js','fluid-layout.js','fluid-cams.js','cams.js','youtube.js','private-inbox.js','member-filter.js','sidebar.js','media.js','dock.js','play.js','main.js'];
+const PAGE_SCRIPTS=['room-session.js','command-prefix.js','camera-presence.js','theme.js','filters.js','core.js','icons.js','private-wire.js','private-chat.js','socket.js','native.js','data.js','visuals.js','title-screen.js','game.js','chat-links.js','chat.js','camera-layout.js','fluid-layout.js','fluid-cams.js','cams.js','youtube.js','private-inbox.js','member-filter.js','sidebar.js','media.js','dock.js','play.js','main.js'];
 const LITE_SCRIPTS=['room-session.js','command-prefix.js','data.js','visuals.js','title-screen.js','native-chat.js','native-composer.js','lite.js'], BOT_BASE=['room-session.js','command-prefix.js','camera-presence.js','observer-mode.js','private-wire.js','bot-policy.js'], BOT_SCRIPTS=[...BOT_BASE,'native-chat.js','native-host.js','bot.js'];
 const OBSERVER_SCRIPTS=['observer-mode.js',...PAGE_SCRIPTS.filter(f=>f!=='play.js')];
 // Bot attaches first; the custom room socket hook wraps it. Teardown reverses this order.

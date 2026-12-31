@@ -2,6 +2,14 @@
 // Sections: tokens → controls → side panel → chat → message box → game cards → cameras.
 window.__SUI_THEME = `
 /* ===== Tokens ===== */
+.app{caret-color:transparent}
+.app :is(input,textarea,[contenteditable="true"]){caret-color:auto}
+.chat-duration-setting{display:grid;gap:7px;padding:10px;border:1px solid #ffffff19;border-radius:10px;background:#ffffff08;margin-bottom:8px;color:var(--ink)}
+.chat-duration-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chat-duration-value{font-variant-numeric:tabular-nums;color:#efc477}
+.chat-duration-range{width:100%;accent-color:#e8edf6;margin:0}
+.chat-duration-setting small{color:var(--ink-dim);font-size:11px}
+
 :host { all: initial;
   --ease: cubic-bezier(.22, .9, .3, 1);   /* quick start, soft landing */
   --fast: 140ms; --med: 240ms; --slow: 420ms;
@@ -222,7 +230,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .member-vol-value{width:27px;flex:none;color:var(--ink-dim);font-size:10px;text-align:right;font-variant-numeric:tabular-nums}
 .member-details{display:grid;gap:4px;padding:3px 0 3px 33px}
 .member-actions,.member-moderation{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.member-moderation{border-top:1px solid #ffffff16;padding-top:5px;color:#e8a19a}
+.member-moderation{border-left:1px solid #ffffff26;padding-left:5px;color:#e8a19a;gap:3px}.member-actions{gap:3px}.member-actions .ibtn.xs{width:25px;height:25px;min-width:25px}
 .member-moderation .ibtn{color:inherit}
 .side.expanded .member{height:auto;min-height:34px;flex-direction:column;align-items:stretch;gap:2px;padding:3px 5px}
 .side.expanded .member.member-open{background:#ffffff0c;border:1px solid #ffffff13}
@@ -402,7 +410,33 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .dock-drag-handle.dragging { cursor: grabbing; background: #ffffff88; }
 .mention-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .mention-pills { max-height: 96px; overflow: auto; }
-.dock form { width: 100%; }
+ .dock form { width: 100%; }
+.dock .chat-composer {display:flex;align-items:center;gap:5px}
+.chat-composer .chat-input {flex:1;min-width:0}
+.chat-composer-actions {display:flex;align-items:center;gap:3px;flex:none}
+.chat-composer-btn {display:grid;place-items:center;width:31px;height:31px;padding:0;border:1px solid #ffffff24;border-radius:10px;background:#191c23;color:#eaf0f8;font-size:18px;cursor:pointer}
+.chat-composer-btn svg{width:18px;height:18px}
+.chat-composer-btn:hover,.chat-composer-btn[aria-expanded=true] {background:#353b48;border-color:#ffffff70}
+.chat-composer-btn[type=submit]{background:var(--room-accent,#60a5fa);color:#10141c}
+.chat-emoji-picker,.chat-image-panel {background:#151922;border:1px solid #ffffff28;border-radius:12px;padding:8px;max-height:200px;overflow:auto}
+.chat-emoji-picker[hidden],.chat-image-panel[hidden]{display:none}
+.chat-emoji-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(28px,1fr));gap:3px}
+.chat-emoji-grid .chat-composer-btn{border:0;background:transparent;width:100%;height:29px}
+.chat-emoji-grid .chat-composer-btn:hover{background:#ffffff22}
+.chat-emoji-label{font-size:11px;color:#aab4c4;margin:4px 0}
+.chat-image-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.chat-emoji-search,.chat-image-url{width:100%;min-width:0;border-radius:8px;background:#070a10;color:#eef3fb;border:1px solid #ffffff32;padding:8px}
+.chat-imgur-browse{grid-column:1/-1;color:#9cc4f2;font-size:11px;text-decoration:underline}
+.chat-image-hint{grid-column:1/-1;color:#bac6d7;font-size:11px;line-height:1.4}
+.chat-link-card{display:flex;flex-direction:column;background:#131722;border:1px solid #ffffff25;color:#e9edf5;text-decoration:none;min-width:0;max-width:220px}
+.chat-link-card[data-kind=unverified]{border-color:#e8a94a66}
+.chat-link-caption{display:flex;flex-direction:column;padding:7px 10px;gap:3px;overflow-wrap:anywhere}
+.chat-link-caption b{font-size:12px}
+.chat-link-caption small{font-size:10px;color:#adb9cc}
+.chat-link-card[data-kind=unverified] small{color:#edbf72}
+.chat-link-card[data-kind=spotify]{border-color:#1ed76066}
+.chat-link-card[data-kind=youtube]{border-color:#ff616166}
+
 .chat-input { width: 100%; height: 46px; padding: 10px 16px; border: 1px solid #000; border-radius: 999px;
   background: linear-gradient(180deg, #08090b, #000); box-shadow: inset 0 1px 2px #ffffff18, 0 3px 12px #0008; color: #fff; font-size: 17px;
   transition: box-shadow var(--fast); }
@@ -689,6 +723,11 @@ window.__SUI_THEME += `
 .fluid-avatar-button{border:1px solid #ffffff4a;border-radius:50%;padding:0;background:#242d38;display:grid;place-items:center;width:37px;height:37px;flex:none;overflow:hidden;cursor:zoom-in;color:#f5f6fa}
 .fluid-avatar-button:hover,.fluid-avatar-button:focus-visible{border-color:#eac36c;outline:1px solid #eac36c;outline-offset:-2px}
 .fluid-avatar-button.speaking{border-color:#4ade80}.app[data-camera-info=false] .fluid-avatar-button.speaking{border-color:#ffffff4a}
+.ranked-avatar-rail .fluid-avatar-button{position:relative}
+.ranked-avatar-rail .fluid-avatar-button.speaking,.app[data-camera-info=false] .ranked-avatar-rail .fluid-avatar-button.speaking{border:2px solid #4ade80}
+.avatar-voice-mark{display:none;position:absolute;left:1px;bottom:1px;width:15px;height:15px;border-radius:50%;background:#166534;color:#fff;z-index:2;place-items:center;pointer-events:none}
+.avatar-voice-mark .icon{width:10px;height:10px;stroke-width:2.5}
+.ranked-avatar-rail .fluid-avatar-button.speaking .avatar-voice-mark{display:grid}
 .fluid-avatar{width:100%;height:100%;position:relative;display:grid;place-items:center;font-size:14px;font-weight:700}
 .fluid-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fluid-avatar.has-image .fluid-avatar-fallback{visibility:hidden}
 .fluid-status{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;pointer-events:none}
@@ -810,6 +849,7 @@ window.__SUI_THEME += `
 .cam-ring{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:2.2;pointer-events:none}
 .cam-ring .ring-track{stroke:var(--ring-track)}
 .cam-ring .ring-progress{stroke:var(--ring-color);stroke-dashoffset:calc(100 - var(--pct,0));stroke-linecap:butt}
+.cam .cam-level .cam-health.boosted{--ring-color:#70c9ff!important}
 .cam .cam-level :is(.cam-health,.cam-xp) .icon{position:relative;width:55%;height:55%;color:var(--ring-color);stroke-width:2;pointer-events:none}
 .cam .cam-level :is(.cam-health,.cam-xp)[hidden]{display:none!important}
 .cam[data-size=tiny] .cam-location{max-width:49px}

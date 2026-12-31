@@ -95,7 +95,7 @@
           if (existed) ctx.emit('room', 'quit', name, handle, former);
         }
         break;
-      case 'kick': case 'kicked': case 'ban': case 'banned': case 'closed':
+      case 'kick': case 'kicked': case 'ban': case 'banned': case 'closed': case 'close': case 'camera_closed': case 'broadcast_closed':
         ctx.emit('moderation', m);
         return;
       case 'msg': case 'sysmsg':
@@ -222,11 +222,16 @@
     discoveryObserver.observe(document.documentElement || document, { childList: true, subtree: true });
   }
 
+  const pendingCameraCloses=new Map();
   WebSocket.prototype.send = function (data) {
     if (typeof data === 'string') {
       try {
         const o = JSON.parse(data);
         if (o && typeof o.stumble === 'string') ctx.outSeen[o.stumble] = Object.keys(o);
+        if(this===ctx.roomSocket&&o?.stumble==='close'&&o.handle!=null){
+          for(const [h,t] of pendingCameraCloses)if(Date.now()-t>8000)pendingCameraCloses.delete(h);
+          pendingCameraCloses.set(String(o.handle),Date.now());
+        }
       } catch {}
     }
     return nativeSend.call(this, data);
@@ -244,7 +249,7 @@
       try { m = JSON.parse(e.data); } catch { return; }
       if (!m || typeof m.stumble !== 'string') return;
       ctx.socket = ws;
-      if(m.stumble==='joined')ctx.roomSocket=ws;
+      if(m.stumble==='joined'){pendingCameraCloses.clear();ctx.roomSocket=ws;}
       ctx.seen[m.stumble] = Object.keys(m);
       // Private traffic is inbox-only in all layouts. Never retain its body in
       // diagnostic history or send it through the public/game event bus.
@@ -265,6 +270,10 @@
       if (SUI.frames.length > 300) SUI.frames.shift();
       ctx.listeners.forEach((fn) => { try { fn(m); } catch {} });
       if(ws===ctx.roomSocket&&['quit','unsubscribe','producers','publish','subscribe','join','joined'].includes(m.stumble))ctx.emit('broadcast',m);
+      if(ws===ctx.roomSocket&&m.stumble==='unsubscribe'&&m.handle!=null){
+        const h=String(m.handle),at=pendingCameraCloses.get(h);pendingCameraCloses.delete(h);
+        if(at!=null&&Date.now()-at<=8000)ctx.emit('moderation',{stumble:'close',targetHandle:h,actorHandle:ctx.selfHandle});
+      }
       applyFrame(m);
       if(m.stumble==='joined')ctx.emit('connection');
     }, { capture:true }); // also precede a previously registered native onmessage

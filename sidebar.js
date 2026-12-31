@@ -254,7 +254,14 @@
     pinchReset.onclick=()=>ctx.resetPinchLayout?.();
     ctx.subscribe('pinchMode',syncPinch);syncPinch();
     pinchSetting.append(pinchLabel,pinchHint,pinchReset);
-    settings.append(settingsRow,pinchSetting,camWidth,qualitySetting);
+    const duration=el('div','chat-duration-setting');
+    const time=el('input','chat-duration-range');time.type='range';time.min='5';time.max='120';time.step='5';time.value=String(Math.max(5,Math.min(120,Number(ctx.store.get('dayzview.chatSeconds','20'))||20)));
+    time.setAttribute('aria-label','Chat message display duration');
+    const seconds=el('b','chat-duration-value',time.value+'s');
+    const header=el('div','chat-duration-header',el('span','','Chat message duration'),seconds);
+    time.oninput=()=>{seconds.textContent=time.value+'s';ctx.store.set('dayzview.chatSeconds',time.value);};
+    duration.append(header,time,el('small','','How long regular chat messages stay visible.'));
+    settings.append(settingsRow,duration,pinchSetting,camWidth,qualitySetting);
     ctx.gameNotifications=ctx.store.get('dayzview.gameNotifications','true')!=='false';
     const syncNotificationButton=(button)=>{
       const enabled=ctx.gameNotifications===true;
@@ -465,7 +472,7 @@
       moderation.append(closeCam,kick,ban);
       moderation.hidden=true;
       header.append(toggle,volume);
-      details.append(actions,moderation);
+      actions.append(moderation);details.append(actions);
       entry.append(header,details);
       return { entry, avatar, label, toggle, details, volume, slider, value, hide, ignore, pm, moderation, closeCam, name,
         avatarKey:JSON.stringify([user.username,user.avatar,user.guest]) };

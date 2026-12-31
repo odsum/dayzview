@@ -108,8 +108,8 @@ async function performEngineRequest({ op, payload = {} }, sender) {
       const at=Math.max(Date.now(),(log[0]?.at??0)+1);
       const change = { [key]: [{ silent:fromPanel&&payload.notify===false, text: String(payload.text), reply: res.reply?.text ?? res.error, action: res.reply?.action, visual: res.reply?.visual, ok: !!res.reply?.ok, at }, ...log].slice(0, 20) };
       if (current?.room === room && current.username === username && district) change[seatKey] = {...current,district};
-      await chrome.storage.session.set(change);
       if(res.reply?.ok&&!['profile.get','city.look','city.map','shop.list','hustle.list','help.get','help.full'].includes(res.reply.action))summaryCache.delete(sender.tab.id);
+      await chrome.storage.session.set(change);
       // The chrome side panel can issue commands independently of the in-room game.
       // Mirror eligible local results, never tokens or private query replies.
       if(requestedNotice&&current?.room===room&&current.url===url&&current.username===username&&res.reply?.ok&&!res.reply.private&&PANEL_NOTICES.has(res.reply.action)){

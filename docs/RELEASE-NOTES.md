@@ -2,6 +2,17 @@
 
 [Back to README](../README.md)
 
+## 0.17.40 — Street Gear
+
+- One carried inventory screen, with equipped items on the character dashboard; home vault controls are separate.
+- Career is first in Work. Rush Energy can be used at full health and shows temporary bonus HP in the dashboard and camera ring.
+- Configurable normal chat visibility (5–120 seconds, default 20); caret hidden outside editable controls. Member moderation actions share the main action row.
+- Show camera-close notices when supported by the room event or a confirmed local moderation request; no guessed moderator identity.
+- Green speaking ring and microphone badge for minimized cameras in regular Smart Grid only. Pinch & Squeeze is unchanged.
+- Final same-version update: searchable emoji picker, Imgur link composer and known-provider link previews with unverified-link warnings. Per-property vault capacities, working-carrier reserve gear and staged robbery loot (engine migration 026).
+- Same-version storage update: see each property vault, its occupancy, gear and luxury, with direct equip and local retrieval actions. Carried slots fill first on loot; overflow spans the property portfolio. Carrier slots accept spare luxury.
+- Requires matching engine migrations 024–026 for inventory, energy and storage settings. No new extension permissions.
+
 ## 0.17.39 — Clear View
 
 - Private inbox rows reveal a remove button on hover or keyboard focus; touch devices show it directly. Removal clears that conversation and its local draft and unread count, not messages on another user's device.
