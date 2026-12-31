@@ -116,8 +116,7 @@
       const background = N.color(member, 'backgroundcolor');
       const messageText = N.color(member, 'messagetextcolor');
       nameElement.style.backgroundColor = nameBackground;
-      nameElement.style.color = messageText;
-      if(background) textElement.style.backgroundColor = background;
+      if(background) body.style.backgroundColor = background;
       textElement.style.color = messageText;
     }
 

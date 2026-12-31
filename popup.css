@@ -1,7 +1,7 @@
 :root{color-scheme:dark;--ink:#eee7d8;--muted:#b4aea2;--line:#3c3934;--gold:#eeb94b;--bg:#151517;--accent:#a53b30}
 *{box-sizing:border-box}
 body{width:336px;margin:0;background:#0e1012;color:var(--ink);font:13px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}
-.hero{min-height:152px;padding:15px 17px 17px;position:relative;background:linear-gradient(90deg,#090b0de8 0%,#090b0d6b 75%),linear-gradient(0deg,#0e1012 0%,transparent 48%),var(--district-art,url("assets/districts/downtown.webp")) center 43%/cover; border-bottom:2px solid var(--gold)}
+.hero{min-height:152px;padding:15px 15px 17px;position:relative;background:linear-gradient(90deg,#090b0de8 0%,#090b0d6b 75%),linear-gradient(0deg,#0e1012 0%,transparent 48%),var(--district-art,url("assets/districts/downtown.webp")) center 43%/cover; border-bottom:2px solid var(--gold)}
 .hero-top{display:flex;gap:8px;align-items:center;color:#e8c179;font-size:10px;font-weight:800;letter-spacing:.16em}
 .hero-top img{object-fit:contain;border-radius:5px}
 h1{font:900 42px/.95 'Arial Narrow',Impact,sans-serif;letter-spacing:-.06em;margin:13px 0 9px;color:#f4efe7;text-shadow:2px 3px 0 #08090b}
@@ -18,7 +18,7 @@ button,input{font:inherit}button{cursor:pointer}
 .primary span{font-size:19px;line-height:1}
 .settings{margin-top:15px;padding:12px 0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .settings>h2{margin-bottom:1px}
-.row{display:flex;position:relative;align-items:center;justify-content:space-between;gap:9px;padding:11px 1px;cursor:pointer;border-bottom:1px solid #282824}
+.row{display:flex;position:relative;align-items:center;justify-content:space-between;gap:9px;padding:11px 0;cursor:pointer;border-bottom:1px solid #282824}
 .text{display:flex;flex-direction:column;gap:2px;min-width:0}
 .text b{font-weight:720}.text small,.hint{color:var(--muted);font-size:11.5px}
 .row input{position:absolute;opacity:0;pointer-events:none}

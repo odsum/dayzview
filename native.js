@@ -43,6 +43,11 @@
     selfHandle: () => site()?.Self?.handle ?? ctx.selfHandle ?? null,
     isSelf: (handle) => N.selfHandle() != null && String(N.selfHandle()) === String(handle),
     roleOf: nativeRoleOf,
+    nameBackground(handle) {
+      if(handle==null)return '';
+      return N.color(N.member(handle),'namebackgroundcolor') ||
+        N.color(users.get(String(handle)),'namebackgroundcolor');
+    },
     color(member, field) {
       const value = member?.[field];
       return typeof value === 'string' ? value.trim() : '';

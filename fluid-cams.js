@@ -56,6 +56,7 @@
         item.button.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'));
         ctx.setLabel(item.button,'Restore camera: '+name);
       }
+      item.button.style.setProperty('--voice-color',ctx.native?.nameBackground?.(cam.owner)||user?.namebackgroundcolor||'');
       item.button.classList.toggle('speaking',!!cam.speaking);
     }
     function render(next,animateMoves=false,dragOffset=null){

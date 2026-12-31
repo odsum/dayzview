@@ -1,5 +1,4 @@
-// Offline Chromium check for the real CSS/flyout interaction. No live room or
-// YouTube network traffic. Set DAYZVIEW_TEST_CHROMIUM to a Chromium executable.
+// Exercise the actual chat renderer with two room identities and no live connection.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 let chromium;try{({chromium}=require('playwright'));}catch{}
 const executable=process.env.DAYZVIEW_TEST_CHROMIUM||'';
@@ -22,8 +21,11 @@ test('sender colours and padding survive a legacy global tint',{skip:!available}
   const colors=await page.evaluate(()=>{
    const ctx=window.__SUI_CTX;
    for(const handle of ['1','2'])ctx.events.chat({stumble:'msg',handle,text:'test'});
-   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).padding]);
+   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).backgroundColor,getComputedStyle(e).backgroundColor,getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
   });
-  assert.deepEqual(colors,[['rgb(101, 67, 33)','11px 15px'],['rgb(18, 52, 86)','11px 15px']]);
+  assert.deepEqual(colors,[
+    ['rgb(101, 67, 33)','rgb(34, 36, 40)','11px 15px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
+    ['rgb(18, 52, 86)','rgb(34, 36, 40)','11px 15px','rgb(171, 205, 239)','rgb(255, 255, 255)']
+  ]);
  } finally {await browser.close();}
 });

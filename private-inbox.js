@@ -141,11 +141,12 @@
         if(!t.messages.length)messages.append(el('div','pm-empty pm-start','Start a private conversation with '+t.name+'.'));
         for(const m of t.messages){
           const row=el('div',m.out?'pm-line outgoing':'pm-line incoming');
-          const bubble=el('div','pm-bubble',m.text), meta=el('small','pm-time',time(m.at));
+          const bubble=el('div','pm-bubble'), text=el('div','pm-text',m.text), meta=el('small','pm-time',time(m.at));
+          bubble.append(text);
           const sender=m.out?ctx.selfHandle:h;
           const profile={...person(String(sender)),...ctx.native?.member?.(sender)};
           if(profile.backgroundcolor)bubble.style.backgroundColor=profile.backgroundcolor;
-          if(profile.messagetextcolor)bubble.style.color=profile.messagetextcolor;
+          if(profile.messagetextcolor)text.style.color=profile.messagetextcolor;
           if(m.out)meta.title=m.confirmed?'Confirmed by room echo':'Sent to room socket';
           row.append(bubble,meta);messages.append(row);
         }

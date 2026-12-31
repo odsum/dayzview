@@ -41,6 +41,7 @@
       const u=users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,u?.avatar,u?.username]);
       let b=hiddenButtons.get(h);if(!b){b=el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';hiddenList.append(b);hiddenButtons.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed(h))ctx.toggleCameraCollapsed(h);});}
       if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));const voice=el('span','avatar-voice-mark');voice.append(ctx.icon('mic'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark,voice);ctx.setLabel(b,'Show '+name+' camera');}
+      b.style.setProperty('--voice-color',ctx.native?.nameBackground?.(h)||u?.namebackgroundcolor||'');
       b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
     }
     hiddenRail.hidden=!handles.length;
@@ -347,6 +348,12 @@
     const role = owner ? ctx.roleOf(owner) : null;
     cam.node.dataset.role = role || '';
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
+    const nameBg=ctx.native?.nameBackground?.(owner)||users.get(String(owner))?.namebackgroundcolor||'';
+    if(cam.nameBg!==nameBg){
+      cam.nameBg=nameBg;
+      cam.label.style.backgroundColor=nameBg;
+      cam.node.style.setProperty('--voice-color',nameBg);
+    }
     const text = owner ? ctx.nameOf(owner) : 'unmatched camera';
     if (cam.name.textContent !== text) cam.name.textContent = text;
     if(cam.label.title!==text)cam.label.title=text;
@@ -453,7 +460,8 @@
         video.style.setProperty('display', 'block', 'important');
         video.style.setProperty('width', '100%', 'important');
         video.style.setProperty('height', '100%', 'important');
-        video.style.setProperty('object-fit', 'var(--cam-fit, cover)', 'important');
+        video.style.setProperty('object-fit', 'contain', 'important');
+        video.style.setProperty('object-position', '50% 50%', 'important');
         const label = el('span', 'nick');
         const name = el('span', 'cam-name');
         const levelBadge=el('div','cam-level');levelBadge.hidden=true;

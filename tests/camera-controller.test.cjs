@@ -67,6 +67,7 @@ test('adopt exactly one native video, coalesce layouts, respect hidden users, re
  canvas.clientWidth=240;canvas.clientHeight=180;ctx.layoutCams();flush();
  assert.ok([...ctx.cams.values()].some(c=>c.node.dataset.size==='tiny'));
  ctx.cameraQuality='full';ctx.layoutCams();flush();assert.equal(ctx.cams.size,12);
+ for(const {video} of sources){assert.equal(video.style["object-fit"],"contain");assert.equal(video.style["object-position"],"50% 50%");}
  cleanup.forEach(fn=>fn());
  assert.equal(ctx.cams.size,0);
  for(const {video,stream,wrapper} of sources){assert.equal(wrapper.children[0],video);assert.equal(video.srcObject,stream);}

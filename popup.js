@@ -111,7 +111,7 @@ init().catch(error=>setStatus('reload','Could not load settings: '+String(error.
 // The popup is a settings surface, not a district HUD.
 async function updatePanelLabel(){
   const {botEnabled}=await chrome.storage.local.get({botEnabled:false});
-  $('panel').firstChild.textContent=botEnabled?'Open city dashboard ':'Enter game panel ';
+  $('panel').firstChild.textContent=botEnabled?'Open city dashboard ':'Open HU$TLE City ';
 }
 updatePanelLabel().catch(()=>{});
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.botEnabled)updatePanelLabel().catch(()=>{});});

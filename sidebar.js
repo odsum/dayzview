@@ -571,9 +571,9 @@
         if (!item) { item = buildEntry(handle, name, user); entries.set(handle, item); members.append(item.entry); }
 
         const member = N.member(handle);
-        const nameBg = N.color(member, 'backgroundcolor');
-        const nameColor=N.color(member,'messagetextcolor');
-        const avatarColor=nameBg||N.color(member,'namebackgroundcolor');
+        const nameBg=N.nameBackground(handle);
+        const nameColor='#fff';
+        const avatarColor=N.color(member,'backgroundcolor')||nameBg;
         const level=String(ctx.userVolume(handle));
         const self=N.isSelf(handle),rank=ranks.get(handle);
         const isHidden=ctx.hiddenUsers.has(handle),isIgnored=ctx.ignoredUsers.has(handle);
@@ -634,6 +634,7 @@
           pills.set(handle, pill);
           speakerOverlay.append(pill);
         }
+        pill.style.backgroundColor=N.nameBackground(handle);
         if (pill.lastChild.textContent !== name) pill.lastChild.textContent = name;
       }
     };

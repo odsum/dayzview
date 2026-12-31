@@ -3,11 +3,11 @@
 **A better way to experience StumbleChat.**  
 A Chrome and Chromium extension by **New Secret Society** that brings a modern, responsive room interface to your existing webcam community.
 
-**Release 0.18.2 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
+**Release 0.18.3 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
-Choose **Full size** at 100% camera width to fill the available smart grid. Video edges may crop. Balanced and Performance retain their rendering budgets. Hover over YouTube on the collapsed sidebar to see the current thumbnail and title above the volume slider.
+Choose **Full size** at 100% camera width to fill the available smart grid. The whole camera frame stays visible. Different video and tile proportions can leave space inside a tile. Balanced and Performance retain their rendering budgets. Hover over YouTube on the collapsed sidebar to see the current thumbnail and title above the volume slider.
 
-Room and private messages use each sender’s StumbleChat colours when available. The old global pill tint is ignored. Moderators and higher roles can open Bans from the room sidebar.
+Room and private messages use each sender’s StumbleChat colours when available. The sender’s background frames the message. White nicknames and speaking indicators use each person’s StumbleChat nickname background. Message text sits on dark grey. Moderators and higher roles can open Bans from the room sidebar.
 
 ![DAYZVIEW Smart Grid and custom room sidebar](docs/chrome-web-store/01-dayzview-smart-cameras-1280x800.png)
 
