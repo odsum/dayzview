@@ -39,8 +39,8 @@ test('room storage sanitizes bounds, persists named accounts only, guest and mal
  assert.deepEqual(json([...decoded]),[['u:alice',box(0,0,16,12)]]);
  assert.deepEqual(json(G.encode(new Map([['u:a',box(0,0,3,3)],['s:2',box(0,0,3,3)]]))),[['u:a',box(0,0,3,3)]]);
 });
-test('performance-capped pinch canvas is centered above the reserved avatar rail',()=>{
+test('performance pinch canvas uses full width and centres vertically above the avatar rail',()=>{
  const s=G.spec({x:8,y:8,w:1600,h:1000},{pixels:1600*900,largest:960},2,62);
- assert.ok(Math.abs((s.x-8)-(1600-s.w-(s.x-8)))<=1);
+ assert.equal(s.x,8);assert.equal(s.w,1600);
  assert.ok(Math.abs((s.y-8)-(938-s.h-(s.y-8)))<=1);
 });

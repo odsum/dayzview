@@ -5,9 +5,9 @@ A Chrome and Chromium extension by **New Secret Society** that brings a modern, 
 
 **Release 0.18.3 — City Expansion** · [Release notes](docs/RELEASE-NOTES.md) · [Join New Secret Society](https://stumblechat.com/room/newsecretsociety)
 
-Choose **Full size** for the centred ranked grid with larger tiles for leading members. Full size crops video edges to fit the tile when proportions differ. Choose Balanced or Performance to keep the full frame visible. Balanced and Performance retain their rendering budgets. Hover over YouTube on the collapsed sidebar to see the current thumbnail and title above the volume slider.
+Choose **Full size** for the centred ranked grid with larger tiles for leading members. Full size crops video edges to fit the tile when proportions differ. Choose Balanced or Performance to keep the full frame visible. Balanced and Performance spread the grid across the camera area. Video proportions can still leave black bars inside a tile. Hover over YouTube on the collapsed sidebar to see the current thumbnail and title above the volume slider.
 
-Room and private messages use each sender’s StumbleChat colours when available. The sender’s background adds a subtle tint to the black message frame. Chat nickname pills and speaking indicators use the nickname background. Camera and member labels stay neutral. Message text sits on dark grey. Moderators and higher roles can open Bans from the room sidebar.
+Room and private messages use each sender’s StumbleChat colours when available. The sender’s background adds a subtle tint to the black message frame. Chat nickname pills and active speaker borders use the nickname background. The top-right speaker list has a translucent dark background and a green microphone. Camera and member labels stay neutral. Message text sits on dark grey. Moderators and higher roles can open Bans from the room sidebar.
 
 **Reset all settings** restores room sidebar preferences and the current room’s camera layout. Reset room rankings separately. Neither action changes your game connection or favourites.
 

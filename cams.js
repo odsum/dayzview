@@ -39,8 +39,8 @@
     for(const h of handles){
       const u=users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,u?.avatar,u?.username]);
       let b=hiddenButtons.get(h);if(!b){b=el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';hiddenList.append(b);hiddenButtons.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed(h))ctx.toggleCameraCollapsed(h);});}
-      if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));const voice=el('span','avatar-voice-mark');voice.append(ctx.icon('mic'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark,voice);ctx.setLabel(b,'Show '+name+' camera');}
-      b.style.setProperty('--voice-color',ctx.native?.nameBackground?.(h)||u?.namebackgroundcolor||'');
+      if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,u,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
+      b.style.setProperty('--voice-color',geometry.voiceColor(ctx,h));
       b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
     }
     hiddenRail.hidden=!handles.length;
@@ -342,7 +342,7 @@
     const role = owner ? ctx.roleOf(owner) : null;
     cam.node.dataset.role = role || '';
     cam.label.className = `nick${role ? ` role-${role}` : ''}`;
-    const nameBg=ctx.native?.nameBackground?.(owner)||users.get(String(owner))?.namebackgroundcolor||'';
+    const nameBg=geometry.voiceColor(ctx,owner);
     if(cam.nameBg!==nameBg){
       cam.nameBg=nameBg;
       cam.node.style.setProperty('--voice-color',nameBg);

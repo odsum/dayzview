@@ -21,7 +21,10 @@ test('reset restores sidebar defaults without erasing rankings or favourites',{s
    ctx.applyCameraInfo=v=>ctx.cameraInfo=v;ctx.applyCamsWidth=v=>ctx.width=v;
    ctx.applyPinchMode=v=>ctx.pinchMode=v;ctx.applyCameraQuality=v=>ctx.cameraQuality=v;
    ctx.resetPinchLayout=()=>ctx.layoutReset=true;
-   const {side}=ctx.buildSidebar();
+   const {side,renderSpeakers,speakerOverlay}=ctx.buildSidebar();
+   ctx.users.set('1',{nick:'Nova',namebackgroundcolor:'#be2378'});
+   ctx.speakers=()=>['1'];ctx.nameOf=()=> 'Nova';renderSpeakers();
+   if(speakerOverlay.firstElementChild.style.backgroundColor)throw new Error('Personal colour leaked into the speaker monitor');
    const reset=side.querySelector('.settings-reset-row button:last-child');
    window.confirm=()=>false;reset.click();
    const previous=ctx.store.get('dayzview.chatSeconds');

@@ -56,7 +56,7 @@
         item.button.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'));
         ctx.setLabel(item.button,'Restore camera: '+name);
       }
-      item.button.style.setProperty('--voice-color',ctx.native?.nameBackground?.(cam.owner)||user?.namebackgroundcolor||'');
+      item.button.style.setProperty('--voice-color',auto.voiceColor(ctx,cam.owner));
       item.button.classList.toggle('speaking',!!cam.speaking);
     }
     function render(next,animateMoves=false,dragOffset=null){
@@ -89,6 +89,8 @@
         const user=ctx.users.get(h),name=ctx.nameOf(h)||'Camera',key=JSON.stringify([name,user?.avatar,user?.username]);
         let b=manualAvatars.get(h);
         if(!b){b=ctx.el('button','fluid-avatar-button hidden-camera-avatar');b.type='button';railList.append(b);manualAvatars.set(h,b);b.addEventListener('click',()=>{if(ctx.cameraCollapsed?.(h))ctx.toggleCameraCollapsed(h);});}
+        b.style.setProperty('--voice-color',auto.voiceColor(ctx,h));
+        b.classList.toggle('speaking',!!ctx.speakers?.()?.includes(h));
         if(b.dataset.avatarKey!==key){b.dataset.avatarKey=key;const mark=ctx.el('span','hidden-camera-mark');mark.append(ctx.icon('eye-off'));b.replaceChildren(ctx.createAvatar(name,user,'fluid-avatar'),mark);ctx.setLabel(b,'Show '+name+' camera');}
       }
     }
@@ -344,7 +346,9 @@
     ctx.subscribe('nativeView',show=>{if(show)cancel();});
     // The analyser still samples collapsed cameras, so their speaker indicator
     // can follow audio without showing a tiny running video surface.
-    function speaker(cam){if(cam.fluidAvatar){const id=byNode.get(cam.node);avatars.get(id)?.button.classList.toggle('speaking',!!cam.speaking);}}
+    function speaker(cam){
+      manualAvatars.get(String(cam.owner))?.classList.toggle('speaking',!!cam.speaking);
+      if(cam.fluidAvatar){const id=byNode.get(cam.node);avatars.get(id)?.button.classList.toggle('speaking',!!cam.speaking);}}
     function deactivate(){
       if(!active)return;cancel(false);active=false;signature='';priority=null;grid.classList.remove('fluid-mode');
       for(const cam of records.values()){setAvatar(cam,false);stopAnimation(cam.node);setStyle(cam.node,{transform:''});}

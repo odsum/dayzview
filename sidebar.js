@@ -661,7 +661,6 @@
           pills.set(handle, pill);
           speakerOverlay.append(pill);
         }
-        pill.style.backgroundColor=N.nameBackground(handle);
         if (pill.lastChild.textContent !== name) pill.lastChild.textContent = name;
       }
     };

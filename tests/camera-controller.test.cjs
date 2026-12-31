@@ -237,12 +237,16 @@ test('center minimize button moves a camera to the shared avatar bar without cha
  assert.equal(ranked.hidden,false);const button=ranked.children[0].children[0];
  assert.equal(button.title,'Show User 1 camera');
  assert.ok(button.classList.contains('speaking'),'regular minimized camera retains speaking state');
- assert.ok(button.children.some(n=>n.className==='avatar-voice-mark'));
+ assert.equal(button.style['--voice-color'],'#4ade80');
+ assert.ok(!button.children.some(n=>n.className==='avatar-voice-mark'));
  ctx.pinchMode=true;ctx.layoutCams();flush();
  assert.equal(ranked.hidden,true);const rail=canvas.children.find(n=>n.className==='fluid-avatar-rail');
  assert.equal(rail.hidden,false);
  const collapsed=rail.children[0].children.find(n=>n.className?.includes('hidden-camera-avatar'));
- assert.ok(collapsed);collapsed.listeners.click();flush();
+ assert.ok(collapsed);assert.ok(collapsed.classList.contains('speaking'));
+ assert.equal(collapsed.style['--voice-color'],'#4ade80');
+ cam.speaking=false;ctx.fluidCamera.speaker(cam);assert.ok(!collapsed.classList.contains('speaking'));
+ collapsed.listeners.click();flush();
  assert.equal(cam.manualCollapsed,false);assert.equal(cam.video.srcObject,stream);assert.equal(nativeCalls,0);
  ctx.pinchMode=false;ctx.layoutCams();flush();assert.equal(cam.node.hidden,false);
  cleanup.forEach(f=>f());
