@@ -341,7 +341,7 @@ function peoplePanel(){
     const buttons=n.npc?[act('Talk','talk '+name)]:[];
     if(!self){if(playerSummary?.availability?.officer)buttons.push(act('Search','search '+name),act('Arrest','arrest '+name));else buttons.push(act('Fight','fight '+name),act('Mug','mug '+name),...(!n.npc||n.hasHome?[act('Raid home','heist house '+name)]:[]));}
     const art=n.npc?(A.ref('npc',n.artKey)??A.find('npc',n.name)):null;
-    const entry=el('article','person-row'+(n.role==='kingpin'?' kingpin':''),el('div','person-avatar',n.npc?image(art,icon('user')):playerAvatar(n)),el('div','person-info',el('b','',n.name+(self?' · You':'')),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null),buttons.length?row(...buttons):null);
+    const entry=el('article','person-row'+(n.role==='kingpin'?' kingpin':''),el('div','person-avatar',n.npc?image(art,icon('user')):playerAvatar(n)),el('div','person-info',el('b','',n.name+(self?' · You':'')),el('small','',(n.level?'LV '+n.level+' · ':'')+(n.job??n.role??(n.npc?'NPC':'Player'))),n.npc?el('span','relationship '+status,status):null,n.npc&&n.ambition?el('small','npc-ambition','Goal · '+n.ambition):null),buttons.length?row(...buttons):null);
     return entry;
   });
   return [el('div','people-heading',el('div','',el('h2','','People in '+districtName(district)),el('small','',count+' nearby')),filter,act('Refresh','look')),el('div','people-list',...entries),...(!entries.length?[text('No matching people in this district.')]:[])];

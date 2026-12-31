@@ -342,3 +342,4 @@ nav{grid-template-columns:repeat(9,minmax(0,1fr))}
 .career-ladder{padding:12px;background:#16212a;border:1px solid #49606b;border-radius:10px;display:grid;gap:8px}
 .career-steps{display:grid;gap:4px}.career-steps span{border-left:3px solid #47515e;padding:5px 8px;color:#9da9b5;background:#ffffff05}.career-steps .achieved{border-color:#6dd6a6;color:#d6eae1;background:#224034}.career-skill{font-size:11px;color:#a4c7d2}
 .paper{background:#101820!important;border:1px solid #3b515b}.paper h2{color:#d4e7ee}.paper #summary{border-top:3px solid #cb4753;padding-top:8px}
+.person-info .npc-ambition{flex-basis:100%;color:var(--ink);opacity:.85;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}

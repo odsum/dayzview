@@ -1,3 +1,13 @@
+## 0.19.1 — Resident Goals
+
+The People list displays NPC goals alongside careers and relationships. Older engines keep the existing compact view. The matching engine adds career changes, friend warnings and crew setbacks.
+
+## 0.19.0 — City Intelligence
+
+- Room messages and private messages have a translucent sender-coloured frame around solid dark grey text panels.
+- Shared links, video previews and playlist links request a separate browser window. Modified clicks keep the browser default.
+- The paired engine update makes NPC loyalties, equipment and patrols matter more in street encounters.
+
 ## 0.18.0 — City Expansion
 
 Client polish, native chat recovery, local member favorites and moderation, camera overlays,

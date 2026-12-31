@@ -321,7 +321,7 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .pm-line { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: none; }
 .pm-line.outgoing { align-items: flex-end; }
 .pm-bubble { max-width: 90%; min-width: 0; color: #f0f3f7; font-size: 12px; line-height: 1.4; background: #202733; border: 1px solid #ffffff12; border-radius: 14px 14px 14px 5px; padding: 6px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
-.pm-text { padding: 9px 12px; background: #222428; border-radius: 8px 8px 8px 2px; }
+.pm-text { padding: 9px 12px; background: #191b1f; border-radius: 8px 8px 8px 2px; }
 .pm-line.outgoing .pm-text { border-radius: 8px 8px 2px 8px; }
 .pm-line.outgoing .pm-bubble { background: color-mix(in srgb,var(--room-accent) 22%,#171c25); border-color: color-mix(in srgb,var(--room-accent) 30%,#252b36); border-radius: 14px 14px 5px 14px; }
 .pm-time { font-size: 9px; color: var(--ink-dim); font-variant-numeric: tabular-nums; margin: 0 2px; }
@@ -385,10 +385,16 @@ button { padding: 0; border: 0; background: none; cursor: pointer; }
 .msg-avatar.has-image .msg-avatar-fallback { display: none; }
 .msg-body { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: calc(100% - var(--chat-avatar-size) - 9px); padding: 7px;
   border: 1px solid #ffffff14; border-radius: 20px; background: #101522d9; box-shadow: 0 3px 10px #0006; }
-.msg:not(.system) .msg-body,.pm-line .pm-bubble,.pm-line.outgoing .pm-bubble { background-image:linear-gradient(#000a,#000a); }
+.msg:not(.system) .msg-body,.pm-line .pm-bubble,.pm-line.outgoing .pm-bubble { /* Both stops total 80%. Only the outer shell is translucent. */
+  background: linear-gradient(125deg,
+    color-mix(in srgb, var(--sender-tint,#374158) 30%, black 50%),
+    color-mix(in srgb, var(--sender-tint,#374158) 9%, black 71%));
+}
+.chat-link-card[href],.msg-text a,.pm-text a { pointer-events:auto; }
+.msg-text a,.pm-text a { color:inherit; text-underline-offset:3px; }
 .msg-name { max-width: 100%; overflow-wrap: anywhere; background: #30333a; margin: 0 0 4px; padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }
 .msg-text { display: block; max-width: 100%; padding: 11px 15px; overflow-wrap: anywhere; white-space: pre-wrap; border-radius: 14px 14px 4px 14px;
-  background: #222428; color: var(--ink); font-size: clamp(16px, calc(1rem + .3vw), 18px); line-height: 1.45; }
+  background: #191b1f; color: var(--ink); font-size: clamp(16px, calc(1rem + .3vw), 18px); line-height: 1.45; }
 .msg-thumbnails { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 100%; }
 .msg-thumbnail-link { display: block; max-width: 100%; overflow: hidden; border-radius: 10px; }
 .msg-thumbnail { display: block; width: auto; height: auto; max-width: min(220px, 100%); max-height: 180px; object-fit: cover; }

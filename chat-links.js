@@ -29,9 +29,10 @@
    }
    return base;
  }
+ function matches(text){return String(text??'').matchAll(/https?:\/\/[^\s<>"'`]+|(?:^|(?<=\s))(?:www\.[a-z0-9.-]+|(?:(?:www|i)\.)?imgur\.com|youtu\.be|youtube\.com|open\.spotify\.com)\/[^\s<>"'`]+/gi);}
  function links(text){
    const seen=new Set(),result=[];
-   for(const match of String(text??'').matchAll(/https?:\/\/[^\s<>"'`]+|(?:^|(?<=\s))(?:www\.[a-z0-9.-]+|(?:(?:www|i)\.)?imgur\.com|youtu\.be|youtube\.com|open\.spotify\.com)\/[^\s<>"'`]+/gi)){
+   for(const match of matches(text)){
      const raw=clean(match[0]),info=classify(/^https?:/i.test(raw)?raw:'https://'+raw);
      if(!info){if(/^https?:/i.test(raw)&&!seen.has(raw)){seen.add(raw);result.push({href:'',host:'Blocked or invalid URL',label:'Unverified link',kind:'unverified'});}if(result.length===3)break;continue;}
      if(seen.has(info.href))continue;
@@ -46,6 +47,32 @@
    const result=classify(/^https?:/i.test(value)?value:'https://'+value);
    return result&&(result.kind==='image'||result.label==='Imgur gallery')?result.href:null;
  }
- const api={classify,links,imageLink};
+ function bindWindow(anchor){
+   anchor.addEventListener('click',event=>{
+     if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+     const url=classify(anchor.href);
+     if(!url)return;
+     event.preventDefault();
+     root.open(url.href,'_blank','popup=yes,width=1024,height=720,noopener,noreferrer');
+   });
+ }
+ function linkify(node){
+   const text=node.textContent;
+   let end=0;
+   const parts=[];
+   for(const match of matches(text)){
+     const raw=clean(match[0]);
+     const url=classify(/^https?:/i.test(raw)?raw:'https://'+raw);
+     if(!url)continue;
+     const a=document.createElement('a');
+     a.href=url.href;a.textContent=raw;a.target='_blank';a.rel='noopener noreferrer';
+     a.title=url.kind==='unverified'?'Unverified link — '+url.host:url.host;
+     bindWindow(a);
+     parts.push(text.slice(end,match.index),a);
+     end=match.index+raw.length;
+   }
+   if(end)node.replaceChildren(...parts,text.slice(end));
+ }
+ const api={classify,links,imageLink,bindWindow,linkify};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DZVChatLinks=api;
 })(typeof window==='object'?window:globalThis);

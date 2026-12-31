@@ -345,7 +345,7 @@
 
     // now playing
     const now = el('a', 'yt-now');
-    now.target = '_blank'; now.rel = 'noopener noreferrer';
+    now.target = '_blank'; now.rel = 'noopener noreferrer'; window.DZVChatLinks?.bindWindow?.(now);
     const nowMeta = el('span', 'yt-meta');
     const nowTitle = el('b', 'yt-now-title');
     const nowTime = el('small', 'yt-now-time');
@@ -546,7 +546,7 @@
     const buildItem = (t) => {
       const li = el('li', 'yt-item');
       const a = el('a', 'yt-item-link');
-      if(t.id)a.href = watchUrl(t.id); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = t.title || 'YouTube video';
+      if(t.id)a.href = watchUrl(t.id); a.target = '_blank'; a.rel = 'noopener noreferrer'; window.DZVChatLinks?.bindWindow?.(a); a.title = t.title || 'YouTube video';
       const num = el('span', 'yt-num');
       const meta = el('span', 'yt-item-meta');
       meta.append(el('b', '', t.title || 'YouTube video'));

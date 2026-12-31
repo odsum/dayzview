@@ -116,7 +116,8 @@
       const background = N.color(member, 'backgroundcolor');
       const messageText = N.color(member, 'messagetextcolor');
       nameElement.style.backgroundColor = nameBackground;
-      if(background) body.style.backgroundColor = background;
+      if(/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(background)) body.style.setProperty('--sender-tint',background);
+      window.DZVChatLinks?.linkify?.(textElement);
       textElement.style.color = messageText;
     }
 
@@ -125,7 +126,7 @@
       const cards = el('div', 'msg-thumbnails');
       for (const preview of previews) {
         const link = el(preview.href?'a':'div', 'msg-thumbnail-link chat-link-card');
-        if(preview.href){link.href = preview.href;link.target = '_blank';link.rel = 'noopener noreferrer';}
+        if(preview.href){link.href = preview.href;link.target = '_blank';link.rel = 'noopener noreferrer';window.DZVChatLinks?.bindWindow?.(link);}
         link.title = preview.kind==='unverified' ? 'Unverified link: '+preview.href : preview.href;
         link.dataset.kind = preview.kind;
         if(preview.src){

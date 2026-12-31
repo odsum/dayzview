@@ -21,13 +21,37 @@ test('sender colours and padding survive a legacy global tint',{skip:!available}
   const colors=await page.evaluate(()=>{
    const ctx=window.__SUI_CTX;
    for(const handle of ['1','2'])ctx.events.chat({stumble:'msg',handle,text:'test'});
-   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).backgroundColor,getComputedStyle(e).backgroundColor,getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
+   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).getPropertyValue('--sender-tint'),getComputedStyle(e).backgroundColor,getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
   });
   assert.equal(await page.locator('.msg-body').first().evaluate(n=>getComputedStyle(n).padding),'7px');
   assert.match(await page.locator(".msg-body").first().evaluate(n=>getComputedStyle(n).backgroundImage),/linear-gradient/);
+  const gradients=await page.locator('.msg-body').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundImage));
+  assert.notEqual(...gradients);
+  for(const gradient of gradients)assert.equal(gradient.match(/0[.]8\)/g)?.length,2);
   assert.deepEqual(colors,[
-    ['rgb(101, 67, 33)','rgb(34, 36, 40)','11px 15px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
-    ['rgb(18, 52, 86)','rgb(34, 36, 40)','11px 15px','rgb(171, 205, 239)','rgb(255, 255, 255)']
+    ['#654321','rgb(25, 27, 31)','11px 15px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
+    ['#123456','rgb(25, 27, 31)','11px 15px','rgb(171, 205, 239)','rgb(255, 255, 255)']
   ]);
  } finally {await browser.close();}
+});
+
+test('shared URLs open separately without leaking opener or changing the room',{skip:!available},async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:executable||undefined,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage();
+  await page.context().route('https://example.test/**',r=>r.fulfill({body:'Shared video'}));
+  await page.addScriptTag({path:require.resolve('../chat-links.js')});
+  await page.evaluate(()=>{
+    const p=document.createElement('p');
+    p.textContent='Look https://example.test/video. https://user:pass@example.test/ javascript:alert(1)';
+    document.body.append(p);
+    window.DZVChatLinks.linkify(p);
+  });
+  assert.equal(await page.locator('a').count(),1);
+  const [popup]=await Promise.all([page.waitForEvent('popup',{timeout:5000}),page.locator('a').click()]);
+  await popup.waitForLoadState();
+  assert.equal(popup.url(),'https://example.test/video');
+  assert.equal(await popup.evaluate(()=>window.opener),null);
+  assert.equal(page.url(),'about:blank');
+ }finally{await browser.close();}
 });

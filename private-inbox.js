@@ -145,7 +145,8 @@
           bubble.append(text);
           const sender=m.out?ctx.selfHandle:h;
           const profile={...person(String(sender)),...ctx.native?.member?.(sender)};
-          if(profile.backgroundcolor)bubble.style.backgroundColor=profile.backgroundcolor;
+          if(/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(profile.backgroundcolor))bubble.style.setProperty('--sender-tint',profile.backgroundcolor);
+          window.DZVChatLinks?.linkify?.(text);
           if(profile.messagetextcolor)text.style.color=profile.messagetextcolor;
           if(m.out)meta.title=m.confirmed?'Confirmed by room echo':'Sent to room socket';
           row.append(bubble,meta);messages.append(row);
