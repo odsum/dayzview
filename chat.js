@@ -244,7 +244,7 @@
   const ytKey = value => ytText(value).toLowerCase();
   // Native room.js exposes notifications through sysmsg and youtube/stop.text.
   // Only parse server-authored YouTube messages, never ordinary user chat.
-  function youtubeSystemAction(value, youtubeFrame=false) {
+  function youtubeSystemAction(value, youtubeFrame=false, identity={}) {
     const line = ytText(value);
     let match = line.match(/^(.+?)\s+(?:has\s+)?(added|removed|deleted)\s+(?:(?:a|the|current|the current)\s+)?(?:YouTube\s+(?:(?:playlist|queue)\s+)?(?:track|video|song)(?:\s+(?:to|from)\s+(?:the\s+)?(?:YouTube\s+)?(?:playlist|queue))?|(?:track|video|song)\s+(?:to|from)\s+(?:the\s+)?YouTube\s+(?:playlist|queue))\s*(?::\s*|\n\s*|\.?$)([\s\S]*)$/i);
     if (!match) {
@@ -269,8 +269,10 @@
     const actor = ytText(match[1]), hint = actor.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
     let title = ytText(match[3]).replace(/^["“']|["”']$/g,'');
     if (/^(?:(?:a|the|current|the current)\s+)?(?:track|video|song|item)$/i.test(title)) title='';
-    return { type: /^added$/i.test(match[2])?'add':'remove', name:ytText(hint?.[1] || actor),
+    const action={ type: /^added$/i.test(match[2])?'add':'remove', name:ytText(hint?.[1] || actor),
       hint:ytText(hint?.[2]), title, source:'system' };
+    action.actor=youtubeActor({...action,handle:identity.handle,username:identity.username});
+    return action;
   }
   ctx.youtubeSystemAction = youtubeSystemAction;
 
@@ -278,6 +280,10 @@
   // roster. Never mistake a removed track's original requester for the remover.
   function youtubeActor({handle, name, hint, username}={}) {
     const h=ytText(handle), n=ytText(name), u=ytText(username), detail=ytText(hint);
+    if(/^you$/i.test(n)&&ctx.selfHandle!=null){
+      const self=String(ctx.selfHandle),user=users.get(self);
+      return {handle:self,name:ytText(user?.nick||user?.username||'You'),user:user||null};
+    }
     let user = h ? users.get(h) : null, resolvedHandle=user?h:'';
     if(!user && detail){
       const parts=detail.split(':');
@@ -296,10 +302,9 @@
   }
 
   function youtubeFrameAction(m) {
-    const parsed = youtubeSystemAction(m.text,true);
+    const parsed = youtubeSystemAction(m.text,true,m);
     if(parsed){
-      const actor=youtubeActor({...parsed,handle:m.handle,username:m.username});
-      return {...parsed,actor, source:'frame', queueid:ytText(m.queueid ?? m.queueId ?? (m.type==='remove'?m.id:''))};
+      return {...parsed, source:'frame', queueid:ytText(m.queueid ?? m.queueId ?? (m.type==='remove'?m.id:''))};
     }
     if(m.type==='stop'){
       const stopped=ytText(m.text).match(/^(.+?)\s+(?:has\s+)?(?:stopped|ended)\s+(?:(?:the|current|the current)\s+)?YouTube(?:\s+(?:video|track|playback))?[.!]?$/i);
@@ -383,9 +388,9 @@
   }
 
   function youtubeFromSystem(m) {
-    const parsed=youtubeSystemAction(m.text);
+    const parsed=youtubeSystemAction(m.text,false,m);
     if(!parsed)return false;
-    mountYoutubeCard({...parsed,actor:youtubeActor({...parsed,handle:m.handle,username:m.username})});
+    mountYoutubeCard(parsed);
     return true;
   }
 

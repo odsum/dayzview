@@ -14,9 +14,16 @@
   let hasPlaybackFrame=false,panelActive=false,canManage=false,requestBlockedUntil=0,lastRequestAt=-Infinity,requestedSocket=null;
   let refreshTimer = 0;
   let lastMutationAt=-Infinity,mutationBlockedUntil=0;
+  let youtubeStatusTimer=0,addConfirmationTimer=0,pendingAddUntil=0;
+  const setYoutubeStatus=(message,clearAfter=0)=>{
+    ctx.clear(youtubeStatusTimer);youtubeStatusTimer=0;
+    ctx.emit('youtube-status',message);
+    if(clearAfter)youtubeStatusTimer=ctx.timeout(()=>{youtubeStatusTimer=0;ctx.emit('youtube-status','');},clearAfter);
+  };
   const mutationWait=()=>Math.max(0,Math.ceil((Math.max(lastMutationAt+3000,lastRequestAt+3000,requestBlockedUntil,mutationBlockedUntil)-Date.now())/1000));
+  const mutationAvailable=()=>connected()&&!requestPending&&mutationWait()===0;
   const mutationReady=()=>canManage&&connected()&&!requestPending&&mutationWait()===0;
-  const explainMutation=()=>!canManage?"Operator role required.":!connected()?"Room connection unavailable.":requestPending?"Wait for the playlist response.":mutationWait()>0?"Please wait "+mutationWait()+"s before another YouTube action.":"Enter a video link or search name.";
+  const explainMutation=(allowRequester=false)=>!allowRequester&&!canManage?"Operator role required.":!connected()?"Room connection unavailable.":requestPending?"Wait for the playlist response.":mutationWait()>0?"Please wait "+mutationWait()+"s before another YouTube action.":"Enter a video link or search name.";
   const pendingRemovals = new Map();
   // The native room.js keeps Self in a closure. A late injection can still
   // verify the joined room via window.wss and the enabled native composer.
@@ -41,9 +48,15 @@
     const thumbnail = text(t.thumbnail || source.thumbnail);
     const fromThumb = thumbnail.match(/(?:^https?:\/\/(?:i|img)\.ytimg\.com|^https?:\/\/img\.youtube\.com)\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//i)?.[1];
     const id = [t.videoId, t.video_id, t.videoid, source.videoId, source.video_id, source.videoid, source.id, t.id, fromThumb].map(videoId).find(Boolean) || '';
-    const actor = t.addedBy || source.addedBy || t.user || source.user || t.actor || source.actor;
-    const handle = t.handle ?? source.handle ?? actor?.handle;
-    const account=text(t.username || source.username || actor?.username || (handle!=null?ctx.users?.get(String(handle))?.username:''));
+    const actor = t.addedBy || source.addedBy || t.requester || source.requester || t.user || source.user || t.actor || source.actor;
+    const actorName=typeof actor==='string'?actor:text(actor?.username||actor?.nick||actor?.name);
+    const ownHandle=String(ctx.selfHandle??'');
+    const ownActor=actorName.toLowerCase()==='you'&&ownHandle&&ctx.users?.has(ownHandle)?[ownHandle,ctx.users.get(ownHandle)]:null;
+    const actorMatches=actorName?[...(ctx.users??[])].filter(([,user])=>
+      [user?.username,user?.nick].some(name=>text(name).toLowerCase()===actorName.toLowerCase())):[];
+    const actorMatch=ownActor||(actorMatches.length===1?actorMatches[0]:null);
+    const handle = t.handle ?? source.handle ?? actor?.handle ?? actorMatch?.[0];
+    const account=text(t.username || source.username || actor?.username || (handle!=null?ctx.users?.get(String(handle))?.username:'') || actorMatch?.[1]?.username);
     return {
       requesterUsername: /^[a-z0-9_.-]{1,64}$/i.test(account)&&account.toLowerCase()!=='guest'?account.toLowerCase():'',
       requesterHandle:handle!=null?String(handle):'',
@@ -85,6 +98,16 @@
   const valid = t => !!(t.id || t.queueid || t.title);
   const same = (a,b) => !!a && !!b && (a.queueid && b.queueid ? a.queueid === b.queueid :
     a.id && b.id ? a.id === b.id : !a.queueid && !b.queueid && !!a.title && a.title === b.title);
+  const matchTrack=(needle,tracks)=>{
+    const exact=tracks.find(track=>same(track,needle));
+    if(exact)return exact;
+    if(!needle?.title)return null;
+    const title=needle.title.toLowerCase();
+    const compatible=tracks.filter(track=>track.title?.toLowerCase()===title&&
+      !(needle.queueid&&track.queueid&&needle.queueid!==track.queueid)&&
+      !(needle.id&&track.id&&needle.id!==track.id));
+    return compatible.length===1?compatible[0]:null;
+  };
   const merge = (old, next) => Object.assign({}, old || {}, Object.fromEntries(Object.entries(next).filter(([,v]) => !!v)));
   const tracksOf = (m) => {
     const keys = ['tracks', 'playlist', 'items', 'queue', 'list'];
@@ -131,9 +154,44 @@
     ctx.clear(pendingRemovals.get(key)); pendingRemovals.delete(key); dirty = true;
   };
   const clearRemovals = () => { for (const key of pendingRemovals.keys()) clearRemoval(key); };
-  const removeTrack = track => {
+  const sameIdentity=(handle,account)=>{
+    const self=ctx.selfHandle==null?'':String(ctx.selfHandle);
+    const ownerHandle=text(handle);
+    if(self&&ownerHandle)return self===ownerHandle;
+    const username=text(self?ctx.users?.get(self)?.username:'').toLowerCase();
+    const ownerUsername=text(account).toLowerCase();
+    return !!username&&!!ownerUsername&&username===ownerUsername;
+  };
+  const startedBySelf = track => sameIdentity(track?.requesterHandle,track?.requesterUsername);
+  const hasRequesterIdentity=track=>!!(track?.requesterHandle||track?.requesterUsername);
+  const attachRequester=(action)=>{
+    const actor=action?.actor,handle=text(actor?.handle),username=text(actor?.user?.username||actor?.username).toLowerCase();
+    if(action?.type!=='add'||!action.title||(!handle&&!username))return false;
+    const matches=[...(state.current?[state.current]:[]),...state.queue]
+      .filter(track=>track.title?.toLowerCase()===action.title.toLowerCase());
+    if(matches.length!==1)return false;
+    const track=matches[0],knownUser=track.requesterHandle?ctx.users?.get(track.requesterHandle):null;
+    if(track.requesterHandle&&handle&&track.requesterHandle!==handle)return false;
+    if(track.requesterUsername&&username&&track.requesterUsername.toLowerCase()!==username)return false;
+    if(track.requesterUsername&&actor?.user?.username&&track.requesterUsername.toLowerCase()!==text(actor.user.username).toLowerCase())return false;
+    if(knownUser?.username&&username&&text(knownUser.username).toLowerCase()!==username)return false;
+    const next={};
+    if(handle)next.requesterHandle=handle;
+    if(username)next.requesterUsername=username;
+    const name=text(actor?.name||actor?.user?.nick||username);
+    if(name)next.requester=name;
+    Object.assign(track,merge(track,next));
+    return true;
+  };
+  const confirmOwnAdd=actor=>{
+    if(!pendingAddUntil||Date.now()>pendingAddUntil||!sameIdentity(actor?.handle,actor?.user?.username||actor?.username))return false;
+    pendingAddUntil=0;ctx.clear(addConfirmationTimer);addConfirmationTimer=0;
+    setYoutubeStatus('Added to the YouTube playlist.',4000);
+    return true;
+  };
+  const removeTrack = (track, allowRequester=false) => {
     const key = track?.queueid;
-    if (!mutationReady() || !key || pendingRemovals.has(key)) return false;
+    if (!(mutationReady()||allowRequester&&startedBySelf(track)&&mutationAvailable()) || !key || pendingRemovals.has(key)) return false;
     const number = Number(key);
     const id = /^\d+$/.test(key) && Number.isSafeInteger(number) ? number : key;
     try {
@@ -145,6 +203,29 @@
       invalidate();
       return true;
     } catch { clearRemoval(key); return false; }
+  };
+  const youtubeNotice=(ok,message)=>ctx.showNotice?.({label:'YouTube',ok,rows:[message]});
+  ctx.youtubeControl=(action,value)=>{
+    if(action==='mute'){
+      ctx.youtubeVolume.set(0);youtubeNotice(true,'YouTube muted on this device.');return true;
+    }
+    if(action==='volume'){
+      const level=Number(value);
+      if(!Number.isInteger(level)||level<0||level>100){youtubeNotice(false,'Volume must be a whole number from 0 to 100.');return false;}
+      ctx.youtubeVolume.set(level);youtubeNotice(true,'YouTube volume set to '+level+'%.');return true;
+    }
+    if(action!=='next'&&action!=='stop')return false;
+    const current=state.current;
+    if(!current){youtubeNotice(false,'No YouTube track is playing.');return false;}
+    if(!current.queueid){youtubeNotice(false,'The current track has no removable queue ID.');return false;}
+    if(action==='stop'&&!hasRequesterIdentity(current)){youtubeNotice(false,'The room did not provide requester details for this track, so ownership cannot be verified.');return false;}
+    if(action==='stop'&&!startedBySelf(current)){youtubeNotice(false,'You can only stop a track you started.');return false;}
+    if(action==='next'&&!canManage){youtubeNotice(false,'Operator role required to skip the current track.');return false;}
+    if(!mutationAvailable()){youtubeNotice(false,explainMutation(action==='stop'));return false;}
+    const sent=removeTrack(current,action==='stop');
+    if(!sent){youtubeNotice(false,'YouTube control is unavailable right now.');return false;}
+    youtubeNotice(true,action==='next'?'Skip requested.':'Stop requested.');
+    return true;
   };
   ctx.requestYoutubePlaylist = requestPlaylist;
   // A request issued in custom view can reply while a native settings
@@ -197,10 +278,12 @@
       case 'play': {
         const incoming = toTrack(m);
         if (!valid(incoming)) return;
-        const index = state.queue.findIndex(t => same(t, incoming));
+        const queuedTrack=matchTrack(incoming,state.queue);
+        const index=queuedTrack?state.queue.indexOf(queuedTrack):-1;
         const queued = index === -1 ? null : state.queue.splice(index,1)[0];
         const changed = !same(current, incoming);
         state.current = merge(changed ? queued : merge(current,queued || {}), incoming);
+        confirmOwnAdd(incoming);
         hasPlaybackFrame = true;
         state.startedAt = Date.now() - (Number(m.time) || 0) * 1000;
         reconcileVolume(true);
@@ -251,9 +334,13 @@
       case 'add': {
         const t = toTrack(m);
         if (valid(t)) {
-          const i = state.queue.findIndex(q => same(q,t));
-          if (i >= 0) state.queue[i] = merge(state.queue[i],t);
-          else if (!same(current,t) && state.queue.length < MAX_QUEUE) state.queue.push(t);
+          if(same(current,t))state.current=merge(current,t);
+          else {
+            const queued=matchTrack(t,state.queue),i=queued?state.queue.indexOf(queued):-1;
+            if(i>=0)state.queue[i]=merge(state.queue[i],t);
+            else if(!same(current,t)&&state.queue.length<MAX_QUEUE)state.queue.push(t);
+          }
+          confirmOwnAdd(t);
         }
         invalidate();
         break;
@@ -274,6 +361,7 @@
   const reset = () => {
     state.current = null; state.queue = []; state.startedAt = 0; state.loaded = false;
     hasPlaybackFrame=false;panelActive=false;requestedSocket=null;lastRequestAt=-Infinity;requestBlockedUntil=0;lastMutationAt=-Infinity;mutationBlockedUntil=0;canManage=false;
+    pendingAddUntil=0;ctx.clear(addConfirmationTimer);addConfirmationTimer=0;setYoutubeStatus('');
     cancelRefresh(); clearRequest(); clearRemovals();
     ctx.emit('youtube-state',state);
   };
@@ -282,20 +370,34 @@
   // Invalidate the displayed snapshot without issuing a follow-up request.
   // Collapsed and native views never issue background playlist requests.
   ctx.subscribe('chat',m => {
-    if(m.stumble==='sysmsg'&&ctx.youtubeSystemAction?.(m.text))invalidate();
-    if(m.stumble==='sysmsg'&&(requestPending||Date.now()-Math.max(lastMutationAt,lastRequestAt)<15000)&&/too many|rate.limit|please wait|operator|permission|not allowed|denied/i.test(String(m.text))){requestBlockedUntil=mutationBlockedUntil=Date.now()+60000;clearRequest();cancelRefresh();dirty=true;ctx.emit('youtube-status','Room refused or limited a YouTube request. Wait 60s before trying again.');ctx.emit('youtube-state',state);}
+    if(m.stumble!=='sysmsg')return;
+    const action=ctx.youtubeSystemAction?.(m.text,false,m);
+    if(action){
+      const attributed=attachRequester(action);
+      if(action.type==='add')confirmOwnAdd(action.actor);
+      invalidate();
+      if(attributed)ctx.emit('youtube-state',state);
+    }
+    if((requestPending||Date.now()-Math.max(lastMutationAt,lastRequestAt)<15000)&&/too many|rate.limit|please wait|operator|permission|not allowed|denied/i.test(String(m.text))){
+      requestBlockedUntil=mutationBlockedUntil=Date.now()+60000;clearRequest();cancelRefresh();dirty=true;
+      pendingAddUntil=0;ctx.clear(addConfirmationTimer);addConfirmationTimer=0;
+      setYoutubeStatus('Room refused or limited a YouTube request. Wait 60s before trying again.');
+      ctx.emit('youtube-state',state);
+    }
   });
   ctx.youtubeAdd = (value) => {
     value = text(value);
-    if (!value || value.length>250 || !mutationReady()) {ctx.emit("youtube-status",explainMutation());return false;}
+    if (!value || value.length>250 || !mutationReady()) {setYoutubeStatus(explainMutation());return false;}
     const video = value.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([A-Za-z0-9_-]{11})/i);
     const start = value.match(/[?&](?:t|start)=([0-9]{1,6})/i);
     try {
       lastMutationAt=Date.now();cancelRefresh();
       ctx.roomSocket.send(JSON.stringify({ stumble: 'youtube', type: 'add', id: video ? video[1] : value, time: start ? Number(start[1]) : 0 }));
-      ctx.emit('youtube-status','Requested. Wait for the room to confirm.');
+      pendingAddUntil=Date.now()+15000;ctx.clear(addConfirmationTimer);
+      addConfirmationTimer=ctx.timeout(()=>{pendingAddUntil=0;addConfirmationTimer=0;},15000);
+      setYoutubeStatus('Request sent to room.',8000);
       invalidate(); return true;
-    } catch { return false; }
+    } catch { setYoutubeStatus('Unable to send the YouTube request.');return false; }
   };
 
   // ---- The brand mark: one small shape, recoloured by CSS (grey while nothing plays) ----
@@ -636,5 +738,5 @@
     return { rail, section, addForm:form, flyouts, setExpanded, setPlaylistActive, setAccess, canAccess:()=>canManage, closeFly, hideNotice };
   };
 
-  ctx.onCleanup(() => { cancelRefresh(); clearRequest(); clearRemovals(); state.current = null; state.queue = []; delete ctx.tickYoutube; delete ctx.isCustomYoutubeRequest; });
+  ctx.onCleanup(() => { cancelRefresh(); clearRequest(); clearRemovals();ctx.clear(addConfirmationTimer);setYoutubeStatus('');state.current = null; state.queue = []; delete ctx.tickYoutube; delete ctx.isCustomYoutubeRequest; });
 })();

@@ -11,7 +11,7 @@ test('sender colours and padding survive a legacy global tint',{skip:!available}
   await page.evaluate(()=>{
    const events={},el=(t,c,v)=>{const e=document.createElement(t);e.className=c;e.textContent=v||'';return e;};
    const root=document.body.attachShadow({mode:'open'});
-   root.innerHTML='<style>'+window.__SUI_THEME+'</style><div class="app" style="--dzv-message-color:red"><div class="log"></div></div>';
+   root.innerHTML='<style>'+window.__SUI_THEME+'</style><div class="app" style="--dzv-message-color:red"><div class="log"></div><div class="pm-line"><div class="pm-bubble" style="--sender-tint:#abcdef"><div class="pm-text">private</div></div></div><input class="chat-input"><input class="pm-input"></div>';
    window.DZVCommandText={commandLike:()=>false};
    window.__SUI_CTX={el,node:el,users:new Map([['1',{backgroundcolor:'#123456',messagetextcolor:'#ffffff',namebackgroundcolor:'#abcdef'}],['2',{backgroundcolor:'#654321'}]]),
     selfHandle:'1',ui:{log:root.querySelector('.log')},native:{member:()=>null,color:(m,k)=>m[k]||''},createAvatar:()=>el('span','avatar'),
@@ -21,16 +21,28 @@ test('sender colours and padding survive a legacy global tint',{skip:!available}
   const colors=await page.evaluate(()=>{
    const ctx=window.__SUI_CTX;
    for(const handle of ['1','2'])ctx.events.chat({stumble:'msg',handle,text:'test'});
-   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).getPropertyValue('--sender-tint'),getComputedStyle(e).backgroundColor,getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
+   return [...ctx.ui.log.querySelectorAll('.msg-text')].map(e=>[getComputedStyle(e.parentNode).getPropertyValue('--sender-tint'),getComputedStyle(e).padding,getComputedStyle(e.previousElementSibling).backgroundColor,getComputedStyle(e.previousElementSibling).color]);
   });
   assert.equal(await page.locator('.msg-body').first().evaluate(n=>getComputedStyle(n).padding),'7px');
   assert.match(await page.locator(".msg-body").first().evaluate(n=>getComputedStyle(n).backgroundImage),/linear-gradient/);
   const gradients=await page.locator('.msg-body').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundImage));
   assert.notEqual(...gradients);
   for(const gradient of gradients)assert.equal(gradient.match(/0[.]8\)/g)?.length,2);
+  const bubbleGradients=await page.locator('.msg-text').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundImage));
+  assert.ok(bubbleGradients.every(gradient=>gradient.startsWith('linear-gradient(180deg')));
+  assert.equal(bubbleGradients[0],bubbleGradients[1]);
+  assert.match(bubbleGradients[0],/rgb\(25, 27, 31\).*rgb\(0, 0, 0\)/);
+  const privateBubble=await page.locator('.pm-text').evaluate(n=>[getComputedStyle(n).backgroundImage,getComputedStyle(n).padding]);
+  assert.ok(privateBubble[0].startsWith('linear-gradient(180deg'));
+  assert.match(privateBubble[0],/rgb\(25, 27, 31\).*rgb\(0, 0, 0\)/);
+  assert.equal(privateBubble[1],'11px 14px');
+  const composerBackgrounds=await page.locator('.chat-input,.pm-input').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundImage));
+  assert.match(composerBackgrounds[0],/^linear-gradient/);
+  assert.equal(composerBackgrounds[1],'none');
+  assert.ok(composerBackgrounds.every(background=>!/#123456|#654321|#abcdef/i.test(background)));
   assert.deepEqual(colors,[
-    ['#654321','rgb(25, 27, 31)','11px 15px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
-    ['#123456','rgb(25, 27, 31)','11px 15px','rgb(171, 205, 239)','rgb(255, 255, 255)']
+    ['#654321','13px 17px','rgb(48, 51, 58)','rgb(255, 255, 255)'],
+    ['#123456','13px 17px','rgb(171, 205, 239)','rgb(255, 255, 255)']
   ]);
  } finally {await browser.close();}
 });

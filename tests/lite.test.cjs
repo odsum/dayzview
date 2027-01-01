@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-const source=fs.readFileSync(require.resolve('../lite.js'),'utf8'),composer=fs.readFileSync(require.resolve('../native-composer.js'),'utf8');
+const source=fs.readFileSync(require.resolve('../lite.js'),'utf8'),rpc=fs.readFileSync(require.resolve('../room-rpc.js'),'utf8'),composer=fs.readFileSync(require.resolve('../native-composer.js'),'utf8');
 const origin='https://stumblechat.com',pathname='/room/alpha';
 function harness({late=false,storageBlocked=false,unjoined=false,off=false,guest=false,noIdentity=false,artError=false,nativePublicBroken=false}={}){
   const sent=[],requests=[],notices=[],nativeAttempts=[],timers=new Map(),intervals=new Map(),listeners=new Map();
@@ -57,7 +57,7 @@ function harness({late=false,storageBlocked=false,unjoined=false,off=false,guest
   const sandbox=vm.createContext({window,document,crypto,location:{origin,pathname},console,Date,Event:class{},
     setTimeout:f=>{timers.set(++seq,f);return seq;},clearTimeout:id=>timers.delete(id),
     setInterval:f=>{intervals.set(++seq,f);return seq;},clearInterval:id=>intervals.delete(id)});
-  vm.runInContext(fs.readFileSync(require.resolve('../command-prefix.js'),'utf8'),sandbox);vm.runInContext(fs.readFileSync(require.resolve('../native-chat.js'),'utf8'),sandbox);vm.runInContext(composer,sandbox);vm.runInContext(source,sandbox);
+  vm.runInContext(fs.readFileSync(require.resolve('../command-prefix.js'),'utf8'),sandbox);vm.runInContext(fs.readFileSync(require.resolve('../native-chat.js'),'utf8'),sandbox);vm.runInContext(composer,sandbox);vm.runInContext(rpc,sandbox);vm.runInContext(source,sandbox);
   const settle=async()=>{for(let i=0;i<5;i++)await new Promise(setImmediate);};
   const runTick=async()=>{for(const f of intervals.values())f();await settle();};
   const frame=(text,stumble='msg')=>JSON.stringify({stumble,text});

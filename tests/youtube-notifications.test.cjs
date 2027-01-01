@@ -78,6 +78,9 @@ test('system parser supports native removal variants and never turns ordinary ch
  const h=fixture(),p=h.ctx.youtubeSystemAction;
  assert.equal(p('DJ Alice has removed a track from the YouTube playlist: Example').type,'remove');
  assert.equal(p('DJ Alice has removed YouTube track: Example').title,'Example');
+ assert.equal(p('DJ Alice (alice:11) has added YouTube track: Example').actor.handle,'11');
+ h.ctx.selfHandle='22';
+ assert.equal(p('You has added YouTube track: Example').actor.handle,'22');
  assert.equal(p('DJ Alice removed Example from the YouTube playlist.').title,'Example');
  assert.equal(p('YouTube track removed by DJ Alice: Example').name,'DJ Alice');
  assert.equal(p('DJ Alice removed a track from a SoundCloud playlist'),null);

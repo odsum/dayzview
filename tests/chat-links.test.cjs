@@ -22,27 +22,35 @@ test('shared URL cards are bounded, deduplicated, and strip sentence punctuation
  assert.equal(result[1].kind,'youtube');assert.equal(result[2].kind,'spotify');
 });
 
-test('composer preserves caret, filters emoji, validates Imgur and keeps disconnected drafts',()=>{
+test('composer handles mention pills, private-message commands, drafts, emoji, Imgur and YouTube commands',()=>{
  const fs=require('node:fs'),vm=require('node:vm');
  class Node{
   constructor(tag,cls,text){Object.assign(this,{tag,cls,textContent:text??'',value:'',children:[],attrs:{},events:{},selectionStart:0,selectionEnd:0,hidden:false,style:{setProperty(){}}});this.classList={contains:()=>false,add(){},remove(){}};}
   append(...children){for(const c of children){c.parentElement=this;this.children.push(c);}}
   replaceChildren(...children){this.children=[];this.append(...children);}
   setAttribute(key,value){this.attrs[key]=value;}
-  addEventListener(name,fn){this.events[name]=fn;}
-  dispatchEvent(e){this.events[e.type]?.(e);}
+  addEventListener(name,fn){(this.events[name]??=[]).push(fn);}
+  dispatchEvent(e){for(const fn of this.events[e.type]??[])fn(e);}
   focus(){} setSelectionRange(start,end){this.selectionStart=start;this.selectionEnd=end;}
   setRangeText(value,start,end){this.value=this.value.slice(0,start)+value+this.value.slice(end);this.setSelectionRange(start+value.length,start+value.length);}
   get childElementCount(){return this.children.length;}
   getBoundingClientRect(){return {left:0,top:0,right:420,height:400};}
  }
- const el=(...args)=>new Node(...args),sent=[];let connected=true;
- const ctx={users:new Map(),el,subscribe(){},listen(){},F:()=>({gamePrefix:'$'}),SUI:{send(m){if(!connected)return false;sent.push(m);return true;}}};
+ const el=(...args)=>new Node(...args),sent=[],youtubeCommands=[],youtubeAdds=[],privateSelections=[],privateOpens=[],privateSends=[],notices=[];
+ const users=new Map([['1',{nick:'Self',username:'self'}],['2',{nick:'Target Nick',username:'target'}]]);let connected=true;
+ const ctx={users,selfHandle:'1',el,subscribe(){},listen(){},F:()=>({gamePrefix:'$'}),youtubeControl:(...args)=>youtubeCommands.push(args),youtubeAdd:arg=>youtubeAdds.push(arg),
+  pm:{select(handle){privateSelections.push(handle);return users.has(handle);},send(handle,text){privateSends.push([handle,text]);return {ok:true};}},
+  privateMessage:handle=>privateOpens.push(handle),showNotice:notice=>notices.push(notice),
+  SUI:{send(m){if(!connected)return false;sent.push(m);return true;}}};
  const sandbox={window:{__SUI_CTX:ctx,DZVChatLinks:{links,classify,imageLink}},Event:class{constructor(type){this.type=type;}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../dock.js'),'utf8'),sandbox);
  const stage=el('div');const {dock}=ctx.buildDock();stage.append(dock);
  const all=(n)=>[n,...n.children.flatMap(all)],find=predicate=>all(dock).find(predicate),byClass=s=>find(n=>n.cls===s),byLabel=s=>find(n=>n.attrs['aria-label']===s);
  const input=byClass('chat-input');
+ input.value='@Tar';input.setSelectionRange(4,4);input.dispatchEvent({type:'input'});
+ const mentions=byClass('mention-pills'),mention=mentions.children[0];
+ assert.equal(mentions.hidden,false);assert.equal(mention.cls,'pill mention');assert.equal(mention.children[0].textContent,'@Target Nick');assert.equal(mention.children[1].textContent,'@target');
+ mention.onclick();assert.equal(input.value,'@target ');assert.equal(mentions.hidden,true);
  input.value='hello world';input.setSelectionRange(6,6);
  byLabel('Choose emoji').onclick();
  const search=byClass('chat-emoji-search');search.value='fire';search.dispatchEvent({type:'input'});
@@ -56,4 +64,13 @@ test('composer preserves caret, filters emoji, validates Imgur and keeps disconn
  assert.equal(draft,'hello 🔥world https://i.imgur.com/abcDE12.png ');
  connected=false;find(n=>n.tag==='form').onsubmit({preventDefault(){}});assert.equal(input.value,draft);assert.equal(sent.length,0);
  connected=true;find(n=>n.tag==='form').onsubmit({preventDefault(){}});assert.equal(sent.length,1);assert.equal(sent[0].stumble,'msg');assert.equal(sent[0].text,draft.trim());assert.equal(input.value,'');
+ for(const command of ['$youtube next','$youtube stop','$youtube mute','$youtube 42','$youtube volume 75']){input.value=command;find(n=>n.tag==='form').onsubmit({preventDefault(){}});}
+ input.value='$youtube https://youtu.be/ABCDEFGHIJK';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ assert.deepEqual(youtubeCommands,[['next'],['stop'],['mute'],['volume',42],['volume',75]]);
+ assert.deepEqual(youtubeAdds,['https://youtu.be/ABCDEFGHIJK']);
+ input.value='$privmsg @target';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ input.value='$privmsg @TARGET Hello there';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ assert.deepEqual(privateSelections,['2','2']);assert.deepEqual(privateOpens,['2','2']);assert.deepEqual(privateSends,[['2','Hello there']]);
+ input.value='$privmsg @missing hello';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
+ assert.equal(input.value,'$privmsg @missing hello');assert.match(notices.at(-1).rows[0],/not in this room/);
 });

@@ -6,7 +6,8 @@
   const read = (store,key) => {try{return window[store]?.getItem(key)??null;}catch{return null;}};
   const write = (key,value) => {try{if(value)window.sessionStorage.setItem(key,value);else window.sessionStorage.removeItem(key);}catch{}};
   const account = value => {const n=String(value??'').trim().toLowerCase();return /^[a-z0-9_.-]{2,32}$/.test(n)&&n!=='guest'?n:null;};
-  const waiting=new Map(), observers=new Map(), roster=new Map();
+  const rpc=window.DZVRoomRPC.create('lite');
+  const observers=new Map(), roster=new Map();
   let commandsSeen=0,repliesSeen=0,chatSent=0,chatFailed=0,chatUnavailable=0,settingsReady=false,playerMode=false,lastSettings=-Infinity;
   let destroyed=false, user=null, nick='', selfHandle=null, roomSocket=null, entered=null, cursor=0,
       epoch=0, entering=null, busy=false, status='Waiting for a signed-in room account', retryAt=0;
@@ -20,16 +21,7 @@
     entryQueued=true;Promise.resolve().then(()=>{entryQueued=false;void ensureEntered().catch(()=>{});});
   }
 
-  function ask(op,payload){
-    if(destroyed)return Promise.resolve({off:true});
-    return new Promise(resolve=>{
-      const id='lite-'+crypto.randomUUID();
-      const done=res=>{clearTimeout(timer);waiting.delete(id);resolve(res??{error:'No answer from the extension'});};
-      const timer=setTimeout(()=>done(),25000);
-      waiting.set(id,done);
-      window.postMessage({dayzview:'req',id,op,payload},location.origin);
-    });
-  }
+  const ask=rpc.ask;
   const onMessage=e=>{
     if(e.source!==window||e.origin!==location.origin)return;
     const d=e.data;
@@ -38,7 +30,6 @@
       if(!playerMode){window.DZVTitle?.hide();entered=null;entering=null;epoch++;retryAt=0;chat?.reset();}
       else kickEnter();
     }
-    if(d?.dayzview==='res')waiting.get(d.id)?.(d.res);
     if(d?.dayzview==='game-notice'&&playerMode&&read('localStorage','dayzview.gameNotifications')!=='false'&&user&&d.username===user&&d.reply?.ok&&typeof d.reply.text==='string'){
       toast(d.reply.text,{visual:d.reply.visual,label:labelOf(d.reply.action)});
     }
@@ -273,9 +264,8 @@
     if(roomSocket?.readyState===1)window.__SUI_PRESERVED={roomPath:location.pathname,socket:roomSocket,selfHandle,users:[...roster.entries()]};
     destroyed=true;epoch++;clearInterval(timer);clearInterval(discovery);clearTimeout(startup);composer?.destroy();chat?.destroy();restoreObserver();
     window.removeEventListener('message',onMessage);
-    for(const done of waiting.values())done({off:true});
     for(const [ws,handlers] of observers){try{ws.removeEventListener('message',handlers.message);ws.removeEventListener('close',handlers.close);}catch{}}
-    observers.clear();
+    observers.clear();rpc.close({off:true});
     host.remove();window.DZVTitle?.hide();window.DZVArt?.stop?.();delete window.DZV_LITE;
   }};
 })();

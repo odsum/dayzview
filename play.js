@@ -23,8 +23,9 @@
     if (entered === user) updateScene('?look',res.reply);
   };
 
-  const waiting = new Map();   // request id -> resolve
-  let seq=0,busy=false,entered=null,cursor=0,retryAt=0,epoch=0,settingsReady=false,playerAllowed=false,lastSettings=-Infinity,kickQueued=false;
+  const rpc=window.DZVRoomRPC.create('player',{schedule:ctx.timeout,cancel:ctx.clear});
+  const ask=rpc.ask;
+  let busy=false,entered=null,cursor=0,retryAt=0,epoch=0,settingsReady=false,playerAllowed=false,lastSettings=-Infinity,kickQueued=false;
   const kick=()=>{if(kickQueued||ctx.destroyed)return;kickQueued=true;Promise.resolve().then(()=>{kickQueued=false;void tick().catch(()=>{});});};
   let configured = null, blocked = 'Connecting to the game…', told = '';
 
@@ -43,15 +44,6 @@
       const r=d.reply;
       ctx.showNotice?.({label:ctx.wire.labelOf(r.action),ok:true,rows:r.text.split('\n'),visual:r.visual});
     }
-    if (d?.dayzview !== 'res') return;
-    waiting.get(d.id)?.(d.res);
-  });
-  const ask = (op, payload) => new Promise((resolve) => {
-    const id = 'player-'+crypto.randomUUID()+'-'+(++seq);
-    const done = (res) => { waiting.delete(id); ctx.clear(timer); resolve(res ?? { error: 'No answer from the extension' }); };
-    const timer = ctx.timeout(() => done(), 25000);
-    waiting.set(id, done);
-    window.postMessage({ dayzview: 'req', id, op, payload }, location.origin);
   });
 
   // The signed-in account is the player. Guests have no lasting name.
@@ -158,5 +150,5 @@
   ctx.interval(()=>void tick().catch(()=>{}),3000);
   window.postMessage({dayzview:'bot-settings-request'},location.origin);
   ctx.timeout(kick,100);
-  ctx.onCleanup(() => { window.DZVTitle?.hide(); leave();epoch++;for(const done of waiting.values())done({off:true});waiting.clear(); delete ctx.play; });
+  ctx.onCleanup(() => { window.DZVTitle?.hide(); leave();epoch++;rpc.close({off:true}); delete ctx.play; });
 })();

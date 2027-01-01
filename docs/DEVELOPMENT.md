@@ -17,7 +17,7 @@ the player panel. Game artwork uses stable engine identifiers; see
 | mode.js, observer-mode.js, panel-role.js | Host/player/observer boundaries |
 | bot.js, bot-policy.js | Native relay, command parsing, audience, rate limits and invitations |
 | bridge.js, bridge-settings.js, engine.js | Page-to-extension API and authoritative prefix/settings |
-| play.js, game.js, lite.js, native-composer.js, native-chat.js | Direct player commands, local replies, native-layout gameplay |
+| room-rpc.js, play.js, game.js, lite.js, native-composer.js, native-chat.js | Shared player request transport, direct commands, local replies and native-layout gameplay |
 | sidepanel.js, sidebar.js, member-filter.js | Player/operator panel routing, room appearance, member filters |
 | private-chat.js, private-inbox.js | Session-only native PM routing, conversations, unread count and private composer |
 | data.js, visuals.js, assets/ | Offline art registry, visual identity and artwork |

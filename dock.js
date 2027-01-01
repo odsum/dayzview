@@ -114,8 +114,12 @@
         .filter((u) => u.name && (u.name.toLowerCase().includes(needle)||u.mention.toLowerCase().includes(needle)))
         .slice(0, 12);
       mentions.replaceChildren(...matches.map((u) => {
-        const pill = el('button', 'pill mention', `@${u.name}${u.name!==u.mention?' · '+u.mention:''}`);
+        const pill = el('button', 'pill mention');
         pill.type = 'button';
+        pill.title = 'Mention @'+u.mention;
+        pill.setAttribute('aria-label','Mention '+u.name+' (@'+u.mention+')');
+        pill.append(el('span','mention-nick','@'+u.name));
+        if(u.name.toLowerCase()!==u.mention.toLowerCase())pill.append(el('small','mention-username','@'+u.mention));
         pill.onclick = () => {
           const value = input.value;
           const end=input.selectionStart??value.length;
@@ -234,8 +238,37 @@
     const send = (raw) => {
       const text = raw.trim();
       if (!text) return false;
+      const privateCommand = text.match(new RegExp(`^${escapeRe(prefix())}privmsg(?:\\s+([\\s\\S]+))?$`, 'i'));
+      if(privateCommand){
+        const args=privateCommand[1]?.trim()??'',match=args.match(/^@([^\s]+)(?:\s+([\s\S]+))?$/);
+        if(!match){ctx.showNotice?.({label:'Private message',ok:false,rows:['Use '+prefix()+'privmsg @username [message].']});return false;}
+        const username=match[1].toLowerCase();
+        const targets=[...users.entries()].filter(([handle,user])=>String(handle)!==String(ctx.selfHandle)&&Number(user.guest)!==1&&String(user.username||'').toLowerCase()===username);
+        if(targets.length!==1){ctx.showNotice?.({label:'Private message',ok:false,rows:[targets.length?'That username is ambiguous.':'That person is not in this room.']});return false;}
+        const [handle]=targets[0],body=match[2]?.trim();
+        if(typeof ctx.pm?.select!=='function'||typeof ctx.pm?.send!=='function'||typeof ctx.privateMessage!=='function'){
+          ctx.showNotice?.({label:'Private message',ok:false,rows:['Private messaging is unavailable in this view.']});return false;
+        }
+        if(!ctx.pm.select(handle)){ctx.showNotice?.({label:'Private message',ok:false,rows:['That person is no longer available.']});return false;}
+        ctx.privateMessage(handle);
+        if(body){
+          const result=ctx.pm.send(handle,body);
+          if(!result?.ok){ctx.showNotice?.({label:'Private message',ok:false,rows:[result?.error||'Could not send the private message.']});return false;}
+        }
+        return true;
+      }
       const youtube = text.match(new RegExp(`^${escapeRe(prefix())}youtube(?:\\s+(.+))?$`, 'i'));
-      if (youtube) { ctx.youtubeAdd(youtube[1]); return true; }
+      if (youtube) {
+        const arg=youtube[1]?.trim()??'';
+        if (/^(next|stop|mute)$/i.test(arg)) ctx.youtubeControl(arg.toLowerCase());
+        else {
+          const volume=/^(?:volume\s+|vol\s+)?(\d+)$/i.exec(arg);
+          if(volume)ctx.youtubeControl('volume',Number(volume[1]));
+          else if(/^(?:volume|vol)\b/i.test(arg))ctx.youtubeControl('volume',arg);
+          else ctx.youtubeAdd(arg||undefined);
+        }
+        return true;
+      }
       if (window.DZV_HOST_VIEW&&ctx.game?.commandOf(text)) { ctx.showNotice?.({label:'Host mode',ok:false,rows:['Turn bot mode off to play as your character.']}); return false; }
       if (ctx.play?.(text)) return true;                          // game commands never reach the room
       try{if(ctx.SUI.send({ stumble: 'msg', text })!==false)return true;}catch{}

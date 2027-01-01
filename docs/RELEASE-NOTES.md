@@ -1,3 +1,13 @@
+## Unreleased
+
+- Added padding to room-chat and private-message bubbles; inner message surfaces use a neutral dark-gray-to-black gradient while sender color remains on the outer frame.
+- Enlarged collapsed YouTube notifications and playback controls, then refined their sizing to better match the sidebar, including narrow screens.
+- Added `$youtube next`, requester-only `$youtube stop`, `$youtube mute`, and `$youtube <0–100>` / `$youtube volume <0–100>` controls to the message composer.
+- Preserved YouTube requester identity across sparse playback frames and server confirmations; request status now clears after confirmation or timeout.
+- Restyled the message @mention suggestions as nickname pills.
+- Added `$privmsg @username` to open a private conversation and `$privmsg @username message` to open it and send the message.
+- Consolidated player request correlation, timeouts, and teardown across the custom and native room layouts.
+
 ## 0.19.1 — Resident Goals
 
 The People list displays NPC goals alongside careers and relationships. Older engines keep the existing compact view. The matching engine adds career changes, friend warnings and crew setbacks.

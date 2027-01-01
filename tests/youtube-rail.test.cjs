@@ -30,10 +30,11 @@ function setup(session = new Map()){
  class Clock extends Date {static now(){return now;}}
  const slider=new Node('input');slider.value='100';
  const document={hidden:false,getElementById:id=>id==='youtube-volume-slider'?slider:null,querySelector:()=>null,createElementNS:(ns,tag)=>new Node(tag)};
- const ctx={el:(...a)=>new Node(...a),clamp:(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,Number(v))),users:new Map([['4',{nick:'DJ',username:'dj'}]]),selfHandle:'1',roomSocket:{readyState:1,send:data=>sent.push(JSON.parse(data))},
+ const notices=[],statuses=[],ctx={el:(...a)=>new Node(...a),clamp:(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,Number(v))),users:new Map([['1',{nick:'Me',username:'me'}],['4',{nick:'DJ',username:'dj'}]]),selfHandle:'1',roomSocket:{readyState:1,send:data=>sent.push(JSON.parse(data))},
   subscribe:(k,f)=>{const list=listeners.get(k)||[];list.push(f);listeners.set(k,list);},emit:(k,...a)=>{for(const f of listeners.get(k)||[])f(...a);},
   listen:(node,k,f)=>{node.events??={};node.events[k]=f;},onCleanup:f=>cleanups.push(f),
   timeout:(fn,ms)=>{timers.set(++seq,{fn,at:now+ms});return seq;},clear:id=>timers.delete(id),
+  showNotice:notice=>notices.push(notice),
   createAvatar:(name,user,cls)=>{const node=new Node('span',cls);node.dataset.username=user.username;node.dataset.avatar=String(user.avatar??'');return node;},
   iconButton:(name,label,cls)=>{const n=new Node('button',cls);n.title=label;n.dataset.icon=name;return n;},setIcon:(n,k)=>n.dataset.icon=k,setLabel:(n,l)=>n.title=l};
  let actual=100;
@@ -43,7 +44,8 @@ function setup(session = new Map()){
  const ui=ctx.buildYoutube(), slot=new Node('div','rail-slot');slot.getBoundingClientRect=()=>({height:600,top:0});slot.append(ui.rail,ui.flyouts);
  ui.setAccess(true);
  const frame=(type,body={})=>{ctx.emit('youtube',{stumble:'youtube',type,...body});ctx.tickYoutube(now);};
- return {ctx,ui,slot,document,window,slider,player,advance,frame,sent,session,get volume(){return actual;}};
+ ctx.subscribe('youtube-status',status=>statuses.push(status));
+ return {ctx,ui,slot,document,window,slider,player,advance,frame,sent,session,notices,statuses,get volume(){return actual;}};
 }
 const track=(queueid,title,username,id)=>({queueid,title,username,duration:120,...(id?{thumbnail:`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}:{})});
 test('native playlist request uses room websocket; queueid-only tracks render and first row is current',()=>{
@@ -90,6 +92,77 @@ test('fresh session default 20%, both range controls and native player sync, mut
  mute.click();assert.equal(replacement,37);
  h.slider.value='12';h.document.events.input({target:h.slider});assert.equal(range.value,'12');assert.equal(quick.value,'12');
  assert.equal(setup(h.session).volume,12);assert.equal(setup().volume,20);
+});
+test('YouTube chat controls mute, set volume, skip tracks, and stop only the current requester track',()=>{
+ const h=setup();
+ assert.equal(h.ctx.youtubeControl('mute'),true);assert.equal(h.volume,0);
+ assert.equal(h.ctx.youtubeControl('volume',42),true);assert.equal(h.volume,42);
+ assert.equal(h.ctx.youtubeControl('volume',101),false);assert.equal(h.volume,42);
+ h.frame('play',{id:'ABCDEFGHIJK',queueid:1,title:'Mine',username:'me'});
+ h.ui.setAccess(false);
+ assert.equal(h.ctx.youtubeControl('stop'),true);
+ assert.deepEqual(h.sent.at(-1),{stumble:'youtube',type:'remove',id:1});
+ assert.match(h.notices.at(-1).rows[0],/Stop requested/);
+
+ const other=setup();
+ other.frame('play',{id:'ABCDEFGHIJK',queueid:2,title:'Theirs',username:'dj',handle:'4'});
+ other.ui.setAccess(false);
+ assert.equal(other.ctx.youtubeControl('stop'),false);
+ assert.equal(other.sent.length,0);
+ assert.match(other.notices.at(-1).rows[0],/track you started/);
+ assert.equal(other.ctx.youtubeControl('next'),false);
+ assert.equal(other.sent.length,0);
+ assert.match(other.notices.at(-1).rows[0],/Operator role required/);
+
+ const operator=setup();
+ operator.frame('play',{id:'ABCDEFGHIJK',queueid:3,title:'Playing',username:'dj',handle:'4'});
+ assert.equal(operator.ctx.youtubeControl('next'),true);
+ assert.deepEqual(operator.sent.at(-1),{stumble:'youtube',type:'remove',id:3});
+});
+test('requester metadata survives sparse playback frames and server add confirmations',()=>{
+ const queued=setup();
+ queued.frame('add',{queueid:4,title:'Queued by me',requester:'Me'});
+ queued.frame('play',{title:'Queued by me'});
+ assert.equal(queued.ctx.youtube.current.queueid,'4');
+ assert.equal(queued.ctx.youtube.current.requesterHandle,'1');
+ queued.ui.setAccess(false);
+ assert.equal(queued.ctx.youtubeControl('stop'),true);
+ assert.deepEqual(queued.sent.at(-1),{stumble:'youtube',type:'remove',id:4});
+
+ const unknown=setup();
+ unknown.frame('play',{queueid:6,title:'Requester unavailable'});
+ unknown.ui.setAccess(false);
+ assert.equal(unknown.ctx.youtubeControl('stop'),false);
+ assert.match(unknown.notices.at(-1).rows[0],/requester details/);
+
+ const confirmed=setup();
+ confirmed.ctx.youtubeSystemAction=(_text,_frame,identity)=>({
+  type:'add',title:'Confirmed track',actor:{handle:identity.handle,name:'Me',user:{username:identity.username,nick:'Me'}}
+ });
+ assert.equal(confirmed.ctx.youtubeAdd('Confirmed track'),true);
+ assert.equal(confirmed.statuses.at(-1),'Request sent to room.');
+ confirmed.frame('play',{queueid:5,title:'Confirmed track'});
+ confirmed.ctx.emit('chat',{stumble:'sysmsg',text:'You added a YouTube track: Confirmed track',handle:'1',username:'me'});
+ assert.equal(confirmed.ctx.youtube.current.requesterHandle,'1');
+ assert.equal(confirmed.statuses.at(-1),'Added to the YouTube playlist.');
+ confirmed.advance(4000);
+ assert.equal(confirmed.statuses.at(-1),'');
+
+ const ambiguous=setup();
+ ambiguous.frame('play',{queueid:7,title:'Duplicate title'});
+ ambiguous.frame('add',{queueid:8,title:'Duplicate title',username:'dj',handle:'4'});
+ ambiguous.ctx.youtubeSystemAction=()=>({
+  type:'add',title:'Duplicate title',actor:{handle:'1',name:'Me',user:{username:'me',nick:'Me'}}
+ });
+ ambiguous.ctx.emit('chat',{stumble:'sysmsg',text:'You added Duplicate title'});
+ ambiguous.ui.setAccess(false);
+ assert.equal(ambiguous.ctx.youtube.current.requesterHandle,undefined);
+ assert.equal(ambiguous.ctx.youtubeControl('stop'),false,'ambiguous titles must not grant ownership');
+
+ const unanswered=setup();
+ assert.equal(unanswered.ctx.youtubeAdd('No confirmation'),true);
+ unanswered.advance(8000);
+ assert.equal(unanswered.statuses.at(-1),'','request status clears instead of remaining stale');
 });
 test('hover volume, click-to-add field, link parsing, permission limits and collapse cleanup',()=>{
  const h=setup(),rail=h.ui.rail,fly=h.ui.flyouts.querySelector('.yt-rail-popover'),form=h.ui.flyouts.querySelector('.yt-quick-add');

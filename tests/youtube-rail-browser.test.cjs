@@ -30,12 +30,17 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   await rail.hover();await fly.waitFor({state:'visible'});assert.equal(await form.isVisible(),false);
   assert.equal(await page.locator('.yt-rail-volume').inputValue(),'20');
   await rail.click();await form.waitFor({state:'visible'});
+  assert.equal((await form.locator('button').boundingBox()).width,56);
   await form.locator('input').fill('Example search');await form.locator('input').press('Enter');
   assert.equal(await page.evaluate(()=>sent.some(m=>m.type==='add'&&m.id==='Example search')),true);
   await fly.waitFor({state:'hidden'});
   await page.evaluate(()=>{fixture.ctx.emit('youtube',{type:'play',id:'ABCDEFGHIJK',queueid:1,title:'Example track',username:'DJ'});fixture.ctx.tickYoutube();});
   await notice.waitFor({state:'visible'});
   assert.match(await notice.textContent(),/Example track.*Queued by DJ/);
+  assert.equal((await notice.boundingBox()).width,450);
+  assert.equal((await notice.locator('.yt-thumb').boundingBox()).width,126);
+  assert.equal(await notice.locator('.yt-notice-meta b').evaluate(n=>getComputedStyle(n).fontSize),'22px');
+  assert.equal((await page.locator('.yt-volume-pill .ibtn').first().boundingBox()).width,50);
   for(const width of [800,375,240]){
    await page.setViewportSize({width,height:500});
    await page.mouse.move(width-2,2);await rail.hover();await fly.waitFor({state:'visible'});

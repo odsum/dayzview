@@ -42,10 +42,13 @@ test('actual service worker registers scoped bot scripts, restores full/lite mod
   const sync=()=>new Promise(resolve=>message({op:'sync-mode'},{id:'extension'},resolve));
   assert.equal((await sync()).ok,true);
   assert.deepEqual([...registered.map(s=>s.id)].sort(),['dayzview-bridge','dayzview-page','dayzview-room-session']);
+  const player=registered.find(s=>s.id==='dayzview-page');
+  assert.ok(player.js.indexOf('room-rpc.js')<player.js.indexOf('play.js'));
   cfg.botEnabled=true;assert.equal((await sync()).ok,true);
   const bot=registered.find(s=>s.id==='dayzview-bot'),normal=registered.find(s=>s.id==='dayzview-page');
   assert.ok(bot);assert.deepEqual(Array.from(normal.excludeMatches),Array.from(bot.matches));
-  assert.ok(bot.js.includes('main.js')&&!bot.js.includes('play.js'));
+  assert.ok(bot.js.includes('main.js')&&!bot.js.includes('play.js')&&!bot.js.includes('room-rpc.js'));
+  assert.ok(!normal.js.includes('room-rpc.js'));
   assert.ok(normal.js.includes('observer-mode.js')&&!normal.js.includes('play.js'));
   assert.equal(modes.get(1),'bot-full');assert.equal(modes.get(2),'observer');
   // A document whose literal URL missed the exact dynamic match is initially
@@ -82,6 +85,8 @@ test('actual service worker registers scoped bot scripts, restores full/lite mod
   cfg.botEnabled=false;assert.equal((await sync()).ok,true);
   assert.equal(modes.get(1),'full');assert.equal(modes.get(2),'full');assert.ok(!registered.some(s=>s.id==='dayzview-bot'));
   cfg.customUI=false;await sync();assert.equal(modes.get(1),'lite');assert.equal(modes.get(2),'lite');
+  const lite=registered.find(s=>s.id==='dayzview-lite');
+  assert.ok(lite.js.indexOf('room-rpc.js')<lite.js.indexOf('lite.js'));
   cfg.enabled=false;await sync();assert.equal(registered.length,0);assert.equal(modes.get(1),'off');
   cfg.enabled=true;cfg.customUI=true;await sync();assert.equal(modes.get(1),'full');
 });
