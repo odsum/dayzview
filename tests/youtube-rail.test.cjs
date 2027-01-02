@@ -98,21 +98,22 @@ test('YouTube chat controls mute, set volume, skip tracks, and stop only the cur
  assert.equal(h.ctx.youtubeControl('mute'),true);assert.equal(h.volume,0);
  assert.equal(h.ctx.youtubeControl('volume',42),true);assert.equal(h.volume,42);
  assert.equal(h.ctx.youtubeControl('volume',101),false);assert.equal(h.volume,42);
+ assert.match(h.statuses.at(-1),/whole number/);
  h.frame('play',{id:'ABCDEFGHIJK',queueid:1,title:'Mine',username:'me'});
  h.ui.setAccess(false);
  assert.equal(h.ctx.youtubeControl('stop'),true);
  assert.deepEqual(h.sent.at(-1),{stumble:'youtube',type:'remove',id:1});
- assert.match(h.notices.at(-1).rows[0],/Stop requested/);
+ assert.match(h.statuses.at(-1),/Stop requested/);assert.equal(h.notices.length,0);
 
  const other=setup();
  other.frame('play',{id:'ABCDEFGHIJK',queueid:2,title:'Theirs',username:'dj',handle:'4'});
  other.ui.setAccess(false);
  assert.equal(other.ctx.youtubeControl('stop'),false);
  assert.equal(other.sent.length,0);
- assert.match(other.notices.at(-1).rows[0],/track you started/);
+ assert.match(other.statuses.at(-1),/track you started/);
  assert.equal(other.ctx.youtubeControl('next'),false);
  assert.equal(other.sent.length,0);
- assert.match(other.notices.at(-1).rows[0],/Operator role required/);
+ assert.match(other.statuses.at(-1),/Operator role required/);assert.equal(other.notices.length,0);
 
  const operator=setup();
  operator.frame('play',{id:'ABCDEFGHIJK',queueid:3,title:'Playing',username:'dj',handle:'4'});
@@ -133,7 +134,7 @@ test('requester metadata survives sparse playback frames and server add confirma
  unknown.frame('play',{queueid:6,title:'Requester unavailable'});
  unknown.ui.setAccess(false);
  assert.equal(unknown.ctx.youtubeControl('stop'),false);
- assert.match(unknown.notices.at(-1).rows[0],/requester details/);
+ assert.match(unknown.statuses.at(-1),/requester details/);assert.equal(unknown.notices.length,0);
 
  const confirmed=setup();
  confirmed.ctx.youtubeSystemAction=(_text,_frame,identity)=>({

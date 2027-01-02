@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "DAYZVIEW",
-  "version": "0.19.2",
-  "version_name": "0.19.2",
-  "description": "Modern StumbleChat room UI: Smart Grid, Pinch & Squeeze, private inbox, YouTube controls and optional HU$TLE City.",
+  "version": "0.19.3",
+  "version_name": "0.19.3",
+  "description": "Modern StumbleChat room UI: Smart Grid, Pinch & Squeeze, private inbox, YouTube controls and optional HU$TLECity RPG.",
   "permissions": [
     "storage",
     "scripting",

@@ -1,14 +1,23 @@
-## Unreleased
+
+## 0.19.3
+- Centered the bottom media-control icons in the collapsed sidebar to align with the upper rail icons.
+- Reduced the collapsed YouTube controls popup by about 20%, including its playback controls and quick-add form.
+- Restyled the camera-overlay level pill with a transparent white outline and removed the numeric health and XP pills from camera hover.
+- Placed the health and experience rings side by side beside the level pill; ring hover exposes browser-native tooltips with current values.
+- Limited the Home garage to cars the player owns; dealership and unowned-car listings no longer appear there.
+- Limited the Street Market listings to Downtown; local shops remain available in their respective districts.
+- Kept room and YouTube control feedback out of game notifications.
+
+## 0.19.2 - Back to manual fixes.
 
 - Added padding to room-chat and private-message bubbles; inner message surfaces use a neutral dark-gray-to-black gradient while sender color remains on the outer frame.
-- Enlarged collapsed YouTube notifications and playback controls, then refined their sizing to better match the sidebar, including narrow screens.
+- Enlarged collapsed YouTube notificationsf and playback controls, then refined their sizing to better match the sidebar, including narrow screens.
 - Added `$youtube next`, requester-only `$youtube stop`, `$youtube mute`, and `$youtube <0–100>` / `$youtube volume <0–100>` controls to the message composer.
 - Preserved YouTube requester identity across sparse playback frames and server confirmations; request status now clears after confirmation or timeout.
 - Restyled the message @mention suggestions as nickname pills.
 - Added `$privmsg @username` to open a private conversation and `$privmsg @username message` to open it and send the message.
 - Consolidated player request correlation, timeouts, and teardown across the custom and native room layouts.
 
-## 0.19.1 — Resident Goals
 
 The People list displays NPC goals alongside careers and relationships. Older engines keep the existing compact view. The matching engine adds career changes, friend warnings and crew setbacks.
 

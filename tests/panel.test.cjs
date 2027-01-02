@@ -64,6 +64,7 @@ test('side panel reads server district, renders live market art and preserves di
   const button=cmd=>descendants(body).find(n=>n.dataset.cmd===cmd);
   await listeners.click({target:button('shop')});await pause(160);
   assert.ok(main.text.includes('Server Espresso'));assert.ok(main.text.includes('$19'));assert.ok(main.text.includes('3 in stock'));
+  assert.doesNotMatch(main.text,/Street Market/);
   assert.ok(descendants(main).some(n=>n.src?.endsWith('items/coffee.webp')));
   await listeners.click({target:button('buy coffee')});await pause(160);
   assert.ok(reply.text.includes('Server Espresso'));assert.equal(focusName.textContent,'Double Espresso');assert.equal(where.textContent,'Little Italy');
@@ -73,6 +74,16 @@ test('side panel reads server district, renders live market art and preserves di
   await listeners.click({target:nav.children.find(n=>n.dataset.tab==='Home')});await pause(160);
   assert.match(main.text,/HOUSE VAULT/);assert.match(main.text,/Basic alarm/);assert.match(main.text,/Police detail/);
   assert.ok(button('home alarm'));assert.ok(button('home police'));assert.ok(button('vault deposit 50'));
+  marketState.home={home:{id:1,name:'Market Loft',district:'market',districtName:'Little Italy',here:true,vault:200,valuables:[],capacity:12},
+    garage:{owned:[{code:7,key:'city-sport',name:'Owned Roadster',property:'Market Loft'}],catalog:[{key:'city-compact',name:'Unowned Commuter',price:500,level:1,security:1,stock:2}],shop:{name:'Motor Row',district:'docks'}},
+    bag:[],gear:{items:[]},incidents:[],vaults:[]};
+  storageHook({},'session');await pause(180);
+  const garage=descendants(main).find(n=>n.dataset.section==='Home:Garage');
+  assert.ok(garage);assert.match(garage.text,/Owned Roadster/);assert.ok(button('car park 7'));assert.ok(button('car sell 7'));
+  assert.doesNotMatch(garage.text,/Motor Row|Unowned Commuter|Buy/);
+  marketState.home={...marketState.home,garage:{...marketState.home.garage,owned:[]}};storageHook({},'session');await pause(180);
+  const emptyGarage=descendants(main).find(n=>n.dataset.section==='Home:Garage');
+  assert.match(emptyGarage.text,/Garage · 0/);assert.equal(emptyGarage.children[1].children.length,0);
   marketState.home={home:{id:1,name:'Market Loft',district:'market',districtName:'Little Italy',here:false,vault:200,valuables:[],capacity:12},carrier:{used:0,capacity:1},gear:{items:[]},incidents:[],vaults:[
     {code:1,name:'Market Loft',district:'market',here:false,home:true,used:0,capacity:12,items:[]},
     {code:2,name:'Harbour Storage Unit',district:'docks',here:true,home:false,used:1,capacity:12,items:[{key:'bat',name:'Louisville Slugger',code:5,slot:'weapon',quantity:1,condition:74}]}]};

@@ -28,9 +28,11 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   });
   const rail=page.locator('.yt-rail'),fly=page.locator('.yt-rail-popover'),form=page.locator('.yt-quick-add'),notice=page.locator('.yt-rail-notice');
   await rail.hover();await fly.waitFor({state:'visible'});assert.equal(await form.isVisible(),false);
+  assert.equal((await fly.boundingBox()).width,360);
   assert.equal(await page.locator('.yt-rail-volume').inputValue(),'20');
   await rail.click();await form.waitFor({state:'visible'});
-  assert.equal((await form.locator('button').boundingBox()).width,56);
+  assert.equal((await form.locator('.ibtn').boundingBox()).width,40);
+  assert.equal((await form.locator('button').boundingBox()).width,40);
   await form.locator('input').fill('Example search');await form.locator('input').press('Enter');
   assert.equal(await page.evaluate(()=>sent.some(m=>m.type==='add'&&m.id==='Example search')),true);
   await fly.waitFor({state:'hidden'});
@@ -40,7 +42,7 @@ test('YouTube rail hover, add, collapsed announcement and responsive popover bou
   assert.equal((await notice.boundingBox()).width,450);
   assert.equal((await notice.locator('.yt-thumb').boundingBox()).width,126);
   assert.equal(await notice.locator('.yt-notice-meta b').evaluate(n=>getComputedStyle(n).fontSize),'22px');
-  assert.equal((await page.locator('.yt-volume-pill .ibtn').first().boundingBox()).width,50);
+  assert.equal((await page.locator('.yt-volume-pill .ibtn').first().boundingBox()).width,40);
   for(const width of [800,375,240]){
    await page.setViewportSize({width,height:500});
    await page.mouse.move(width-2,2);await rail.hover();await fly.waitFor({state:'visible'});

@@ -153,10 +153,11 @@ function market() {
   for(const l of listings.filter(x=>!x.mine)){const g=grouped.get(l.key)??{...l,qty:0,sellers:0};g.sellers++;g.price=Math.min(g.price,l.price);g.qty+=l.quantity??1;grouped.set(l.key,g);}
   const quickCards=[...grouped.values()].filter(g=>g.qty>1).map(g=>card({gem:dollar(g.price),art:A.ref('item',g.key),title:g.name+' ×'+g.qty,note:'From '+dollar(g.price)+' · '+g.sellers+' seller'+(g.sellers===1?'':'s'),actions:[board.here?act('Quick buy','market take '+g.key+' '+g.price):act('Go Downtown','go downtown')]}));
   const marketCards=listings.map(i=>card({gem:dollar(i.price),art:A.ref('item',i.key),title:'#'+i.code+' '+i.name+' ×'+(i.quantity??1),note:(i.pawn?'PAWN STOCK · ': '')+i.seller+' · '+i.condition+'% condition'+(i.upgrade?' · '+i.upgrade:''),actions:[i.mine?act('Remove sale','market cancel '+i.code):board.here?act('Buy listing','market buy '+i.code):act('Go Downtown','go downtown')]}));
-  return [storeHeading('Street Market','street-market',!!board),
+  const streetMarketHere=district==='downtown';
+  return [...(streetMarketHere?[storeHeading('Street Market','street-market',!!board),
     row(act('Browse listings','market'),...(!board?.here?[act('Go Downtown','go downtown')]:[])),
     text('Used goods · player sales pay the seller; pawn stock pays the shop.'),
-    ...quickCards,...marketCards,...(!marketCards.length?[text('No active listings.')]:[]),
+    ...quickCards,...marketCards,...(!marketCards.length?[text('No active listings.')]:[])]:[]),
     el('h2','','Sell or pawn'),row(jump('Open inventory','You')),text('Sell at your price or pawn for instant cash. Pawned goods appear here as used stock.'),
     el('h2','','Local shops'),row(act('Refresh stock','shop')),text(live?'Last server inventory snapshot.':'Catalogue base values; refresh for actual shop prices and stock.'),
     ...(groups.size ? [...groups.values()].flatMap(g=>[storeHeading(g.name,g.key,live),el('div','grid',...g.goods.map(i=>goodsCard(i,live)))]) : [text('No goods listed here. Choose another district above.')])];
@@ -272,10 +273,7 @@ function homeDashboard(){
 function garagePanel(){
  const g=playerSummary?.home?.garage;if(!g)return text('Connect to the updated engine to see your garage.');
  return accordion('Home:Garage','Garage · '+g.owned.length,[
-   text(g.owned.length?'Vehicle owned · travel cooldown removed':'Own a home to purchase a car.'),
-   ...g.owned.map(v=>card({art:A.ref('item',v.key),title:'#'+v.code+' '+v.name,note:v.property,actions:[act('Park at home','car park '+v.code),act('Sell','car sell '+v.code)]})),
-   card({art:A.ref('business','dealership'),title:'Motor Row',note:g.shop?.name??'Closed',actions:g.shop?[act('Visit','go '+g.shop.district)]:[]}),
-   ...g.catalog.map(v=>card({art:A.ref('item',v.key),title:v.name,gem:dollar(v.price),level:v.level,note:'Security '+v.security+' · '+(v.stock??'—')+' in stock',actions:[act('Buy','car buy '+v.key)]}))
+   ...g.owned.map(v=>card({art:A.ref('item',v.key),title:'#'+v.code+' '+v.name,note:v.property,actions:[act('Park at home','car park '+v.code),act('Sell','car sell '+v.code)]}))
  ],true);
 }
 function estate(){

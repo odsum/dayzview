@@ -150,6 +150,13 @@ test('confirmed camera close has actor and target; ordinary messages and connect
  h.moderate({stumble:'closed',handle:'22'});assert.equal(h.log.children.length,1);
  h.message("DJ Alice closed Boss Bob's camera.");assert.equal(h.log.children[0].className,'msg');
 });
+test('room feedback renders outside the game-notification card path',()=>{
+ const h=fixture();
+ h.ctx.showRoomNotice({label:'YouTube',ok:false,rows:['Close request failed.']});
+ assert.match(h.log.children[0].className,/room-notice-card/);
+ assert.doesNotMatch(h.log.children[0].className,/note-card/);
+ assert.match(h.log.children[0].textContent,/YouTube.*Close request failed/);
+});
 test('normal message duration defaults to twenty seconds and respects custom setting',()=>{
  const h=fixture();h.message('hello');const row=h.log.children[0];
  assert.equal(h.ctx.expiry.get(row).at,30000);

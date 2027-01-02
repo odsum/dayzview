@@ -62,11 +62,13 @@ test('visual polish CSS keeps complete nicknames, compact rings, dark background
  assert.match(theme,/\.cam \.cam-level\{position:relative;grid-column:1;grid-row:1 \/ -1;[^}]*justify-self:start;align-self:start;flex-direction:column/);
  assert.match(theme,/\.cam-ring \.ring-progress\{[^}]*stroke-dashoffset:calc\(100 - var\(--pct,0\)\)/);
  assert.match(theme,/--chat-avatar-size: clamp\(36px, 5vw, 48px\)/);
+ assert.match(theme,/\.msg-avatar \{[^}]*box-shadow: 0 3px 10px #0006/);
  assert.match(theme,/\.msg-body \{[^}]*padding: 7px;[^}]*box-shadow: 0 3px 10px #0006/);
  assert.match(theme,/\.app\.district-background\{background-image:linear-gradient\(#080d13a3,#080d13bf\),var\(--district-art\)/);
  assert.match(theme,/\.cams \{[^}]*padding: 0/);
  assert.match(theme,/--room-side-inset: 0px/);
  assert.match(theme,/--room-gap: 5px/);
+ assert.match(theme,/\.side:not\(\.expanded\) \.media\{width:100%;align-items:center\}/);
  assert.match(theme,/\.cam-action-pill[^}]*border:1px solid/);
  assert.match(theme,/\.cam-location \.icon\{width:calc\(var\(--cam-loc,9px\) \+ 4px\)/);
  assert.match(news,/\.paper\{[^}]*background:#10171e/);

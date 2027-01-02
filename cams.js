@@ -368,7 +368,7 @@
     const label=p?'LV '+p.level:'';
     cam.levelBadge.hidden=!label;
     if(cam.levelText.textContent!==label)cam.levelText.textContent=label;
-    for(const [ring,value,label] of [[cam.health,p?.health,'Health'],[cam.xp,p?.xp,'XP']]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',Math.min(100,value));ring.classList.toggle('boosted',label==='Health'&&value>100);ring.title=label+' '+value+'%';ring.setAttribute('aria-label',ring.title);}}
+    for(const [ring,value,label,current,total] of [[cam.health,p?.health,'Health',p?.healthValue,p?.maxHealth],[cam.xp,p?.xp,'Experience',p?.experience,p?.nextLevelAt]]){ring.hidden=value==null;if(value!=null){ring.style.setProperty('--pct',Math.min(100,value));ring.classList.toggle('boosted',label==='Health'&&value>100);ring.title=label+': '+value+'%'+(current!=null&&total!=null?' ('+current+'/'+total+')':'');ring.setAttribute('aria-label',ring.title);}}
     cam.healthValue.textContent=p?.healthValue!=null&&p?.maxHealth!=null?p.healthValue+'/'+p.maxHealth:(p?.health==null?'':p.health+'%');
     cam.xpValue.textContent=p?.experience!=null&&p?.nextLevelAt!=null?p.experience+'/'+p.nextLevelAt:(p?.xp==null?'':p.xp+'%');
     cam.location.hidden=!p?.district;

@@ -204,27 +204,27 @@
       return true;
     } catch { clearRemoval(key); return false; }
   };
-  const youtubeNotice=(ok,message)=>ctx.showNotice?.({label:'YouTube',ok,rows:[message]});
+  const youtubeNotice=message=>setYoutubeStatus(message,5000);
   ctx.youtubeControl=(action,value)=>{
     if(action==='mute'){
-      ctx.youtubeVolume.set(0);youtubeNotice(true,'YouTube muted on this device.');return true;
+      ctx.youtubeVolume.set(0);youtubeNotice('YouTube muted on this device.');return true;
     }
     if(action==='volume'){
       const level=Number(value);
-      if(!Number.isInteger(level)||level<0||level>100){youtubeNotice(false,'Volume must be a whole number from 0 to 100.');return false;}
-      ctx.youtubeVolume.set(level);youtubeNotice(true,'YouTube volume set to '+level+'%.');return true;
+      if(!Number.isInteger(level)||level<0||level>100){youtubeNotice('Volume must be a whole number from 0 to 100.');return false;}
+      ctx.youtubeVolume.set(level);youtubeNotice('YouTube volume set to '+level+'%.');return true;
     }
     if(action!=='next'&&action!=='stop')return false;
     const current=state.current;
-    if(!current){youtubeNotice(false,'No YouTube track is playing.');return false;}
-    if(!current.queueid){youtubeNotice(false,'The current track has no removable queue ID.');return false;}
-    if(action==='stop'&&!hasRequesterIdentity(current)){youtubeNotice(false,'The room did not provide requester details for this track, so ownership cannot be verified.');return false;}
-    if(action==='stop'&&!startedBySelf(current)){youtubeNotice(false,'You can only stop a track you started.');return false;}
-    if(action==='next'&&!canManage){youtubeNotice(false,'Operator role required to skip the current track.');return false;}
-    if(!mutationAvailable()){youtubeNotice(false,explainMutation(action==='stop'));return false;}
+    if(!current){youtubeNotice('No YouTube track is playing.');return false;}
+    if(!current.queueid){youtubeNotice('The current track has no removable queue ID.');return false;}
+    if(action==='stop'&&!hasRequesterIdentity(current)){youtubeNotice('The room did not provide requester details for this track, so ownership cannot be verified.');return false;}
+    if(action==='stop'&&!startedBySelf(current)){youtubeNotice('You can only stop a track you started.');return false;}
+    if(action==='next'&&!canManage){youtubeNotice('Operator role required to skip the current track.');return false;}
+    if(!mutationAvailable()){youtubeNotice(explainMutation(action==='stop'));return false;}
     const sent=removeTrack(current,action==='stop');
-    if(!sent){youtubeNotice(false,'YouTube control is unavailable right now.');return false;}
-    youtubeNotice(true,action==='next'?'Skip requested.':'Stop requested.');
+    if(!sent){youtubeNotice('YouTube control is unavailable right now.');return false;}
+    youtubeNotice(action==='next'?'Skip requested.':'Stop requested.');
     return true;
   };
   ctx.requestYoutubePlaylist = requestPlaylist;

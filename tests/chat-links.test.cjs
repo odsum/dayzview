@@ -36,11 +36,11 @@ test('composer handles mention pills, private-message commands, drafts, emoji, I
   get childElementCount(){return this.children.length;}
   getBoundingClientRect(){return {left:0,top:0,right:420,height:400};}
  }
- const el=(...args)=>new Node(...args),sent=[],youtubeCommands=[],youtubeAdds=[],privateSelections=[],privateOpens=[],privateSends=[],notices=[];
+ const el=(...args)=>new Node(...args),sent=[],youtubeCommands=[],youtubeAdds=[],privateSelections=[],privateOpens=[],privateSends=[],roomNotices=[],gameNotices=[];
  const users=new Map([['1',{nick:'Self',username:'self'}],['2',{nick:'Target Nick',username:'target'}]]);let connected=true;
  const ctx={users,selfHandle:'1',el,subscribe(){},listen(){},F:()=>({gamePrefix:'$'}),youtubeControl:(...args)=>youtubeCommands.push(args),youtubeAdd:arg=>youtubeAdds.push(arg),
   pm:{select(handle){privateSelections.push(handle);return users.has(handle);},send(handle,text){privateSends.push([handle,text]);return {ok:true};}},
-  privateMessage:handle=>privateOpens.push(handle),showNotice:notice=>notices.push(notice),
+  privateMessage:handle=>privateOpens.push(handle),showRoomNotice:notice=>roomNotices.push(notice),showNotice:notice=>gameNotices.push(notice),
   SUI:{send(m){if(!connected)return false;sent.push(m);return true;}}};
  const sandbox={window:{__SUI_CTX:ctx,DZVChatLinks:{links,classify,imageLink}},Event:class{constructor(type){this.type=type;}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../dock.js'),'utf8'),sandbox);
@@ -63,6 +63,7 @@ test('composer handles mention pills, private-message commands, drafts, emoji, I
  const draft=input.value;
  assert.equal(draft,'hello 🔥world https://i.imgur.com/abcDE12.png ');
  connected=false;find(n=>n.tag==='form').onsubmit({preventDefault(){}});assert.equal(input.value,draft);assert.equal(sent.length,0);
+ assert.match(roomNotices.at(-1).rows[0],/draft is kept/);assert.equal(gameNotices.length,0);
  connected=true;find(n=>n.tag==='form').onsubmit({preventDefault(){}});assert.equal(sent.length,1);assert.equal(sent[0].stumble,'msg');assert.equal(sent[0].text,draft.trim());assert.equal(input.value,'');
  for(const command of ['$youtube next','$youtube stop','$youtube mute','$youtube 42','$youtube volume 75']){input.value=command;find(n=>n.tag==='form').onsubmit({preventDefault(){}});}
  input.value='$youtube https://youtu.be/ABCDEFGHIJK';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
@@ -72,5 +73,5 @@ test('composer handles mention pills, private-message commands, drafts, emoji, I
  input.value='$privmsg @TARGET Hello there';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
  assert.deepEqual(privateSelections,['2','2']);assert.deepEqual(privateOpens,['2','2']);assert.deepEqual(privateSends,[['2','Hello there']]);
  input.value='$privmsg @missing hello';find(n=>n.tag==='form').onsubmit({preventDefault(){}});
- assert.equal(input.value,'$privmsg @missing hello');assert.match(notices.at(-1).rows[0],/not in this room/);
+ assert.equal(input.value,'$privmsg @missing hello');assert.match(roomNotices.at(-1).rows[0],/not in this room/);assert.equal(gameNotices.length,0);
 });

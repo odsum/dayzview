@@ -241,19 +241,19 @@
       const privateCommand = text.match(new RegExp(`^${escapeRe(prefix())}privmsg(?:\\s+([\\s\\S]+))?$`, 'i'));
       if(privateCommand){
         const args=privateCommand[1]?.trim()??'',match=args.match(/^@([^\s]+)(?:\s+([\s\S]+))?$/);
-        if(!match){ctx.showNotice?.({label:'Private message',ok:false,rows:['Use '+prefix()+'privmsg @username [message].']});return false;}
+        if(!match){ctx.showRoomNotice?.({label:'Private message',ok:false,rows:['Use '+prefix()+'privmsg @username [message].']});return false;}
         const username=match[1].toLowerCase();
         const targets=[...users.entries()].filter(([handle,user])=>String(handle)!==String(ctx.selfHandle)&&Number(user.guest)!==1&&String(user.username||'').toLowerCase()===username);
-        if(targets.length!==1){ctx.showNotice?.({label:'Private message',ok:false,rows:[targets.length?'That username is ambiguous.':'That person is not in this room.']});return false;}
+        if(targets.length!==1){ctx.showRoomNotice?.({label:'Private message',ok:false,rows:[targets.length?'That username is ambiguous.':'That person is not in this room.']});return false;}
         const [handle]=targets[0],body=match[2]?.trim();
         if(typeof ctx.pm?.select!=='function'||typeof ctx.pm?.send!=='function'||typeof ctx.privateMessage!=='function'){
-          ctx.showNotice?.({label:'Private message',ok:false,rows:['Private messaging is unavailable in this view.']});return false;
+          ctx.showRoomNotice?.({label:'Private message',ok:false,rows:['Private messaging is unavailable in this view.']});return false;
         }
-        if(!ctx.pm.select(handle)){ctx.showNotice?.({label:'Private message',ok:false,rows:['That person is no longer available.']});return false;}
+        if(!ctx.pm.select(handle)){ctx.showRoomNotice?.({label:'Private message',ok:false,rows:['That person is no longer available.']});return false;}
         ctx.privateMessage(handle);
         if(body){
           const result=ctx.pm.send(handle,body);
-          if(!result?.ok){ctx.showNotice?.({label:'Private message',ok:false,rows:[result?.error||'Could not send the private message.']});return false;}
+          if(!result?.ok){ctx.showRoomNotice?.({label:'Private message',ok:false,rows:[result?.error||'Could not send the private message.']});return false;}
         }
         return true;
       }
@@ -269,10 +269,10 @@
         }
         return true;
       }
-      if (window.DZV_HOST_VIEW&&ctx.game?.commandOf(text)) { ctx.showNotice?.({label:'Host mode',ok:false,rows:['Turn bot mode off to play as your character.']}); return false; }
+      if (window.DZV_HOST_VIEW&&ctx.game?.commandOf(text)) { ctx.showRoomNotice?.({label:'Host mode',ok:false,rows:['Turn bot mode off to play as your character.']}); return false; }
       if (ctx.play?.(text)) return true;                          // game commands never reach the room
       try{if(ctx.SUI.send({ stumble: 'msg', text })!==false)return true;}catch{}
-      ctx.showNotice?.({label:'Chat disconnected',ok:false,rows:['Message not sent. Your draft is kept.']});return false;
+      ctx.showRoomNotice?.({label:'Chat disconnected',ok:false,rows:['Message not sent. Your draft is kept.']});return false;
     };
     const resizeInput=()=>{input.style.height='auto';input.style.height=Math.min(132,Math.max(46,input.scrollHeight))+'px';};
     input.addEventListener('input',resizeInput);

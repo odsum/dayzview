@@ -239,6 +239,20 @@
   // News that nobody here asked for.
   ctx.showNotice = (parsed) => pushCard(newCard({ parsed }));
 
+  ctx.showRoomNotice = (parsed) => {
+    if (!ctx.ui) return;
+    const card = node('section', 'youtube-card room-notice-card', `room-notice:${++seq}`);
+    card.dataset.type = 'room';
+    card.dataset.ok = String(parsed.ok !== false);
+    const icon = el('span', 'youtube-icon');
+    icon.append(ctx.icon(parsed.ok === false ? 'ban' : 'bell'));
+    const body = el('div', 'youtube-text');
+    body.append(el('b', '', parsed.label || 'Room'));
+    for (const row of parsed.rows ?? []) body.append(el('small', '', row));
+    card.append(icon, body);
+    place(card, CARD_LIFETIME);
+  };
+
   // ---- YouTube playlist notifications ----
   const ytText = value => String(value ?? '').trim();
   const ytKey = value => ytText(value).toLowerCase();

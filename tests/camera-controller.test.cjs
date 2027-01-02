@@ -89,6 +89,18 @@ test('camera labels preserve the entire nickname and update its tooltip when the
  cleanup.forEach(fn=>fn());
 });
 
+test('game overlay health and experience rings expose descriptive native tooltips',()=>{
+ const {ctx,sources,cleanup,flush}=fixture();
+ ctx.gamePresence.set('user1',{level:4,health:80,xp:35,healthValue:80,maxHealth:100,experience:350,nextLevelAt:1000});
+ ctx.syncCams(Date.now());flush();
+ const cam=ctx.cams.get(sources[1].video);
+ assert.equal(cam.health.title,'Health: 80% (80/100)');
+ assert.equal(cam.health.getAttribute('aria-label'),cam.health.title);
+ assert.equal(cam.xp.title,'Experience: 35% (350/1000)');
+ assert.equal(cam.xp.getAttribute('aria-label'),cam.xp.title);
+ cleanup.forEach(fn=>fn());
+});
+
 test('mute indicators survive roster changes, periodic owner refresh and unrelated events',()=>{
  const {ctx,sources,volumes,cleanup,flush}=fixture();
  const now=Date.now();
